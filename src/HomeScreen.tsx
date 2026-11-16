@@ -19,7 +19,7 @@ export function HomeScreen({ email }: Props) {
   return (
     <View style={styles.container}>
       <Text testID="welcome-text" style={styles.title} role="heading">
-        Welcome
+        xddddddddd
       </Text>
       <Text style={styles.subtitle}>Logged in as {email}</Text>
 
