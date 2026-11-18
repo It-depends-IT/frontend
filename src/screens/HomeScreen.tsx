@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { addTask, countOpen, Task, toggleTask } from './tasks';
+import { addTask, countOpen, Task, toggleTask } from '../utils/tasks';
 
 type Props = {
   email: string;

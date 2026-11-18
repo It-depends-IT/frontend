@@ -1,7 +1,7 @@
 // Component tests: render a screen and interact with it like a user would.
 import { render, screen, userEvent } from '@testing-library/react-native';
 
-import { LoginScreen } from '../src/LoginScreen';
+import { LoginScreen } from '../src/screens/LoginScreen';
 
 describe('LoginScreen', () => {
   it('shows an error when you submit an empty form', async () => {

@@ -2,8 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { HomeScreen } from './src/HomeScreen';
-import { LoginScreen } from './src/LoginScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
 
 // Two screens, no navigation library: if someone is logged in, show Home.
 export default function App() {

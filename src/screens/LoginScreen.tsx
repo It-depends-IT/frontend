@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { validateLogin } from './validation';
+import { validateLogin } from '../utils/validation';
 
 type Props = {
   onLogin: (email: string) => void;

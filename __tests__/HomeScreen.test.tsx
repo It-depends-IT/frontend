@@ -1,6 +1,6 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
-import { HomeScreen } from '../src/HomeScreen';
+import { HomeScreen } from '../src/screens/HomeScreen';
 
 describe('HomeScreen', () => {
   it('adds a task and marks it as done', async () => {

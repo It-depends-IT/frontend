@@ -1,5 +1,5 @@
 // Unit tests: the base of the testing pyramid. Fast, many, no UI.
-import { isValidEmail, validateLogin } from '../src/validation';
+import { isValidEmail, validateLogin } from '../src/utils/validation';
 
 describe('isValidEmail', () => {
   it('accepts a normal email address', () => {

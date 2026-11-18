@@ -1,4 +1,4 @@
-import { addTask, countOpen, toggleTask } from '../src/tasks';
+import { addTask, countOpen, toggleTask } from '../src/utils/tasks';
 
 describe('tasks', () => {
   it('adds a task with a trimmed title', () => {

@@ -8,7 +8,10 @@ name: CI
 on:
   pull_request:            # every pull request (and every new push to it)
   push:
-    branches: [main]       # and every push to main
+    branches:
+      - main               # every push to main
+      - 'feature/**'       # and every commit pushed to a feature branch
+      - 'bugfix/**'        # and every commit pushed to a bugfix branch
   workflow_dispatch:       # and a "Run workflow" button in the Actions tab
 
 # 3. JOBS: each job runs on its own fresh virtual machine
