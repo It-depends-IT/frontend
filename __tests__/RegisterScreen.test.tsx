@@ -1,0 +1,92 @@
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+
+import { AuthProvider } from '../src/context/AuthContext';
+import { RegisterScreen } from '../src/screens/RegisterScreen';
+import { ApiError } from '../src/services/apiClient';
+import * as authService from '../src/services/authService';
+import * as tokenStorage from '../src/services/tokenStorage';
+
+function renderRegisterScreen(props: Parameters<typeof RegisterScreen>[0] = {}) {
+  return render(
+    <AuthProvider>
+      <RegisterScreen {...props} />
+    </AuthProvider>,
+  );
+}
+
+describe('RegisterScreen', () => {
+  afterEach(async () => {
+    await tokenStorage.clearStoredToken();
+    jest.restoreAllMocks();
+  });
+
+  it('shows validation errors on empty submit and mismatched passwords', async () => {
+    const registerSpy = jest.spyOn(authService, 'registerAndLogin');
+    const user = userEvent.setup();
+    await renderRegisterScreen();
+
+    await user.press(screen.getByTestId('register-button'));
+    expect(screen.getByTestId('register-email-input-error')).toHaveTextContent(
+      'Vul je werkmailadres in.',
+    );
+    expect(screen.getByTestId('register-password-input-error')).toHaveTextContent(
+      'Kies een wachtwoord.',
+    );
+    expect(registerSpy).not.toHaveBeenCalled();
+
+    await user.type(screen.getByTestId('register-email-input'), 'nina@umcg.nl');
+    await user.type(screen.getByTestId('register-password-input'), 'password123');
+    await user.type(screen.getByTestId('register-password-confirm-input'), 'anders123');
+    await user.press(screen.getByTestId('register-button'));
+
+    expect(screen.getByTestId('register-password-confirm-input-error')).toHaveTextContent(
+      'De wachtwoorden komen niet overeen.',
+    );
+    expect(registerSpy).not.toHaveBeenCalled();
+  });
+
+  it('submits registration and displays Dutch error on 409 or 422', async () => {
+    const user = userEvent.setup();
+    const spy = jest
+      .spyOn(authService, 'registerAndLogin')
+      .mockRejectedValueOnce(new ApiError(409, 'user exists'))
+      .mockRejectedValueOnce(new ApiError(422, 'no company is registered for this email domain'));
+
+    await renderRegisterScreen();
+
+    await user.type(screen.getByTestId('name-first-input'), 'Nina');
+    await user.type(screen.getByTestId('name-last-input'), 'Bakker');
+    await user.type(screen.getByTestId('register-email-input'), 'nina@umcg.nl');
+    await user.type(screen.getByTestId('register-password-input'), 'password123');
+    await user.type(screen.getByTestId('register-password-confirm-input'), 'password123');
+    await user.press(screen.getByTestId('register-button'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('register-error')).toHaveTextContent(
+        'Er bestaat al een account met dit e-mailadres.',
+      );
+    });
+    expect(spy).toHaveBeenCalledWith({
+      name_first: 'Nina',
+      name_last: 'Bakker',
+      email: 'nina@umcg.nl',
+      password: 'password123',
+    });
+
+    await user.press(screen.getByTestId('register-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('register-error')).toHaveTextContent(
+        'Dit e-maildomein is nog niet gekoppeld aan een ziekenhuis of organisatie.',
+      );
+    });
+  });
+
+  it('calls onNavigateToLogin when login link is pressed', async () => {
+    const onNavigateToLogin = jest.fn();
+    const user = userEvent.setup();
+    await renderRegisterScreen({ onNavigateToLogin });
+
+    await user.press(screen.getByTestId('login-link'));
+    expect(onNavigateToLogin).toHaveBeenCalledTimes(1);
+  });
+});

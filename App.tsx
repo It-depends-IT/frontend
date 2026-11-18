@@ -1,13 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { RegisterScreen } from './src/screens/RegisterScreen';
 import { tokens } from './src/theme/tokens';
 
 function AppContent() {
   const { user, isLoading } = useAuth();
+  const [authScreen, setAuthScreen] = useState<'login' | 'register'>('login');
 
   if (isLoading) {
     return (
@@ -19,7 +22,13 @@ function AppContent() {
 
   return (
     <View style={styles.container}>
-      {user ? <HomeScreen email={user.email} /> : <LoginScreen />}
+      {user ? (
+        <HomeScreen email={user.email} />
+      ) : authScreen === 'register' ? (
+        <RegisterScreen onNavigateToLogin={() => setAuthScreen('login')} />
+      ) : (
+        <LoginScreen onNavigateToRegister={() => setAuthScreen('register')} />
+      )}
       <StatusBar style="auto" />
     </View>
   );
