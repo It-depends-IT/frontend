@@ -31,8 +31,7 @@ export type ApiRequestOptions = {
   timeoutMs?: number;
 };
 
-const DEFAULT_API_BASE_URL =
-  'https://nurse-training-app-env-group1-test.apps.inholland-minor.openshift.eu';
+const DEFAULT_API_BASE_URL = 'http://localhost:5030';
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export function getApiBaseUrl(): string {

@@ -10,14 +10,12 @@ describe('apiClient', () => {
     jest.restoreAllMocks();
   });
 
-  it('uses EXPO_PUBLIC_API_URL without trailing slashes and falls back to test backend', () => {
-    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:8090///';
-    expect(getApiBaseUrl()).toBe('http://localhost:8090');
+  it('uses EXPO_PUBLIC_API_URL without trailing slashes and falls back to mock api', () => {
+    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5030///';
+    expect(getApiBaseUrl()).toBe('http://localhost:5030');
 
     delete process.env.EXPO_PUBLIC_API_URL;
-    expect(getApiBaseUrl()).toBe(
-      'https://nurse-training-app-env-group1-test.apps.inholland-minor.openshift.eu',
-    );
+    expect(getApiBaseUrl()).toBe('http://localhost:5030');
   });
 
   it('sends JSON body and Bearer token and parses JSON response', async () => {

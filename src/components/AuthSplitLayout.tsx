@@ -34,7 +34,7 @@ export function AuthSplitLayout({
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.hero, isDesktop ? styles.heroDesktop : styles.heroMobile]}>
-        <View style={styles.brandRow} role="banner">
+        <View style={[styles.brandRow, isDesktop && styles.brandRowDesktop]} role="banner">
           <View style={styles.logoFrame} accessible={false}>
             <Image
               source={umcgLogo}
@@ -70,7 +70,16 @@ export function AuthSplitLayout({
           ) : null}
 
           {isDesktop ? (
-            <View style={styles.illustrations} accessible={false} importantForAccessibility="no-hide-descendants">
+            <View
+              style={[
+                styles.illustrations,
+                heroBullets && heroBullets.length > 0
+                  ? styles.illustrationsCompact
+                  : styles.illustrationsTall,
+              ]}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+            >
               <Image source={motherIllustration} style={styles.motherImage} resizeMode="contain" />
               <Image source={babyIllustration} style={styles.babyImage} resizeMode="contain" />
             </View>
@@ -79,7 +88,7 @@ export function AuthSplitLayout({
       </View>
 
       <View style={[styles.formArea, isDesktop ? styles.formAreaDesktop : styles.formAreaMobile]}>
-        <View style={styles.card}>{children}</View>
+        <View style={[styles.card, isDesktop && styles.cardDesktop]}>{children}</View>
       </View>
     </ScrollView>
   );
@@ -102,7 +111,6 @@ const styles = StyleSheet.create({
   },
   heroDesktop: {
     width: '55%',
-    maxWidth: tokens.sizes.heroMaxWidth,
     paddingHorizontal: tokens.spacing.heroPaddingHorizontal,
     paddingTop: tokens.spacing.heroPaddingTop,
     paddingBottom: tokens.spacing.xxl,
@@ -119,6 +127,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: tokens.spacing.xl,
     marginBottom: tokens.spacing.xxl,
+  },
+  brandRowDesktop: {
+    marginBottom: 50,
   },
   logoFrame: {
     width: 130,
@@ -139,6 +150,7 @@ const styles = StyleSheet.create({
   },
   heroBody: {
     gap: tokens.spacing.xl,
+    maxWidth: 548,
   },
   heroTitle: {
     ...tokens.typography.display,
@@ -177,7 +189,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 40,
-    paddingTop: tokens.spacing.md,
+  },
+  illustrationsTall: {
+    minHeight: 352,
+  },
+  illustrationsCompact: {
+    minHeight: 257,
   },
   motherImage: {
     width: 123.25,
@@ -189,13 +206,16 @@ const styles = StyleSheet.create({
   },
   formArea: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
   },
   formAreaDesktop: {
-    padding: tokens.spacing.xxl,
+    alignItems: 'flex-start',
+    paddingLeft: 48,
+    paddingRight: tokens.spacing.xxl,
+    paddingVertical: tokens.spacing.xxl,
   },
   formAreaMobile: {
+    alignItems: 'center',
     paddingHorizontal: tokens.spacing.lg,
     paddingVertical: tokens.spacing.xl,
   },
@@ -212,5 +232,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 24,
     elevation: 4,
+  },
+  cardDesktop: {
+    minHeight: 557,
+    justifyContent: 'flex-start',
   },
 });
