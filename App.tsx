@@ -1,22 +1,47 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { tokens } from './src/theme/tokens';
 
-// Two screens, no navigation library: if someone is logged in, show Home.
-export default function App() {
-  const [email, setEmail] = useState<string | null>(null);
+function AppContent() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={tokens.colors.brandPrimary} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      {email === null ? <LoginScreen onLogin={setEmail} /> : <HomeScreen email={email} />}
+      {user ? <HomeScreen email={user.email} /> : <LoginScreen />}
       <StatusBar style="auto" />
     </View>
   );
 }
 
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: {
+    flex: 1,
+    backgroundColor: tokens.colors.surfacePage,
+  },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tokens.colors.surfacePage,
+  },
 });

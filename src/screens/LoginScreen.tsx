@@ -1,69 +1,244 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { validateLogin } from '../utils/validation';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import { FormField } from '../components/FormField';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { useAuth } from '../context/AuthContext';
+import { mapAuthError } from '../services/authService';
+import { tokens } from '../theme/tokens';
+import { hasErrors, LoginFieldErrors, validateLoginFields } from '../utils/validation';
 
-type Props = {
-  onLogin: (email: string) => void;
+type LoginScreenProps = {
+  onNavigateToRegister?: () => void;
+  onForgotPassword?: () => void;
+  onTwoFactorRequired?: () => void;
 };
 
-export function LoginScreen({ onLogin }: Props) {
+export function LoginScreen({
+  onNavigateToRegister,
+  onForgotPassword,
+  onTwoFactorRequired,
+}: LoginScreenProps) {
+  const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit() {
-    const message = validateLogin(email, password);
-    setError(message);
-    if (message === null) {
-      onLogin(email.trim());
+  async function handleSubmit() {
+    setSubmitError(null);
+    setInfoMessage(null);
+
+    const errors = validateLoginFields(email, password);
+    setFieldErrors(errors);
+    if (hasErrors(errors)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await signIn(email, password);
+      if (result.twoFactorRequired) {
+        onTwoFactorRequired?.();
+      }
+    } catch (err) {
+      setSubmitError(mapAuthError(err, 'login'));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
+  function handleForgotPasswordPress() {
+    setSubmitError(null);
+    if (onForgotPassword) {
+      onForgotPassword();
+      return;
+    }
+    setInfoMessage('Wachtwoordherstel wordt binnenkort toegevoegd. Neem bij spoed contact op met je beheerder.');
+  }
+
+  function handleRegisterPress() {
+    setSubmitError(null);
+    if (onNavigateToRegister) {
+      onNavigateToRegister();
+      return;
+    }
+    setInfoMessage('Het registratiescherm wordt in de volgende stap toegevoegd.');
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title} role="heading">
-        Log in
-      </Text>
+    <AuthSplitLayout
+      heroTitle={'Oefen voor de momenten\ndie je nog niet hebt\nmeegemaakt.'}
+      heroSubtitle="Verken situaties rond kraamvrouwen en pasgeborenen. Kies je antwoord, krijg uitleg en reflecteer op je aanpak."
+    >
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title} role="heading">
+            Inloggen
+          </Text>
+          <Text style={styles.subtitle}>Log in om verder te gaan.</Text>
+        </View>
 
-      <TextInput
-        testID="email-input"
-        aria-label="Email"
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-        style={styles.input}
-      />
-      <TextInput
-        testID="password-input"
-        aria-label="Password"
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        style={styles.input}
-      />
+        <View style={styles.fields}>
+          <FormField
+            testID="email-input"
+            label="E-mailadres"
+            placeholder="voorbeeld@umcg.nl"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+            }}
+            error={fieldErrors.email}
+            autoComplete="email"
+            keyboardType="email-address"
+            returnKeyType="next"
+          />
 
-      {error !== null && (
-        <Text testID="login-error" role="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
+          <View style={styles.passwordGroup}>
+            <FormField
+              testID="password-input"
+              label="Wachtwoord"
+              placeholder="••••••••••••"
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
+              }}
+              error={fieldErrors.password}
+              secureTextEntry
+              autoComplete="current-password"
+              returnKeyType="done"
+              onSubmitEditing={() => void handleSubmit()}
+            />
 
-      <Pressable testID="login-button" role="button" onPress={handleSubmit} style={styles.button}>
-        <Text style={styles.buttonText}>Log in</Text>
-      </Pressable>
-    </View>
+            <Pressable
+              testID="forgot-password-link"
+              role="button"
+              onPress={handleForgotPasswordPress}
+              style={styles.forgotLinkWrap}
+            >
+              <Text style={styles.forgotLink}>Wachtwoord vergeten?</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {submitError ? (
+          <View style={styles.errorBox}>
+            <Text testID="login-error" role="alert" style={styles.errorText}>
+              {submitError}
+            </Text>
+          </View>
+        ) : null}
+
+        {infoMessage ? (
+          <View style={styles.infoBox}>
+            <Text testID="login-info" role="status" style={styles.infoText}>
+              {infoMessage}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.actions}>
+          <PrimaryButton
+            testID="login-button"
+            label="Inloggen"
+            loading={isSubmitting}
+            onPress={() => void handleSubmit()}
+          />
+
+          <Pressable
+            testID="register-link"
+            role="button"
+            onPress={handleRegisterPress}
+            style={styles.registerLinkWrap}
+          >
+            <Text style={styles.registerText}>
+              Nog geen account? <Text style={styles.registerTextBold}>Registreren</Text>
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </AuthSplitLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 32, fontWeight: 'bold', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#888', borderRadius: 8, padding: 12, fontSize: 18 },
-  error: { color: '#B00020', fontSize: 16 },
-  button: { backgroundColor: '#1F5BA8', borderRadius: 8, padding: 14, alignItems: 'center' },
-  buttonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  container: {
+    width: '100%',
+    gap: tokens.spacing.xl,
+  },
+  header: {
+    gap: tokens.spacing.sm,
+  },
+  title: {
+    ...tokens.typography.h1,
+    color: tokens.colors.textPrimary,
+  },
+  subtitle: {
+    ...tokens.typography.body,
+    color: tokens.colors.textSecondary,
+  },
+  fields: {
+    gap: tokens.spacing.lg,
+  },
+  passwordGroup: {
+    gap: tokens.spacing.xs,
+  },
+  forgotLinkWrap: {
+    minHeight: 36,
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  forgotLink: {
+    ...tokens.typography.captionBold,
+    color: tokens.colors.brandPrimary,
+    textDecorationLine: 'underline',
+  },
+  errorBox: {
+    backgroundColor: tokens.colors.errorBackground,
+    borderWidth: 1,
+    borderColor: tokens.colors.error,
+    borderRadius: tokens.radii.m,
+    padding: tokens.spacing.md,
+  },
+  errorText: {
+    ...tokens.typography.small,
+    color: tokens.colors.error,
+  },
+  infoBox: {
+    backgroundColor: tokens.colors.brandHero,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderDefault,
+    borderRadius: tokens.radii.m,
+    padding: tokens.spacing.md,
+  },
+  infoText: {
+    ...tokens.typography.small,
+    color: tokens.colors.textPrimary,
+  },
+  actions: {
+    gap: tokens.spacing.md,
+  },
+  registerLinkWrap: {
+    minHeight: tokens.sizes.minTouchTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  registerText: {
+    ...tokens.typography.small,
+    color: tokens.colors.brandPrimary,
+    textAlign: 'center',
+  },
+  registerTextBold: {
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
 });
