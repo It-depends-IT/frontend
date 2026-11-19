@@ -8,6 +8,7 @@ export const tokens = {
     brandPrimaryDisabled: '#d9a487',
     textPrimary: '#2b2118',
     textSecondary: '#685a50',
+    textPlaceholder: '#a3968c',
     textInverse: '#ffffff',
     borderDefault: '#d9c8b9',
     borderStrong: '#92745f',

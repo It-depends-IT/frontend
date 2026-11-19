@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -65,7 +66,7 @@ export function FormField({
           aria-label={label}
           aria-labelledby={inputId}
           placeholder={placeholder}
-          placeholderTextColor={tokens.colors.textSecondary}
+          placeholderTextColor={tokens.colors.textPlaceholder}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={effectiveSecure}
@@ -76,7 +77,7 @@ export function FormField({
           onSubmitEditing={onSubmitEditing}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          style={styles.input}
+          style={[styles.input, Platform.OS === 'web' && webNoOutlineStyle]}
         />
 
         {secureTextEntry ? (
@@ -87,7 +88,11 @@ export function FormField({
             onPress={() => setIsPasswordVisible((prev) => !prev)}
             onFocus={() => setIsToggleFocused(true)}
             onBlur={() => setIsToggleFocused(false)}
-            style={[styles.toggleButton, isToggleFocused && styles.toggleFocused]}
+            style={[
+              styles.toggleButton,
+              isToggleFocused && styles.toggleFocused,
+              Platform.OS === 'web' && webNoOutlineStyle,
+            ]}
           >
             <Text style={styles.toggleText}>{isPasswordVisible ? 'Verberg' : 'Toon'}</Text>
           </Pressable>
@@ -106,6 +111,11 @@ export function FormField({
     </View>
   );
 }
+
+const webNoOutlineStyle = {
+  outlineStyle: 'none',
+  outlineWidth: 0,
+} as never;
 
 const styles = StyleSheet.create({
   wrapper: {

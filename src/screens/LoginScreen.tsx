@@ -106,7 +106,7 @@ export function LoginScreen({
             <FormField
               testID="password-input"
               label="Wachtwoord"
-              placeholder="••••••••••••"
+              placeholder="Voer je wachtwoord in"
               value={password}
               onChangeText={(value) => {
                 setPassword(value);
