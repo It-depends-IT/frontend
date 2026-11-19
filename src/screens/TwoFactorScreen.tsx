@@ -53,7 +53,7 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.title} role="heading">
-            Tweestapsverificatie
+            Tweestapsverificatie (2FA)
           </Text>
           <Text style={styles.subtitle}>
             Voer de 6-cijferige code uit je authenticator-app in.

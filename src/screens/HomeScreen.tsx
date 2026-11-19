@@ -37,12 +37,14 @@ export function HomeScreen({ email, displayName }: Props) {
     >
       <View style={styles.header} role="banner">
         <View style={styles.brandGroup}>
-          <Image
-            source={umcgLogo}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityLabel="UMCG"
-          />
+          <View style={styles.logoFrame} accessible={false}>
+            <Image
+              source={umcgLogo}
+              style={styles.logoImage}
+              resizeMode="contain"
+              accessibilityLabel="UMCG"
+            />
+          </View>
           <View style={styles.brandNames}>
             <Text style={styles.brandTitle}>Kraamafdeling Oefenen</Text>
             <Text style={styles.brandSubtitle}>Menu</Text>
@@ -179,9 +181,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: tokens.spacing.md,
   },
-  logo: {
+  logoFrame: {
     width: 130,
     height: 30,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  logoImage: {
+    position: 'absolute',
+    width: 298,
+    height: 167.33,
+    left: -78.5,
+    top: -68.8,
   },
   brandNames: {
     justifyContent: 'center',

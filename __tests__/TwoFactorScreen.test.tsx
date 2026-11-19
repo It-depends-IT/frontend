@@ -32,7 +32,7 @@ describe('TwoFactorScreen', () => {
   it('renders heading, code input, verify button and back link', async () => {
     await render(<TwoFactorScreen />);
 
-    expect(screen.getByText('Tweestapsverificatie')).toBeTruthy();
+    expect(screen.getByText('Tweestapsverificatie (2FA)')).toBeTruthy();
     expect(screen.getByTestId('totp-input')).toBeTruthy();
     expect(screen.getByTestId('verify-button')).toBeTruthy();
     expect(screen.getByTestId('back-to-login-link')).toBeTruthy();
