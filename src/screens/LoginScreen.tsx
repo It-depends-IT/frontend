@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +27,7 @@ export function LoginScreen({
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit() {
@@ -57,7 +59,7 @@ export function LoginScreen({
       onForgotPassword();
       return;
     }
-    setInfoMessage('Wachtwoordherstel wordt binnenkort toegevoegd. Neem bij spoed contact op met je beheerder.');
+    setShowForgotPassword(true);
   }
 
   function handleRegisterPress() {
@@ -166,6 +168,10 @@ export function LoginScreen({
           </Pressable>
         </View>
       </View>
+      <ForgotPasswordModal
+        visible={showForgotPassword}
+        onClose={() => setShowForgotPassword(false)}
+      />
     </AuthSplitLayout>
   );
 }

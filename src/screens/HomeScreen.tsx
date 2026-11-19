@@ -1,78 +1,300 @@
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { addTask, countOpen, Task, toggleTask } from '../utils/tasks';
+import { useAuth } from '../context/AuthContext';
+import { tokens } from '../theme/tokens';
+
+const umcgLogo = require('../../assets/images/umcg-logo.png');
+const motherIllustration = require('../../assets/images/mother-illustration.png');
+const babyIllustration = require('../../assets/images/baby-illustration.png');
 
 type Props = {
   email: string;
+  displayName?: string;
 };
 
-export function HomeScreen({ email }: Props) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [title, setTitle] = useState('');
+export function HomeScreen({ email, displayName }: Props) {
+  const { signOut } = useAuth();
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
-  function handleAdd() {
-    setTasks((current) => addTask(current, title));
-    setTitle('');
+  const greetingName = displayName && displayName.trim() !== '' ? displayName.trim() : email;
+
+  async function handleLogout() {
+    setIsSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setIsSigningOut(false);
+    }
   }
 
   return (
-    <View style={styles.container}>
-      <Text testID="welcome-text" style={styles.title} role="heading">
-        Welcome
-      </Text>
-      <Text style={styles.subtitle}>Logged in as {email}</Text>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.pageContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.header} role="banner">
+        <View style={styles.brandGroup}>
+          <Image
+            source={umcgLogo}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="UMCG"
+          />
+          <View style={styles.brandNames}>
+            <Text style={styles.brandTitle}>Kraamafdeling Oefenen</Text>
+            <Text style={styles.brandSubtitle}>Menu</Text>
+          </View>
+        </View>
 
-      <View style={styles.row}>
-        <TextInput
-          testID="task-input"
-          aria-label="New task"
-          placeholder="New task"
-          value={title}
-          onChangeText={setTitle}
-          onSubmitEditing={handleAdd}
-          style={styles.input}
-        />
-        <Pressable testID="add-task-button" role="button" onPress={handleAdd} style={styles.button}>
-          <Text style={styles.buttonText}>Add</Text>
-        </Pressable>
-      </View>
-
-      <Text testID="open-count" style={styles.subtitle}>
-        {countOpen(tasks)} open
-      </Text>
-
-      <FlatList
-        testID="task-list"
-        data={tasks}
-        keyExtractor={(task) => task.id}
-        renderItem={({ item }) => (
+        <View style={styles.headerActions}>
           <Pressable
-            testID={`task-${item.id}`}
-            role="checkbox"
-            aria-checked={item.done}
-            onPress={() => setTasks((current) => toggleTask(current, item.id))}
-            style={styles.task}
+            testID="help-button"
+            role="button"
+            onPress={() => setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.')}
+            style={styles.headerLink}
           >
-            <Text style={[styles.taskText, item.done && styles.done]}>
-              {item.done ? '☑' : '☐'} {item.title}
+            <Text style={styles.headerLinkText}>Help</Text>
+          </Pressable>
+          <Pressable
+            testID="settings-button"
+            role="button"
+            onPress={() => setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.')}
+            style={styles.headerLink}
+          >
+            <Text style={styles.headerLinkText}>Instellingen</Text>
+          </Pressable>
+          <Pressable
+            testID="logout-button"
+            role="button"
+            disabled={isSigningOut}
+            onPress={() => void handleLogout()}
+            style={styles.headerLink}
+          >
+            <Text style={styles.headerLinkText}>
+              {isSigningOut ? 'Uitloggen...' : 'Uitloggen'}
             </Text>
           </Pressable>
-        )}
-      />
-    </View>
+        </View>
+      </View>
+
+      <View style={styles.main}>
+        <Text testID="welcome-text" style={styles.greeting} role="heading">
+          Welkom terug {greetingName}!
+        </Text>
+
+        {infoMessage ? (
+          <View style={styles.infoBox}>
+            <Text testID="menu-info" role="status" style={styles.infoText}>
+              {infoMessage}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.menuCard}>
+          <Pressable
+            testID="menu-cases-button"
+            role="button"
+            onPress={() => setInfoMessage('Oefenen met een casus wordt in een volgende sprint toegevoegd.')}
+            style={({ pressed }) => [
+              styles.menuOptionPrimary,
+              pressed && styles.menuOptionPrimaryPressed,
+            ]}
+          >
+            <Text style={styles.menuOptionPrimaryText}>Oefenen met een casus</Text>
+          </Pressable>
+
+          <Pressable
+            testID="menu-theory-button"
+            role="button"
+            onPress={() => setInfoMessage('Theorie bekijken wordt in een volgende sprint toegevoegd.')}
+            style={({ pressed }) => [
+              styles.menuOptionSecondary,
+              pressed && styles.menuOptionSecondaryPressed,
+            ]}
+          >
+            <Text style={styles.menuOptionSecondaryText}>Theorie bekijken</Text>
+          </Pressable>
+
+          <Pressable
+            testID="menu-exam-button"
+            role="button"
+            onPress={() => setInfoMessage('Eindtoets wordt in een volgende sprint toegevoegd.')}
+            style={({ pressed }) => [
+              styles.menuOptionSecondary,
+              pressed && styles.menuOptionSecondaryPressed,
+            ]}
+          >
+            <Text style={styles.menuOptionSecondaryText}>Eindtoets</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.illustrations} importantForAccessibility="no-hide-descendants">
+          <Image
+            source={motherIllustration}
+            style={styles.motherImage}
+            resizeMode="contain"
+            accessible={false}
+          />
+          <Image
+            source={babyIllustration}
+            style={styles.babyImage}
+            resizeMode="contain"
+            accessible={false}
+          />
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, paddingTop: 64, gap: 12 },
-  title: { fontSize: 32, fontWeight: 'bold' },
-  subtitle: { fontSize: 16, color: '#444' },
-  row: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, borderWidth: 1, borderColor: '#888', borderRadius: 8, padding: 12, fontSize: 18 },
-  button: { backgroundColor: '#1F5BA8', borderRadius: 8, paddingHorizontal: 18, justifyContent: 'center' },
-  buttonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
-  task: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#ddd' },
-  taskText: { fontSize: 18 },
-  done: { textDecorationLine: 'line-through', color: '#888' },
+  page: {
+    flex: 1,
+    backgroundColor: tokens.colors.surfacePage,
+  },
+  pageContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingBottom: tokens.spacing.xxl,
+  },
+  header: {
+    width: '100%',
+    minHeight: 76,
+    backgroundColor: tokens.colors.surfaceCard,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8dace',
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.md,
+  },
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.md,
+  },
+  logo: {
+    width: 130,
+    height: 30,
+  },
+  brandNames: {
+    justifyContent: 'center',
+  },
+  brandTitle: {
+    ...tokens.typography.bodyStrong,
+    color: tokens.colors.textPrimary,
+  },
+  brandSubtitle: {
+    ...tokens.typography.small,
+    color: tokens.colors.textSecondary,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.lg,
+  },
+  headerLink: {
+    minHeight: 44,
+    paddingHorizontal: tokens.spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerLinkText: {
+    ...tokens.typography.smallStrong,
+    color: tokens.colors.brandPrimary,
+  },
+  main: {
+    width: '100%',
+    maxWidth: 880,
+    paddingHorizontal: tokens.spacing.xl,
+    paddingTop: 52,
+    gap: tokens.spacing.xl,
+    alignItems: 'center',
+  },
+  greeting: {
+    ...tokens.typography.h1,
+    color: tokens.colors.textPrimary,
+    textAlign: 'center',
+  },
+  infoBox: {
+    width: '100%',
+    backgroundColor: tokens.colors.brandHero,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderDefault,
+    borderRadius: tokens.radii.m,
+    padding: tokens.spacing.md,
+  },
+  infoText: {
+    ...tokens.typography.small,
+    color: tokens.colors.textPrimary,
+    textAlign: 'center',
+  },
+  menuCard: {
+    width: '100%',
+    backgroundColor: tokens.colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    borderRadius: tokens.radii.l,
+    padding: 28,
+    gap: 16,
+  },
+  menuOptionPrimary: {
+    width: '100%',
+    height: 100,
+    backgroundColor: tokens.colors.brandPrimary,
+    borderRadius: 10,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuOptionPrimaryPressed: {
+    backgroundColor: tokens.colors.brandPrimaryPressed,
+  },
+  menuOptionPrimaryText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: tokens.colors.textInverse,
+    textAlign: 'center',
+  },
+  menuOptionSecondary: {
+    width: '100%',
+    height: 100,
+    backgroundColor: tokens.colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderStrong,
+    borderRadius: 10,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuOptionSecondaryPressed: {
+    backgroundColor: tokens.colors.surfacePage,
+  },
+  menuOptionSecondaryText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: tokens.colors.brandPrimary,
+    textAlign: 'center',
+  },
+  illustrations: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 32,
+    marginTop: tokens.spacing.md,
+  },
+  motherImage: {
+    width: 192,
+    height: 176,
+  },
+  babyImage: {
+    width: 228,
+    height: 189,
+  },
 });

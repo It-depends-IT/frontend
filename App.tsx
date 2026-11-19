@@ -21,10 +21,12 @@ function AppContent() {
     );
   }
 
+  const displayName = user ? [user.name_first, user.name_last].filter(Boolean).join(' ') : '';
+
   return (
     <View style={styles.container}>
       {user ? (
-        <HomeScreen email={user.email} />
+        <HomeScreen email={user.email} displayName={displayName} />
       ) : pendingChallengeToken ? (
         <TwoFactorScreen onBackToLogin={() => setAuthScreen('login')} />
       ) : authScreen === 'register' ? (
