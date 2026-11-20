@@ -1,9 +1,7 @@
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FormEvent, useState } from 'react';
 
 import { FormField } from './FormField';
 import { PrimaryButton } from './PrimaryButton';
-import { tokens } from '../theme/tokens';
 import { isValidEmail } from '../utils/validation';
 
 type ForgotPasswordModalProps = {
@@ -16,7 +14,12 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
   const [error, setError] = useState<string | undefined>(undefined);
   const [submitted, setSubmitted] = useState(false);
 
-  function handleSubmit() {
+  if (!visible) {
+    return null;
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     const trimmed = email.trim();
     if (trimmed === '') {
       setError('Vul je e-mailadres in.');
@@ -40,20 +43,29 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card} testID="forgot-password-modal">
-          <Text style={styles.title} role="heading">
-            Wachtwoord vergeten?
-          </Text>
-          <Text style={styles.subtitle}>
-            Vul je e-mailadres in om een herstellink aan te vragen.
-          </Text>
+    <div className="modal-backdrop" onClick={handleClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="forgot-modal-title"
+        data-testid="forgot-password-modal"
+        className="modal-card"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="forgot-modal-title" className="modal-title">
+          Wachtwoord vergeten?
+        </h2>
+        <p className="form-subtitle">
+          Vul je e-mailadres in om een herstellink aan te vragen.
+        </p>
 
+        <form className="form-stack form-stack--compact" onSubmit={handleSubmit} noValidate>
           <FormField
             testID="forgot-email-input"
             label="E-mailadres"
             placeholder="naam@voorbeeld.nl"
+            type="email"
+            autoComplete="email"
             value={email}
             onChangeText={(value) => {
               setEmail(value);
@@ -65,93 +77,34 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
               }
             }}
             error={error}
-            keyboardType="email-address"
-            autoComplete="email"
-            returnKeyType="done"
-            onSubmitEditing={handleSubmit}
           />
 
-          <Text style={styles.helper}>
+          <p className="modal-helper">
             Als er een account bestaat, ontvang je een e-mail. Controleer ook je ongewenste e-mail.
-          </Text>
+          </p>
 
           {submitted ? (
-            <View style={styles.successBox}>
-              <Text testID="forgot-success" role="status" style={styles.successText}>
-                Herstelaanvraag verwerkt. Controleer je inbox en ongewenste e-mail.
-              </Text>
-            </View>
+            <div data-testid="forgot-success" role="status" className="alert-info">
+              Herstelaanvraag verwerkt. Controleer je inbox en ongewenste e-mail.
+            </div>
           ) : null}
 
           <PrimaryButton
             testID="forgot-submit-button"
+            type="submit"
             label="Herstellink aanvragen"
-            onPress={handleSubmit}
           />
 
-          <Pressable
-            testID="forgot-close-link"
-            role="button"
-            onPress={handleClose}
-            style={styles.closeWrap}
+          <button
+            type="button"
+            data-testid="forgot-close-link"
+            onClick={handleClose}
+            className="link-button modal-close-link"
           >
-            <Text style={styles.closeText}>Terug naar inloggen</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+            Terug naar inloggen
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(43, 33, 24, 0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: tokens.spacing.xl,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 480,
-    backgroundColor: tokens.colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderDefault,
-    borderRadius: tokens.radii.l,
-    padding: 28,
-    gap: tokens.spacing.lg,
-  },
-  title: {
-    ...tokens.typography.h2,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  helper: {
-    ...tokens.typography.small,
-    color: tokens.colors.textSecondary,
-  },
-  successBox: {
-    backgroundColor: tokens.colors.brandHero,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderDefault,
-    borderRadius: tokens.radii.m,
-    padding: tokens.spacing.md,
-  },
-  successText: {
-    ...tokens.typography.small,
-    color: tokens.colors.textPrimary,
-  },
-  closeWrap: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  closeText: {
-    ...tokens.typography.small,
-    color: tokens.colors.brandPrimary,
-    textDecorationLine: 'underline',
-  },
-});
