@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FormEvent, useState } from 'react';
 
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
@@ -7,7 +6,6 @@ import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useAuth } from '../context/AuthContext';
 import { mapAuthError } from '../services/authService';
-import { tokens } from '../theme/tokens';
 import { hasErrors, LoginFieldErrors, validateLoginFields } from '../utils/validation';
 
 type LoginScreenProps = {
@@ -26,13 +24,12 @@ export function LoginScreen({
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSubmit() {
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     setSubmitError(null);
-    setInfoMessage(null);
 
     const errors = validateLoginFields(email, password);
     setFieldErrors(errors);
@@ -64,11 +61,7 @@ export function LoginScreen({
 
   function handleRegisterPress() {
     setSubmitError(null);
-    if (onNavigateToRegister) {
-      onNavigateToRegister();
-      return;
-    }
-    setInfoMessage('Het registratiescherm wordt in de volgende stap toegevoegd.');
+    onNavigateToRegister?.();
   }
 
   return (
@@ -76,19 +69,19 @@ export function LoginScreen({
       heroTitle={'Oefen voor de momenten\ndie je nog niet hebt\nmeegemaakt.'}
       heroSubtitle="Verken situaties rond kraamvrouwen en pasgeborenen. Kies je antwoord, krijg uitleg en reflecteer op je aanpak."
     >
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title} role="heading">
-            Inloggen
-          </Text>
-          <Text style={styles.subtitle}>Log in om verder te gaan.</Text>
-        </View>
+      <form className="form-stack" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        <div className="form-header">
+          <h2 className="form-title">Inloggen</h2>
+          <p className="form-subtitle">Log in om verder te gaan.</p>
+        </div>
 
-        <View style={styles.fields}>
+        <div className="form-fields">
           <FormField
             testID="email-input"
             label="E-mailadres"
             placeholder="voorbeeld@umcg.nl"
+            type="email"
+            autoComplete="email"
             value={email}
             onChangeText={(value) => {
               setEmail(value);
@@ -97,12 +90,9 @@ export function LoginScreen({
               }
             }}
             error={fieldErrors.email}
-            autoComplete="email"
-            keyboardType="email-address"
-            returnKeyType="next"
           />
 
-          <View style={styles.passwordGroup}>
+          <div className="password-group">
             <FormField
               testID="password-input"
               label="Wachtwoord"
@@ -117,57 +107,45 @@ export function LoginScreen({
               error={fieldErrors.password}
               secureTextEntry
               autoComplete="current-password"
-              returnKeyType="done"
-              onSubmitEditing={() => void handleSubmit()}
             />
 
-            <Pressable
-              testID="forgot-password-link"
-              role="button"
-              onPress={handleForgotPasswordPress}
-              style={styles.forgotLinkWrap}
+            <button
+              type="button"
+              data-testid="forgot-password-link"
+              onClick={handleForgotPasswordPress}
+              className="link-button forgot-link-wrap"
             >
-              <Text style={styles.forgotLink}>Wachtwoord vergeten?</Text>
-            </Pressable>
-          </View>
-        </View>
+              Wachtwoord vergeten?
+            </button>
+          </div>
+        </div>
 
         {submitError ? (
-          <View style={styles.errorBox}>
-            <Text testID="login-error" role="alert" style={styles.errorText}>
-              {submitError}
-            </Text>
-          </View>
+          <div data-testid="login-error" role="alert" className="alert-error">
+            {submitError}
+          </div>
         ) : null}
 
-        {infoMessage ? (
-          <View style={styles.infoBox}>
-            <Text testID="login-info" role="status" style={styles.infoText}>
-              {infoMessage}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.actions}>
+        <div className="form-actions">
           <PrimaryButton
             testID="login-button"
+            type="submit"
             label="Inloggen"
             loading={isSubmitting}
-            onPress={() => void handleSubmit()}
           />
 
-          <Pressable
-            testID="register-link"
-            role="button"
-            onPress={handleRegisterPress}
-            style={styles.registerLinkWrap}
+          <button
+            type="button"
+            data-testid="register-link"
+            onClick={handleRegisterPress}
+            className="link-button footer-link-wrap"
           >
-            <Text style={styles.registerText}>
-              Nog geen account? <Text style={styles.registerTextBold}>Registreren</Text>
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+            <span>Nog geen account?</span>
+            <span className="footer-link-bold">Registreren</span>
+          </button>
+        </div>
+      </form>
+
       <ForgotPasswordModal
         visible={showForgotPassword}
         onClose={() => setShowForgotPassword(false)}
@@ -175,76 +153,3 @@ export function LoginScreen({
     </AuthSplitLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    gap: tokens.spacing.xl,
-  },
-  header: {
-    gap: tokens.spacing.sm,
-  },
-  title: {
-    ...tokens.typography.h1,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  fields: {
-    gap: tokens.spacing.lg,
-  },
-  passwordGroup: {
-    gap: tokens.spacing.xs,
-  },
-  forgotLinkWrap: {
-    minHeight: 36,
-    justifyContent: 'center',
-    alignSelf: 'flex-end',
-  },
-  forgotLink: {
-    ...tokens.typography.captionBold,
-    color: tokens.colors.brandPrimary,
-    textDecorationLine: 'underline',
-  },
-  errorBox: {
-    backgroundColor: tokens.colors.errorBackground,
-    borderWidth: 1,
-    borderColor: tokens.colors.error,
-    borderRadius: tokens.radii.m,
-    padding: tokens.spacing.md,
-  },
-  errorText: {
-    ...tokens.typography.small,
-    color: tokens.colors.error,
-  },
-  infoBox: {
-    backgroundColor: tokens.colors.brandHero,
-    borderWidth: 1,
-    borderColor: tokens.colors.borderDefault,
-    borderRadius: tokens.radii.m,
-    padding: tokens.spacing.md,
-  },
-  infoText: {
-    ...tokens.typography.small,
-    color: tokens.colors.textPrimary,
-  },
-  actions: {
-    gap: tokens.spacing.md,
-  },
-  registerLinkWrap: {
-    minHeight: tokens.sizes.minTouchTarget,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  registerText: {
-    ...tokens.typography.small,
-    color: tokens.colors.brandPrimary,
-    textAlign: 'center',
-  },
-  registerTextBold: {
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-  },
-});

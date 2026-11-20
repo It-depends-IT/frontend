@@ -1,21 +1,16 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FormEvent, useState } from 'react';
 
-import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import { AuthSplitLayout, HeroBullet } from '../components/AuthSplitLayout';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useAuth } from '../context/AuthContext';
 import { mapAuthError } from '../services/authService';
-import { tokens } from '../theme/tokens';
 import { hasErrors, RegisterFieldErrors, validateRegisterFields } from '../utils/validation';
 
-type RegisterScreenProps = {
-  onNavigateToLogin?: () => void;
-  onTwoFactorRequired?: () => void;
-};
-
-const HERO_BULLETS = [
-  { bold: 'Gebruik je werkmailadres voor je account.' },
+const REGISTER_BULLETS: HeroBullet[] = [
+  {
+    bold: 'Gebruik je werkmailadres voor je account.',
+  },
   {
     bold: 'Kies een lang, uniek wachtwoord.',
     rest: 'Gebruik het voorbeeld niet als echt wachtwoord.',
@@ -24,8 +19,15 @@ const HERO_BULLETS = [
     bold: 'Je antwoorden, fouten en oefenroute blijven privé.',
     rest: 'Je leidinggevende ziet alleen of een toegewezen casus gestart of afgerond is.',
   },
-  { bold: 'Een afgeronde casus is geen bewijs van bekwaamheid.' },
+  {
+    bold: 'Een afgeronde casus is geen bewijs van bekwaamheid.',
+  },
 ];
+
+type RegisterScreenProps = {
+  onNavigateToLogin?: () => void;
+  onTwoFactorRequired?: () => void;
+};
 
 export function RegisterScreen({
   onNavigateToLogin,
@@ -41,7 +43,8 @@ export function RegisterScreen({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSubmit() {
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     setSubmitError(null);
 
     const errors = validateRegisterFields({
@@ -77,62 +80,59 @@ export function RegisterScreen({
   return (
     <AuthSplitLayout
       heroTitle={'Goed om te weten\nvoordat je begint'}
-      heroBullets={HERO_BULLETS}
+      heroBullets={REGISTER_BULLETS}
     >
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title} role="heading">
-            Account aanmaken
-          </Text>
-          <Text style={styles.subtitle}>
+      <form
+        className="form-stack form-stack--compact"
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+      >
+        <div className="form-header">
+          <h2 className="form-title">Account aanmaken</h2>
+          <p className="form-subtitle">
             Maak een persoonlijk account aan om te beginnen met oefenen!
-          </Text>
-        </View>
+          </p>
+        </div>
 
-        <View style={styles.fields}>
-          <View style={styles.nameRow}>
-            <View style={styles.nameCol}>
-              <FormField
-                testID="name-first-input"
-                label="Voornaam"
-                placeholder="Je voornaam"
-                value={nameFirst}
-                onChangeText={(value) => {
-                  setNameFirst(value);
-                  if (fieldErrors.nameFirst) {
-                    setFieldErrors((prev) => ({ ...prev, nameFirst: undefined }));
-                  }
-                }}
-                error={fieldErrors.nameFirst}
-                autoComplete="given-name"
-                autoCapitalize="words"
-                returnKeyType="next"
-              />
-            </View>
-            <View style={styles.nameCol}>
-              <FormField
-                testID="name-last-input"
-                label="Achternaam"
-                placeholder="Je achternaam"
-                value={nameLast}
-                onChangeText={(value) => {
-                  setNameLast(value);
-                  if (fieldErrors.nameLast) {
-                    setFieldErrors((prev) => ({ ...prev, nameLast: undefined }));
-                  }
-                }}
-                error={fieldErrors.nameLast}
-                autoComplete="family-name"
-                autoCapitalize="words"
-                returnKeyType="next"
-              />
-            </View>
-          </View>
+        <div className="form-fields form-fields--compact">
+          <div className="form-row">
+            <FormField
+              testID="name-first-input"
+              label="Voornaam"
+              placeholder="Je voornaam"
+              autoComplete="given-name"
+              value={nameFirst}
+              onChangeText={(value) => {
+                setNameFirst(value);
+                if (fieldErrors.nameFirst) {
+                  setFieldErrors((prev) => ({ ...prev, nameFirst: undefined }));
+                }
+              }}
+              error={fieldErrors.nameFirst}
+            />
+
+            <FormField
+              testID="name-last-input"
+              label="Achternaam"
+              placeholder="Je achternaam"
+              autoComplete="family-name"
+              value={nameLast}
+              onChangeText={(value) => {
+                setNameLast(value);
+                if (fieldErrors.nameLast) {
+                  setFieldErrors((prev) => ({ ...prev, nameLast: undefined }));
+                }
+              }}
+              error={fieldErrors.nameLast}
+            />
+          </div>
 
           <FormField
             testID="register-email-input"
             label="E-mailadres"
             placeholder="voorbeeld@umcg.nl"
+            type="email"
+            autoComplete="email"
             value={email}
             onChangeText={(value) => {
               setEmail(value);
@@ -141,9 +141,6 @@ export function RegisterScreen({
               }
             }}
             error={fieldErrors.email}
-            autoComplete="email"
-            keyboardType="email-address"
-            returnKeyType="next"
           />
 
           <FormField
@@ -160,7 +157,6 @@ export function RegisterScreen({
             error={fieldErrors.password}
             secureTextEntry
             autoComplete="new-password"
-            returnKeyType="next"
           />
 
           <FormField
@@ -177,95 +173,37 @@ export function RegisterScreen({
             error={fieldErrors.passwordConfirm}
             secureTextEntry
             autoComplete="new-password"
-            returnKeyType="done"
-            onSubmitEditing={() => void handleSubmit()}
           />
-        </View>
+        </div>
 
         {submitError ? (
-          <View style={styles.errorBox}>
-            <Text testID="register-error" role="alert" style={styles.errorText}>
-              {submitError}
-            </Text>
-          </View>
+          <div data-testid="register-error" role="alert" className="alert-error">
+            {submitError}
+          </div>
         ) : null}
 
-        <View style={styles.actions}>
+        <div className="form-actions">
           <PrimaryButton
             testID="register-button"
+            type="submit"
             label="Account aanmaken"
             loading={isSubmitting}
-            onPress={() => void handleSubmit()}
           />
 
-          <Pressable
-            testID="login-link"
-            role="button"
-            onPress={() => onNavigateToLogin?.()}
-            style={styles.loginLinkWrap}
+          <button
+            type="button"
+            data-testid="login-link"
+            onClick={() => {
+              setSubmitError(null);
+              onNavigateToLogin?.();
+            }}
+            className="link-button footer-link-wrap"
           >
-            <Text style={styles.loginText}>
-              Al een account? <Text style={styles.loginTextBold}>Inloggen</Text>
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+            <span>Al een account?</span>
+            <span className="footer-link-bold">Inloggen</span>
+          </button>
+        </div>
+      </form>
     </AuthSplitLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    gap: tokens.spacing.xl,
-  },
-  header: {
-    gap: tokens.spacing.sm,
-  },
-  title: {
-    ...tokens.typography.h1,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  fields: {
-    gap: tokens.spacing.lg,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.md,
-  },
-  nameCol: {
-    flex: 1,
-  },
-  errorBox: {
-    backgroundColor: tokens.colors.errorBackground,
-    borderWidth: 1,
-    borderColor: tokens.colors.error,
-    borderRadius: tokens.radii.m,
-    padding: tokens.spacing.md,
-  },
-  errorText: {
-    ...tokens.typography.small,
-    color: tokens.colors.error,
-  },
-  actions: {
-    gap: tokens.spacing.md,
-  },
-  loginLinkWrap: {
-    minHeight: tokens.sizes.minTouchTarget,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loginText: {
-    ...tokens.typography.small,
-    color: tokens.colors.brandPrimary,
-    textAlign: 'center',
-  },
-  loginTextBold: {
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-  },
-});

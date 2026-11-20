@@ -1,12 +1,10 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FormEvent, useState } from 'react';
 
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useAuth } from '../context/AuthContext';
 import { mapAuthError } from '../services/authService';
-import { tokens } from '../theme/tokens';
 import { validateTotpCode } from '../utils/validation';
 
 type TwoFactorScreenProps = {
@@ -20,7 +18,8 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSubmit() {
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     setSubmitError(null);
 
     const error = validateTotpCode(code);
@@ -50,17 +49,15 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
       heroTitle={'Oefen voor de momenten\ndie je nog niet hebt\nmeegemaakt.'}
       heroSubtitle="Verken situaties rond kraamvrouwen en pasgeborenen. Kies je antwoord, krijg uitleg en reflecteer op je aanpak."
     >
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title} role="heading">
-            Tweestapsverificatie (2FA)
-          </Text>
-          <Text style={styles.subtitle}>
+      <form className="form-stack" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        <div className="form-header">
+          <h2 className="form-title">Tweestapsverificatie (2FA)</h2>
+          <p className="form-subtitle">
             Voer de 6-cijferige code uit je authenticator-app in.
-          </Text>
-        </View>
+          </p>
+        </div>
 
-        <View style={styles.fields}>
+        <div className="form-fields">
           <FormField
             testID="totp-input"
             label="Verificatiecode"
@@ -73,86 +70,36 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
               }
             }}
             error={fieldError}
-            keyboardType="number-pad"
+            inputMode="numeric"
             autoComplete="one-time-code"
-            returnKeyType="done"
-            onSubmitEditing={() => void handleSubmit()}
+            maxLength={6}
           />
-        </View>
+        </div>
 
         {submitError ? (
-          <View style={styles.errorBox}>
-            <Text testID="two-factor-error" role="alert" style={styles.errorText}>
-              {submitError}
-            </Text>
-          </View>
+          <div data-testid="two-factor-error" role="alert" className="alert-error">
+            {submitError}
+          </div>
         ) : null}
 
-        <View style={styles.actions}>
+        <div className="form-actions">
           <PrimaryButton
             testID="verify-button"
+            type="submit"
             label="Verifiëren"
             loading={isSubmitting}
-            onPress={() => void handleSubmit()}
           />
 
-          <Pressable
-            testID="back-to-login-link"
-            role="button"
-            onPress={handleBackPress}
-            style={styles.backLinkWrap}
+          <button
+            type="button"
+            data-testid="back-to-login-link"
+            onClick={handleBackPress}
+            className="link-button footer-link-wrap footer-link-bold"
           >
-            <Text style={styles.backLinkText}>Terug naar inloggen</Text>
-          </Pressable>
-        </View>
-      </View>
+            Terug naar inloggen
+          </button>
+        </div>
+      </form>
     </AuthSplitLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    gap: tokens.spacing.xl,
-  },
-  header: {
-    gap: tokens.spacing.sm,
-  },
-  title: {
-    ...tokens.typography.h1,
-    color: tokens.colors.textPrimary,
-  },
-  subtitle: {
-    ...tokens.typography.body,
-    color: tokens.colors.textSecondary,
-  },
-  fields: {
-    gap: tokens.spacing.lg,
-  },
-  errorBox: {
-    backgroundColor: tokens.colors.errorBackground,
-    borderWidth: 1,
-    borderColor: tokens.colors.error,
-    borderRadius: tokens.radii.m,
-    padding: tokens.spacing.md,
-  },
-  errorText: {
-    ...tokens.typography.small,
-    color: tokens.colors.error,
-  },
-  actions: {
-    gap: tokens.spacing.md,
-  },
-  backLinkWrap: {
-    minHeight: tokens.sizes.minTouchTarget,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  backLinkText: {
-    ...tokens.typography.small,
-    color: tokens.colors.brandPrimary,
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-    textAlign: 'center',
-  },
-});
