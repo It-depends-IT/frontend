@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+
+- **Small first step.** Show one clear first action. Prefill and default where possible.
+- **No surprises.** No new animation, sound, popup, auto-focus jump, auto-navigation, or automatic data change unless the spec asks for it.
+- **Still layout.** The layout does not jump or reflow when the user acts.
+- **Big targets.** Click and tap targets are at least 40px.
+- **Literal text.** Labels and messages are short, concrete and literal. No idioms, no vague words.
+- **No guilt.** Never use words like "too late", "failed" or "you forgot". Empty and behind states are calm and neutral.
+- **Safe data.** Autosave stays on. Every destructive action can be undone or must be confirmed. Never lose data silently.
