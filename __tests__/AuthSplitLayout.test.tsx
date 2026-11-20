@@ -1,11 +1,10 @@
-import { Text } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react';
 
 import { AuthSplitLayout } from '../src/components/AuthSplitLayout';
 
 describe('AuthSplitLayout', () => {
-  it('renders brand header, hero content, bullets, and card children', async () => {
-    await render(
+  it('renders brand header, hero content, bullets, and card children', () => {
+    render(
       <AuthSplitLayout
         heroTitle="Goed om te weten voordat je begint"
         heroSubtitle="Werkwijze en privacy"
@@ -14,14 +13,14 @@ describe('AuthSplitLayout', () => {
           { bold: 'Je antwoorden blijven privé.', rest: 'Alleen start en afronding worden getoond.' },
         ]}
       >
-        <Text>Formulierinhoud</Text>
+        <p>Formulierinhoud</p>
       </AuthSplitLayout>,
     );
 
-    expect(screen.getByText('Kraamafdeling Oefenen')).toBeOnTheScreen();
-    expect(screen.getByRole('heading', { name: 'Goed om te weten voordat je begint' })).toBeOnTheScreen();
-    expect(screen.getByText('Werkwijze en privacy')).toBeOnTheScreen();
-    expect(screen.getByText(/Gebruik je werkmailadres/)).toBeOnTheScreen();
-    expect(screen.getByText('Formulierinhoud')).toBeOnTheScreen();
+    expect(screen.getByText('Kraamafdeling Oefenen')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Goed om te weten voordat je begint' })).toBeInTheDocument();
+    expect(screen.getByText('Werkwijze en privacy')).toBeInTheDocument();
+    expect(screen.getByText(/Gebruik je werkmailadres/)).toBeInTheDocument();
+    expect(screen.getByText('Formulierinhoud')).toBeInTheDocument();
   });
 });

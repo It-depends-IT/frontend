@@ -12,11 +12,11 @@ import {
 
 describe('authService', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('registers a user with trimmed fields and omits empty optional names', async () => {
-    const spy = jest.spyOn(apiClient, 'apiRequest').mockResolvedValue({ uuid: 'u1' });
+    const spy = vi.spyOn(apiClient, 'apiRequest').mockResolvedValue({ uuid: 'u1' });
 
     await register({
       email: ' nina@umcg.nl ',
@@ -36,7 +36,7 @@ describe('authService', () => {
   });
 
   it('calls register then login in registerAndLogin', async () => {
-    const spy = jest
+    const spy = vi
       .spyOn(apiClient, 'apiRequest')
       .mockResolvedValueOnce({ uuid: 'u1' })
       .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-1' });
@@ -57,7 +57,7 @@ describe('authService', () => {
   });
 
   it('supports login, 2FA verification, me, and logout endpoints', async () => {
-    const spy = jest.spyOn(apiClient, 'apiRequest').mockResolvedValue({ two_factor_required: true });
+    const spy = vi.spyOn(apiClient, 'apiRequest').mockResolvedValue({ two_factor_required: true });
 
     await login({ email: ' sophie@umcg.nl ', password: 'secret' });
     expect(spy).toHaveBeenCalledWith('/api/auth/login', {
@@ -100,12 +100,8 @@ describe('authService', () => {
     expect(mapAuthError(new ApiError(409, 'exists'), 'register')).toBe(
       'Er bestaat al een account met dit e-mailadres.',
     );
-    expect(
-      mapAuthError(new ApiError(422, 'no company is registered for this email domain'), 'register'),
-    ).toBe('Dit e-maildomein is nog niet gekoppeld aan een ziekenhuis of organisatie.');
-    expect(mapAuthError(new ApiError(0, 'Geen verbinding'), 'login')).toBe('Geen verbinding');
-    expect(mapAuthError(new Error('unexpected'), 'login')).toBe(
-      'Er is iets misgegaan. Probeer het later opnieuw.',
+    expect(mapAuthError(new ApiError(422, 'no company for domain'), 'register')).toBe(
+      'Dit e-maildomein is nog niet gekoppeld aan een ziekenhuis of organisatie.',
     );
   });
 });

@@ -1,13 +1,14 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { FormField } from '../src/components/FormField';
 
 describe('FormField', () => {
   it('renders its label, updates text, and shows validation errors', async () => {
-    const onChangeText = jest.fn();
+    const onChangeText = vi.fn();
     const user = userEvent.setup();
 
-    await render(
+    render(
       <FormField
         label="E-mailadres"
         placeholder="voorbeeld@umcg.nl"
@@ -18,7 +19,7 @@ describe('FormField', () => {
       />,
     );
 
-    expect(screen.getByText('E-mailadres')).toBeOnTheScreen();
+    expect(screen.getByText('E-mailadres')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Vul een geldig e-mailadres in.');
 
     await user.type(screen.getByTestId('email-field'), 'nina@umcg.nl');
@@ -28,21 +29,21 @@ describe('FormField', () => {
   it('toggles password visibility when secureTextEntry is enabled', async () => {
     const user = userEvent.setup();
 
-    await render(
+    render(
       <FormField
         label="Wachtwoord"
         value="geheim123"
-        onChangeText={jest.fn()}
+        onChangeText={vi.fn()}
         secureTextEntry
         testID="password-field"
       />,
     );
 
     const input = screen.getByTestId('password-field');
-    expect(input.props.secureTextEntry).toBe(true);
+    expect(input).toHaveAttribute('type', 'password');
 
-    await user.press(screen.getByRole('button', { name: 'Toon wachtwoord' }));
-    expect(screen.getByTestId('password-field').props.secureTextEntry).toBe(false);
-    expect(screen.getByRole('button', { name: 'Verberg wachtwoord' })).toBeOnTheScreen();
+    await user.click(screen.getByRole('button', { name: 'Toon wachtwoord' }));
+    expect(screen.getByTestId('password-field')).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Verberg wachtwoord' })).toBeInTheDocument();
   });
 });

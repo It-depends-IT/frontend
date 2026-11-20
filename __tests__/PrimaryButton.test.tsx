@@ -1,30 +1,31 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { PrimaryButton } from '../src/components/PrimaryButton';
 
 describe('PrimaryButton', () => {
   it('calls onPress when pressed', async () => {
-    const onPress = jest.fn();
+    const onPress = vi.fn();
     const user = userEvent.setup();
 
-    await render(<PrimaryButton label="Inloggen" onPress={onPress} />);
-    await user.press(screen.getByRole('button', { name: 'Inloggen' }));
+    render(<PrimaryButton label="Inloggen" onPress={onPress} />);
+    await user.click(screen.getByRole('button', { name: 'Inloggen' }));
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('does not call onPress when disabled or loading', async () => {
-    const onPress = jest.fn();
+    const onPress = vi.fn();
     const user = userEvent.setup();
 
-    const { rerender } = await render(
+    const { rerender } = render(
       <PrimaryButton label="Inloggen" onPress={onPress} disabled testID="btn" />,
     );
-    await user.press(screen.getByTestId('btn'));
+    await user.click(screen.getByTestId('btn'));
     expect(onPress).not.toHaveBeenCalled();
 
-    await rerender(<PrimaryButton label="Inloggen" onPress={onPress} loading testID="btn" />);
-    await user.press(screen.getByTestId('btn'));
+    rerender(<PrimaryButton label="Inloggen" onPress={onPress} loading testID="btn" />);
+    await user.click(screen.getByTestId('btn'));
     expect(onPress).not.toHaveBeenCalled();
   });
 });

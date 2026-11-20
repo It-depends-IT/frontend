@@ -1,26 +1,25 @@
 import { ApiError, apiRequest, getApiBaseUrl } from '../src/services/apiClient';
 
 describe('apiClient', () => {
-  const originalEnv = process.env.EXPO_PUBLIC_API_URL;
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
-    process.env.EXPO_PUBLIC_API_URL = originalEnv;
+    vi.unstubAllEnvs();
     globalThis.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
-  it('uses EXPO_PUBLIC_API_URL without trailing slashes and falls back to mock api', () => {
-    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5030///';
+  it('uses VITE_API_URL without trailing slashes and falls back to mock api', () => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:5030///');
     expect(getApiBaseUrl()).toBe('http://localhost:5030');
 
-    delete process.env.EXPO_PUBLIC_API_URL;
+    vi.stubEnv('VITE_API_URL', '');
     expect(getApiBaseUrl()).toBe('http://localhost:5030');
   });
 
   it('sends JSON body and Bearer token and parses JSON response', async () => {
-    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:8090';
-    globalThis.fetch = jest.fn().mockResolvedValue({
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8090');
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       text: async () => JSON.stringify({ uuid: 'u1' }),
@@ -48,7 +47,7 @@ describe('apiClient', () => {
   });
 
   it('returns undefined on 204 No Content', async () => {
-    globalThis.fetch = jest.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 204,
       text: async () => '',
@@ -59,7 +58,7 @@ describe('apiClient', () => {
   });
 
   it('throws ApiError with RFC 9457 problem details on error status', async () => {
-    globalThis.fetch = jest.fn().mockResolvedValue({
+    globalThis.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 422,
       text: async () =>
@@ -81,7 +80,7 @@ describe('apiClient', () => {
   });
 
   it('throws ApiError with status 0 when fetch rejects', async () => {
-    globalThis.fetch = jest.fn().mockRejectedValue(new Error('Network down'));
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error('Network down'));
 
     await expect(apiRequest('/api/auth/me')).rejects.toMatchObject({
       status: 0,

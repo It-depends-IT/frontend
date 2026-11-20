@@ -1,5 +1,5 @@
-import { Pressable, Text } from 'react-native';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import * as authService from '../src/services/authService';
@@ -21,18 +21,19 @@ function TestConsumer() {
     useAuth();
 
   return (
-    <>
-      <Text testID="loading">{isLoading ? 'loading' : 'ready'}</Text>
-      <Text testID="user">{user ? user.email : 'none'}</Text>
-      <Text testID="challenge">{pendingChallengeToken ?? 'none'}</Text>
-      <Pressable onPress={() => void signIn('nina@umcg.nl', 'password123')}>
-        <Text>SignIn</Text>
-      </Pressable>
-      <Pressable onPress={() => void verifyTwoFactor('123456')}>
-        <Text>Verify2FA</Text>
-      </Pressable>
-      <Pressable
-        onPress={() =>
+    <div>
+      <span data-testid="loading">{isLoading ? 'loading' : 'ready'}</span>
+      <span data-testid="user">{user ? user.email : 'none'}</span>
+      <span data-testid="challenge">{pendingChallengeToken ?? 'none'}</span>
+      <button type="button" onClick={() => void signIn('nina@umcg.nl', 'password123')}>
+        SignIn
+      </button>
+      <button type="button" onClick={() => void verifyTwoFactor('123456')}>
+        Verify2FA
+      </button>
+      <button
+        type="button"
+        onClick={() =>
           void registerAccount({
             email: 'nina@umcg.nl',
             password: 'password123',
@@ -41,26 +42,26 @@ function TestConsumer() {
           })
         }
       >
-        <Text>Register</Text>
-      </Pressable>
-      <Pressable onPress={() => void signOut()}>
-        <Text>SignOut</Text>
-      </Pressable>
-    </>
+        Register
+      </button>
+      <button type="button" onClick={() => void signOut()}>
+        SignOut
+      </button>
+    </div>
   );
 }
 
 describe('AuthContext', () => {
   afterEach(async () => {
     await tokenStorage.clearStoredToken();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('restores an existing session on mount', async () => {
     await tokenStorage.setStoredToken('saved-jwt');
-    jest.spyOn(authService, 'getCurrentUser').mockResolvedValue(demoUser);
+    vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(demoUser);
 
-    await render(
+    render(
       <AuthProvider>
         <TestConsumer />
       </AuthProvider>,
@@ -74,9 +75,9 @@ describe('AuthContext', () => {
 
   it('clears an invalid stored token on mount', async () => {
     await tokenStorage.setStoredToken('expired-jwt');
-    jest.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
+    vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
 
-    await render(
+    render(
       <AuthProvider>
         <TestConsumer />
       </AuthProvider>,
@@ -91,18 +92,18 @@ describe('AuthContext', () => {
 
   it('supports 2FA sign-in flow and sign-out', async () => {
     const user = userEvent.setup();
-    jest.spyOn(authService, 'login').mockResolvedValue({
+    vi.spyOn(authService, 'login').mockResolvedValue({
       two_factor_required: true,
       challenge_token: 'ch-xyz',
     });
-    jest.spyOn(authService, 'loginTwoFactor').mockResolvedValue({
+    vi.spyOn(authService, 'loginTwoFactor').mockResolvedValue({
       two_factor_required: false,
       token: 'jwt-2fa',
       user: demoUser,
     });
-    const logoutSpy = jest.spyOn(authService, 'logout').mockRejectedValue(new Error('network'));
+    const logoutSpy = vi.spyOn(authService, 'logout').mockRejectedValue(new Error('network'));
 
-    await render(
+    render(
       <AuthProvider>
         <TestConsumer />
       </AuthProvider>,
@@ -110,14 +111,14 @@ describe('AuthContext', () => {
 
     await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('ready'));
 
-    await user.press(screen.getByText('SignIn'));
+    await user.click(screen.getByText('SignIn'));
     expect(screen.getByTestId('challenge')).toHaveTextContent('ch-xyz');
 
-    await user.press(screen.getByText('Verify2FA'));
+    await user.click(screen.getByText('Verify2FA'));
     expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
     expect(screen.getByTestId('challenge')).toHaveTextContent('none');
 
-    await user.press(screen.getByText('SignOut'));
+    await user.click(screen.getByText('SignOut'));
     expect(logoutSpy).toHaveBeenCalledWith('jwt-2fa');
     expect(screen.getByTestId('user')).toHaveTextContent('none');
     expect(await tokenStorage.getStoredToken()).toBeNull();
@@ -125,20 +126,21 @@ describe('AuthContext', () => {
 
   it('supports registerAccount via registerAndLogin', async () => {
     const user = userEvent.setup();
-    jest.spyOn(authService, 'registerAndLogin').mockResolvedValue({
+    vi.spyOn(authService, 'registerAndLogin').mockResolvedValue({
       two_factor_required: false,
       token: 'jwt-reg',
       user: demoUser,
     });
 
-    await render(
+    render(
       <AuthProvider>
         <TestConsumer />
       </AuthProvider>,
     );
 
     await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('ready'));
-    await user.press(screen.getByText('Register'));
+
+    await user.click(screen.getByText('Register'));
     expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
   });
 });
