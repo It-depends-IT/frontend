@@ -1,20 +1,46 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { HomeScreen } from '../src/HomeScreen';
+import { useAuth } from '../src/context/AuthContext';
+import { HomeScreen } from '../src/screens/HomeScreen';
+
+vi.mock('../src/context/AuthContext', () => ({
+  useAuth: vi.fn(),
+}));
+
+const mockedUseAuth = vi.mocked(useAuth);
 
 describe('HomeScreen', () => {
-  it('adds a task and marks it as done', async () => {
+  const signOut = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockedUseAuth.mockReturnValue({
+      user: null,
+      token: 'token',
+      isLoading: false,
+      pendingChallengeToken: null,
+      signIn: vi.fn(),
+      verifyTwoFactor: vi.fn(),
+      cancelTwoFactor: vi.fn(),
+      registerAccount: vi.fn(),
+      signOut,
+    });
+  });
+
+  it('renders UMCG menu greeting, module buttons and logs out on click', async () => {
+    signOut.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
-    await render(<HomeScreen email="student@school.nl" />);
+    render(<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />);
 
-    await user.type(screen.getByLabelText('New task'), 'Write tests');
-    await user.press(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByTestId('welcome-text')).toHaveTextContent('Welkom terug Emma de Vries!');
+    expect(screen.getByTestId('menu-cases-button')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-theory-button')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-exam-button')).toBeInTheDocument();
 
-    const task = screen.getByRole('checkbox', { name: /Write tests/ });
-    expect(screen.getByText('1 open')).toBeOnTheScreen();
-
-    await user.press(task);
-    expect(task).toBeChecked();
-    expect(screen.getByText('0 open')).toBeOnTheScreen();
+    await user.click(screen.getByTestId('logout-button'));
+    await waitFor(() => {
+      expect(signOut).toHaveBeenCalledTimes(1);
+    });
   });
 });
