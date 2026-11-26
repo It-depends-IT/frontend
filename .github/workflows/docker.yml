@@ -1,0 +1,58 @@
+name: Build and Push
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+env:
+  PROJECT: web
+
+jobs:
+  image-tags:
+    uses: it-depends-it/pipelines/.github/workflows/image-tags.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
+
+  build-image:
+    name: Create web Docker image
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Transform env
+        run: |
+          IMAGE="ghcr.io/${{ github.repository }}-${PROJECT}"
+          echo "IMAGE=${IMAGE,,}" >> "${GITHUB_ENV}"
+
+      - name: Build image
+        uses: it-depends-it/pipelines/docker/build-image@60256e502a854356bb01ae87d1ad9b888f3132ef
+        with:
+          context: .
+          dockerfile: ./Dockerfile
+          image-tags: ${{ env.IMAGE }}:latest
+          push-image: false
+          oci-archive: ${{ runner.temp }}/image.tar
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PROJECT }}-image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+  push-image:
+    needs: [image-tags, build-image]
+    uses: it-depends-it/pipelines/.github/workflows/push-image.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
+    secrets: inherit
+    with:
+      project: web
+      tags: ${{ needs.image-tags.outputs.tags }}
