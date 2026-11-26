@@ -35,7 +35,7 @@ jobs:
         with:
           context: .
           dockerfile: ./Dockerfile
-          image-tags: ${{ env.IMAGE }}:latest
+          image-tags: ${{ env.IMAGE }}:${{ github.sha }}
           push-image: false
           oci-archive: ${{ runner.temp }}/image.tar
 
