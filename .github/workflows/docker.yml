@@ -52,7 +52,7 @@ jobs:
           retention-days: 1
 
   push-image:
-    needs: [build-image]
+    needs: [image-tags, build-image]
     uses: it-depends-it/pipelines/.github/workflows/push-image.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
     secrets: inherit
     with:
