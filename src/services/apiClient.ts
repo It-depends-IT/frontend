@@ -31,13 +31,15 @@ export type ApiRequestOptions = {
   timeoutMs?: number;
 };
 
-const DEFAULT_API_BASE_URL = 'http://localhost:5030';
+const DEV_API_BASE_URL = 'http://localhost:5030';
 const DEFAULT_TIMEOUT_MS = 15000;
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_URL?.trim();
-  const base = configured && configured.length > 0 ? configured : DEFAULT_API_BASE_URL;
-  return base.replace(/\/+$/, '');
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  return import.meta.env.PROD ? '' : DEV_API_BASE_URL;
 }
 
 function parseJsonSafely(text: string): unknown {

@@ -8,7 +8,7 @@ Web-first React + Vite + TypeScript application for onboarding new nurses at UMC
    ```sh
    npm install
    ```
-2. Optional: copy `.env.example` to `.env` to override `VITE_API_URL` (defaults to `http://localhost:5030` for the local mock API).
+2. Optional: copy `.env.example` to `.env` to override `VITE_API_URL` (defaults to `http://localhost:5030` for the local mock API in development). Production builds without `VITE_API_URL`, such as the Docker image, send requests to `/api/...` on the host that serves the app; in the deployment, HAProxy routes those to the backend of that environment.
 3. Start the development server:
    ```sh
    npm run dev

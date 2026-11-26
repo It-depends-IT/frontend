@@ -17,6 +17,15 @@ describe('apiClient', () => {
     expect(getApiBaseUrl()).toBe('http://localhost:5030');
   });
 
+  it('uses same-origin requests in production builds without VITE_API_URL', () => {
+    vi.stubEnv('PROD', true);
+    vi.stubEnv('VITE_API_URL', '');
+    expect(getApiBaseUrl()).toBe('');
+
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test/');
+    expect(getApiBaseUrl()).toBe('https://api.example.test');
+  });
+
   it('sends JSON body and Bearer token and parses JSON response', async () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8090');
     globalThis.fetch = vi.fn().mockResolvedValue({
