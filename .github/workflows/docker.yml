@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "release-*"
 
 permissions:
   contents: read
@@ -15,6 +17,9 @@ env:
   PROJECT: web
 
 jobs:
+  image-tags:
+    uses: it-depends-it/pipelines/.github/workflows/image-tags.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
+
   build-image:
     name: Create web Docker image
     runs-on: ubuntu-26.04
@@ -52,4 +57,4 @@ jobs:
     secrets: inherit
     with:
       project: web
-      tags: latest
+      tags: ${{ needs.image-tags.outputs.tags }}
