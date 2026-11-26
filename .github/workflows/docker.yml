@@ -15,9 +15,6 @@ env:
   PROJECT: web
 
 jobs:
-  image-tags:
-    uses: it-depends-it/pipelines/.github/workflows/image-tags.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
-
   build-image:
     name: Create web Docker image
     runs-on: ubuntu-26.04
@@ -50,9 +47,9 @@ jobs:
           retention-days: 1
 
   push-image:
-    needs: [image-tags, build-image]
+    needs: [build-image]
     uses: it-depends-it/pipelines/.github/workflows/push-image.yml@60256e502a854356bb01ae87d1ad9b888f3132ef
     secrets: inherit
     with:
       project: web
-      tags: ${{ needs.image-tags.outputs.tags }}
+      tags: latest
