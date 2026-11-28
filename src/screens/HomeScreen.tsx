@@ -2,8 +2,7 @@ import { useState } from 'react';
 
 import babyIllustration from '../assets/images/baby-illustration.png';
 import motherIllustration from '../assets/images/mother-illustration.png';
-import umcgLogo from '../assets/images/umcg-logo.png';
-import { useAuth } from '../context/AuthContext';
+import { AppHeader } from '../components/AppHeader';
 
 type Props = {
   email: string;
@@ -11,62 +10,28 @@ type Props = {
 };
 
 export function HomeScreen({ email, displayName }: Props) {
-  const { signOut } = useAuth();
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const greetingName = displayName && displayName.trim() !== '' ? displayName.trim() : email;
 
-  async function handleLogout() {
-    setIsSigningOut(true);
-    try {
-      await signOut();
-    } finally {
-      setIsSigningOut(false);
-    }
+  // Show placeholder notice until the Help screen is built in a later sprint
+  function handleHelpClick() {
+    setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.');
+  }
+
+  // Show placeholder notice until the Reading Settings screen is built in a later sprint
+  function handleSettingsClick() {
+    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
   }
 
   return (
     <div className="menu-page">
-      <header className="menu-header">
-        <div className="menu-brand-group">
-          <div className="umcg-logo-frame">
-            <img src={umcgLogo} alt="UMCG" className="umcg-logo-img" />
-          </div>
-          <div className="menu-brand-names">
-            <p className="menu-brand-title">Kraamafdeling Oefenen</p>
-            <p className="menu-brand-subtitle">Menu</p>
-          </div>
-        </div>
-
-        <nav className="menu-header-actions" aria-label="Hoofdnavigatie">
-          <button
-            type="button"
-            data-testid="help-button"
-            onClick={() => setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.')}
-            className="menu-header-link"
-          >
-            Help
-          </button>
-          <button
-            type="button"
-            data-testid="settings-button"
-            onClick={() => setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.')}
-            className="menu-header-link"
-          >
-            Instellingen
-          </button>
-          <button
-            type="button"
-            data-testid="logout-button"
-            disabled={isSigningOut}
-            onClick={() => void handleLogout()}
-            className="menu-header-link"
-          >
-            {isSigningOut ? 'Uitloggen...' : 'Uitloggen'}
-          </button>
-        </nav>
-      </header>
+      <AppHeader
+        variant="nurse"
+        title="Menu"
+        onHelpClick={handleHelpClick}
+        onSettingsClick={handleSettingsClick}
+      />
 
       <main className="menu-main">
         <h1 data-testid="welcome-text" className="menu-greeting">
