@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -28,7 +28,7 @@ describe('AppHeader', () => {
   const signOut = vi.fn();
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     mockedUseAuth.mockReturnValue({
       user: null,
       token: 'token',
@@ -55,12 +55,16 @@ describe('AppHeader', () => {
     });
 
     const brandButton = screen.getByTestId('header-brand-button');
-    expect(screen.getByAltText('UMCG')).toBeInTheDocument();
-    expect(brandButton).toHaveTextContent('MenuKraamafdeling Oefenen');
+    expect(brandButton).toHaveAccessibleName('Menu, Kraamafdeling Oefenen');
+    expect(brandButton.querySelector('div')).toBeNull();
+    expect(within(brandButton).getByAltText('UMCG')).toBeInTheDocument();
+    expect(within(brandButton).getByText('Menu')).toBeInTheDocument();
+    expect(within(brandButton).getByText('Kraamafdeling Oefenen')).toBeInTheDocument();
 
-    expect(screen.getByTestId('help-button')).toHaveTextContent('Help');
-    expect(screen.getByTestId('settings-button')).toHaveTextContent('Instellingen');
-    expect(screen.getByTestId('logout-button')).toHaveTextContent('Uitloggen');
+    const actionsNav = screen.getByRole('navigation', { name: 'Hoofdnavigatie' });
+    expect(within(actionsNav).getByTestId('help-button')).toHaveTextContent('Help');
+    expect(within(actionsNav).getByTestId('settings-button')).toHaveTextContent('Instellingen');
+    expect(within(actionsNav).getByTestId('logout-button')).toHaveTextContent('Uitloggen');
     expect(screen.queryByTestId('cms-module-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cms-accounts-button')).not.toBeInTheDocument();
 
@@ -102,7 +106,6 @@ describe('AppHeader', () => {
         <AppHeader
           variant="cms"
           title="Beheer"
-          activeSection="module"
           onLogoClick={onLogoClick}
           onModuleClick={onModuleClick}
           onAccountsClick={onAccountsClick}
@@ -115,6 +118,31 @@ describe('AppHeader', () => {
     const navButtons = Array.from(cmsNav.querySelectorAll('button')).map((btn) => btn.textContent);
     expect(navButtons).toEqual(['Module', 'Accounts']);
 
+    const actionsNav = screen.getByRole('navigation', { name: 'Gebruikersacties' });
+    expect(within(actionsNav).getByTestId('settings-button')).toBeInTheDocument();
+    expect(within(actionsNav).getByTestId('logout-button')).toBeInTheDocument();
+    expect(screen.queryByTestId('help-button')).not.toBeInTheDocument();
+
+    // Neither tab is marked active when activeSection is omitted
+    expect(screen.getByTestId('cms-module-button')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('cms-module-button')).not.toHaveClass('app-header-nav-button--active');
+    expect(screen.getByTestId('cms-accounts-button')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('cms-accounts-button')).not.toHaveClass('app-header-nav-button--active');
+
+    rerender(
+      <MemoryRouter>
+        <AppHeader
+          variant="cms"
+          title="Beheer"
+          activeSection="module"
+          onLogoClick={onLogoClick}
+          onModuleClick={onModuleClick}
+          onAccountsClick={onAccountsClick}
+          onSettingsClick={onSettingsClick}
+        />
+      </MemoryRouter>,
+    );
+
     const moduleButton = screen.getByTestId('cms-module-button');
     const accountsButton = screen.getByTestId('cms-accounts-button');
 
@@ -122,10 +150,6 @@ describe('AppHeader', () => {
     expect(moduleButton).toHaveClass('app-header-nav-button--active');
     expect(accountsButton).not.toHaveAttribute('aria-current');
     expect(accountsButton).not.toHaveClass('app-header-nav-button--active');
-
-    expect(screen.queryByTestId('help-button')).not.toBeInTheDocument();
-    expect(screen.getByTestId('settings-button')).toBeInTheDocument();
-    expect(screen.getByTestId('logout-button')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('header-brand-button'));
     await user.click(moduleButton);
@@ -157,6 +181,17 @@ describe('AppHeader', () => {
     expect(screen.getByTestId('cms-module-button')).not.toHaveClass('app-header-nav-button--active');
   });
 
+  it('does not navigate to /menu when CMS brand button is clicked without onLogoClick', async () => {
+    const user = userEvent.setup();
+
+    renderHeader({ variant: 'cms', title: 'Beheer' }, '/cases');
+    expect(screen.getByTestId('cases-route')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('header-brand-button'));
+    expect(screen.getByTestId('cases-route')).toBeInTheDocument();
+    expect(screen.queryByTestId('menu-route')).not.toBeInTheDocument();
+  });
+
   it('signs out immediately on Uitloggen click, disables button while pending, and resets afterward', async () => {
     let resolveSignOut: (() => void) | undefined;
     signOut.mockImplementationOnce(
@@ -181,6 +216,22 @@ describe('AppHeader', () => {
 
     resolveSignOut?.();
 
+    await waitFor(() => {
+      expect(logoutButton).toBeEnabled();
+      expect(logoutButton).toHaveTextContent('Uitloggen');
+    });
+  });
+
+  it('re-enables Uitloggen button if signOut rejects', async () => {
+    signOut.mockRejectedValueOnce(new Error('Network error'));
+
+    const user = userEvent.setup();
+    renderHeader({ variant: 'nurse', title: 'Menu' });
+
+    const logoutButton = screen.getByTestId('logout-button');
+    await user.click(logoutButton);
+
+    expect(signOut).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(logoutButton).toBeEnabled();
       expect(logoutButton).toHaveTextContent('Uitloggen');

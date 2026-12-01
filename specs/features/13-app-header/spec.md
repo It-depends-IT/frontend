@@ -17,16 +17,16 @@ Extract the app header into a reusable component that supports both the nurse sc
 
 ## Acceptance Criteria
 
-- [ ] Left side always displays a clickable brand button containing the UMCG logo, a required page title on top (for example `"Menu"` on `HomeScreen`), and the fixed subtitle `"Kraamafdeling Oefenen"` underneath.
-- [ ] Clicking the left brand button calls `onLogoClick` when provided; in the `"nurse"` variant it defaults to navigating to `/menu` when `onLogoClick` is omitted.
-- [ ] In the `"nurse"` variant, the right side shows `Help` (calls `onHelpClick`), `Instellingen` (calls `onSettingsClick`), and `Uitloggen`, and no center navigation buttons are rendered.
-- [ ] In the `"cms"` variant, the center shows `Module` on the left and `Accounts` on the right, controlled by props (`activeSection`: `"module"` | `"accounts"` | `undefined`, plus `onModuleClick` and `onAccountsClick`, prepared to later navigate to `/cms/modules` and `/cms/users`).
-- [ ] The active CMS center button uses the warm peach highlight background (`--color-brand-hero`, `#ffe3c7`) with dark primary text (`--color-text-primary`, `#2b2118`) and `aria-current="page"`; the inactive button uses `--color-brand-primary` text on a transparent background.
-- [ ] In the `"cms"` variant, the right side shows `Instellingen` (calls `onSettingsClick`) and `Uitloggen`, with no `Help` button.
-- [ ] Clicking `Uitloggen` signs out immediately without a confirmation popup, disables the button, and changes its label to `"Uitloggen..."` while signing out.
-- [ ] On narrow screens, the `"cms"` header wraps its groups cleanly onto rows so all buttons remain visible and at least 40px tall.
-- [ ] `HomeScreen` renders `AppHeader` with `variant="nurse"` and `title="Menu"`, keeping existing `Help`, `Instellingen`, and `Uitloggen` behavior intact.
-- [ ] Unit tests in `__tests__/AppHeader.test.tsx` cover both `"nurse"` and `"cms"` variants, clickable brand behavior, center button order (`Module`, then `Accounts`), active highlight/`aria-current="page"`, and immediate logout loading/click behavior.
+- [x] Left side always displays a clickable brand button containing the UMCG logo, a required page title on top (for example `"Menu"` on `HomeScreen`), and the fixed subtitle `"Kraamafdeling Oefenen"` underneath.
+- [x] Clicking the left brand button calls `onLogoClick` when provided; in the `"nurse"` variant it defaults to navigating to `/menu` when `onLogoClick` is omitted.
+- [x] In the `"nurse"` variant, the right side shows `Help` (calls `onHelpClick`), `Instellingen` (calls `onSettingsClick`), and `Uitloggen`, and no center navigation buttons are rendered.
+- [x] In the `"cms"` variant, the center shows `Module` on the left and `Accounts` on the right, controlled by props (`activeSection`: `"module"` | `"accounts"` | `undefined`, plus `onModuleClick` and `onAccountsClick`, prepared to later navigate to `/cms/modules` and `/cms/users`).
+- [x] The active CMS center button uses the warm peach highlight background (`--color-brand-hero`, `#ffe3c7`) with dark primary text (`--color-text-primary`, `#2b2118`) and `aria-current="page"`; the inactive button uses `--color-brand-primary` text on a transparent background.
+- [x] In the `"cms"` variant, the right side shows `Instellingen` (calls `onSettingsClick`) and `Uitloggen`, with no `Help` button.
+- [x] Clicking `Uitloggen` signs out immediately without a confirmation popup, disables the button, and changes its label to `"Uitloggen..."` while signing out.
+- [x] On narrow screens, the `"cms"` header wraps its groups cleanly onto rows so all buttons remain visible and at least 40px tall.
+- [x] `HomeScreen` renders `AppHeader` with `variant="nurse"` and `title="Menu"`, keeping existing `Help`, `Instellingen`, and `Uitloggen` behavior intact.
+- [x] Unit tests in `__tests__/AppHeader.test.tsx` cover both `"nurse"` and `"cms"` variants, clickable brand behavior, center button order (`Module`, then `Accounts`), active highlight/`aria-current="page"`, and immediate logout loading/click behavior.
 
 ## Out of Scope
 

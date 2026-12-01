@@ -746,6 +746,7 @@ input {
 }
 
 .app-header-link:disabled {
+  color: var(--color-brand-primary-disabled);
   cursor: not-allowed;
 }
 
@@ -757,15 +758,16 @@ input {
 
 /* Reserve width for "Uitloggen..." so neighboring header links never shift */
 .app-header-link--logout {
-  min-width: 96px;
+  min-width: 112px;
+  white-space: nowrap;
   text-align: center;
 }
 
-/* Keep the CMS center nav truly centered on desktop; below 769px flex-wrap stacks rows cleanly */
-@media (min-width: 769px) {
+/* Keep the CMS center nav truly centered on desktop (900px breakpoint); below it flex-wrap stacks rows cleanly */
+@media (min-width: 900px) {
   .app-header--cms {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
   }
 

@@ -94,7 +94,7 @@ Prefer bullets over prose. Do not add rationale or alternatives unless the user 
 
 ## Writing task.md
 
-Always write `task.md` in the same folder. Match `specs/001-component-structure/task.md` if it exists; otherwise match the other task files in `specs/`:
+Always write `task.md` in the same folder. Match `specs/1-component-structure/task.md` if it exists; otherwise match the other task files in `specs/`:
 
 - Source links: `./plan.md` and `./spec.md`
 - Hard constraints at the top as plain lines (not checkboxes)

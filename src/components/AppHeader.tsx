@@ -27,6 +27,45 @@ type CmsAppHeaderProps = BaseAppHeaderProps & {
 // Discriminated union ensures nurse-only and CMS-only props cannot be mixed (spec 13)
 export type AppHeaderProps = NurseAppHeaderProps | CmsAppHeaderProps;
 
+type CmsNavProps = {
+  activeSection?: CmsHeaderSection;
+  onModuleClick?: () => void;
+  onAccountsClick?: () => void;
+};
+
+// Render CMS center navigation buttons in fixed order: Module then Accounts (spec 13)
+function CmsCenterNav({ activeSection, onModuleClick, onAccountsClick }: CmsNavProps) {
+  const isModuleActive = activeSection === 'module';
+  const isAccountsActive = activeSection === 'accounts';
+
+  return (
+    <nav className="app-header-center" aria-label="CMS navigatie">
+      <button
+        type="button"
+        data-testid="cms-module-button"
+        aria-current={isModuleActive ? 'page' : undefined}
+        onClick={onModuleClick}
+        className={
+          isModuleActive ? 'app-header-nav-button app-header-nav-button--active' : 'app-header-nav-button'
+        }
+      >
+        Module
+      </button>
+      <button
+        type="button"
+        data-testid="cms-accounts-button"
+        aria-current={isAccountsActive ? 'page' : undefined}
+        onClick={onAccountsClick}
+        className={
+          isAccountsActive ? 'app-header-nav-button app-header-nav-button--active' : 'app-header-nav-button'
+        }
+      >
+        Accounts
+      </button>
+    </nav>
+  );
+}
+
 // Shared header for logged-in nurse and CMS screens, controlled explicitly by the variant prop
 export function AppHeader(props: AppHeaderProps) {
   const { signOut } = useAuth();
@@ -35,6 +74,7 @@ export function AppHeader(props: AppHeaderProps) {
 
   const isCms = props.variant === 'cms';
   const headerClassName = isCms ? 'app-header app-header--cms' : 'app-header';
+  const actionsNavLabel = isCms ? 'Gebruikersacties' : 'Hoofdnavigatie';
   const logoutLabel = isSigningOut ? 'Uitloggen...' : 'Uitloggen';
 
   // Run custom logo handler when given; otherwise default nurse brand clicks to /menu (spec 13)
@@ -51,65 +91,47 @@ export function AppHeader(props: AppHeaderProps) {
 
   // Sign out immediately without a confirmation popup and lock the button while pending (spec 13)
   async function handleLogout() {
+    if (isSigningOut) {
+      return;
+    }
+
     setIsSigningOut(true);
     try {
       await signOut();
+    } catch {
+      // AuthContext handles session cleanup; avoid an unhandled promise rejection if signOut throws
     } finally {
       setIsSigningOut(false);
     }
   }
-
-  // Build CMS center navigation classes and active flags when in the CMS variant
-  const isModuleActive = props.variant === 'cms' && props.activeSection === 'module';
-  const isAccountsActive = props.variant === 'cms' && props.activeSection === 'accounts';
-  const moduleButtonClassName = isModuleActive
-    ? 'app-header-nav-button app-header-nav-button--active'
-    : 'app-header-nav-button';
-  const accountsButtonClassName = isAccountsActive
-    ? 'app-header-nav-button app-header-nav-button--active'
-    : 'app-header-nav-button';
 
   return (
     <header className={headerClassName}>
       <button
         type="button"
         data-testid="header-brand-button"
+        aria-label={`${props.title}, Kraamafdeling Oefenen`}
         onClick={handleBrandClick}
         className="app-header-brand"
       >
-        <div className="umcg-logo-frame">
+        <span className="umcg-logo-frame">
           <img src={umcgLogo} alt="UMCG" className="umcg-logo-img" />
-        </div>
-        <div className="app-header-brand-names">
+        </span>
+        <span className="app-header-brand-names">
           <span className="app-header-title">{props.title}</span>
           <span className="app-header-subtitle">Kraamafdeling Oefenen</span>
-        </div>
+        </span>
       </button>
 
       {props.variant === 'cms' ? (
-        <nav className="app-header-center" aria-label="CMS navigatie">
-          <button
-            type="button"
-            data-testid="cms-module-button"
-            aria-current={isModuleActive ? 'page' : undefined}
-            onClick={props.onModuleClick}
-            className={moduleButtonClassName}
-          >
-            Module
-          </button>
-          <button
-            type="button"
-            data-testid="cms-accounts-button"
-            aria-current={isAccountsActive ? 'page' : undefined}
-            onClick={props.onAccountsClick}
-            className={accountsButtonClassName}
-          >
-            Accounts
-          </button>
-        </nav>
+        <CmsCenterNav
+          activeSection={props.activeSection}
+          onModuleClick={props.onModuleClick}
+          onAccountsClick={props.onAccountsClick}
+        />
       ) : null}
 
-      <nav className="app-header-actions" aria-label="Hoofdnavigatie">
+      <nav className="app-header-actions" aria-label={actionsNavLabel}>
         {props.variant === 'nurse' ? (
           <button
             type="button"

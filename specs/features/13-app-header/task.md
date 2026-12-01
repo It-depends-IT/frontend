@@ -41,10 +41,10 @@ Hard constraints:
 
 ## Verify
 
-- [x] Run `npm run lint` with zero errors.
-- [x] Run `npm run typecheck` with zero errors.
-- [x] Run `npm test` and confirm all unit tests (including `AppHeader.test.tsx` and `HomeScreen.test.tsx`) pass.
-- [x] Run `npm run build` and confirm production build succeeds.
+- [x] Run `pnpm run lint` with zero errors.
+- [x] Run `pnpm run typecheck` with zero errors.
+- [x] Run `pnpm test` and confirm all unit tests (including `AppHeader.test.tsx` and `HomeScreen.test.tsx`) pass.
+- [x] Run `pnpm run build` and confirm production build succeeds.
 - [x] Verify all interactive header buttons have click/tap target height of at least 40px (`44px`).
 - [x] Verify switching `"Uitloggen"` to `"Uitloggen..."` or toggling active CMS tabs does not shift or reflow the header layout.
 - [x] Verify no new animations, sounds, or confirmation popups were added.

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -38,7 +38,9 @@ describe('HomeScreen', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId('header-brand-button')).toHaveTextContent('MenuKraamafdeling Oefenen');
+    const brandButton = screen.getByTestId('header-brand-button');
+    expect(within(brandButton).getByText('Menu')).toBeInTheDocument();
+    expect(within(brandButton).getByText('Kraamafdeling Oefenen')).toBeInTheDocument();
     expect(screen.getByTestId('welcome-text')).toHaveTextContent('Welkom terug Emma de Vries!');
     expect(screen.getByTestId('menu-cases-button')).toBeInTheDocument();
     expect(screen.getByTestId('menu-theory-button')).toBeInTheDocument();
