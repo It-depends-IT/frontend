@@ -643,7 +643,8 @@ input {
   padding-bottom: 32px;
 }
 
-.menu-header {
+/* Shared logged-in app header for nurse and CMS variants (spec 13) */
+.app-header {
   width: 100%;
   min-height: 76px;
   background-color: var(--color-surface-card);
@@ -656,39 +657,83 @@ input {
   gap: 12px;
 }
 
-.menu-brand-group {
-  display: flex;
+/* Clickable left brand block with at least 44px target height */
+.app-header-brand {
+  min-height: 44px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  display: inline-flex;
   align-items: center;
   gap: 12px;
+  text-align: left;
+  cursor: pointer;
 }
 
-.menu-brand-names {
+.app-header-brand:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.app-header-brand-names {
   display: flex;
   flex-direction: column;
 }
 
-.menu-brand-title {
-  margin: 0;
+.app-header-title {
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
-.menu-brand-subtitle {
-  margin: 0;
+.app-header-subtitle {
   font-size: 14px;
   line-height: 20px;
+  font-weight: 400;
   color: var(--color-text-secondary);
 }
 
-.menu-header-actions {
+/* Center CMS navigation group (Module and Accounts) */
+.app-header-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-header-nav-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-header-nav-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Active CMS tab uses the existing warm peach surface highlight (spec 13) */
+.app-header-nav-button--active {
+  background-color: var(--color-brand-hero);
+  color: var(--color-text-primary);
+}
+
+.app-header-actions {
   display: flex;
   align-items: center;
   gap: 20px;
 }
 
-.menu-header-link {
+.app-header-link {
   min-height: 44px;
   padding: 0 8px;
   border: none;
@@ -700,10 +745,43 @@ input {
   cursor: pointer;
 }
 
-.menu-header-link:focus-visible {
+.app-header-link:disabled {
+  color: var(--color-brand-primary-disabled);
+  cursor: not-allowed;
+}
+
+.app-header-link:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Reserve width for "Uitloggen..." so neighboring header links never shift */
+.app-header-link--logout {
+  min-width: 112px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Keep the CMS center nav truly centered on desktop (900px breakpoint); below it flex-wrap stacks rows cleanly */
+@media (min-width: 900px) {
+  .app-header--cms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .app-header--cms .app-header-brand {
+    justify-self: start;
+  }
+
+  .app-header--cms .app-header-center {
+    justify-self: center;
+  }
+
+  .app-header--cms .app-header-actions {
+    justify-self: end;
+  }
 }
 
 .menu-main {
@@ -796,8 +874,12 @@ input {
 }
 
 @media (max-width: 600px) {
-  .menu-header {
+  .app-header {
     padding: 14px 20px;
+  }
+
+  .app-header-actions {
+    gap: 12px;
   }
 
   .form-row {

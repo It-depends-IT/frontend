@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 
 import { useAuth } from '../src/context/AuthContext';
 import { HomeScreen } from '../src/screens/HomeScreen';
@@ -31,12 +32,29 @@ describe('HomeScreen', () => {
   it('renders UMCG menu greeting, module buttons and logs out on click', async () => {
     signOut.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
-    render(<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />);
+    render(
+      <MemoryRouter>
+        <HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />
+      </MemoryRouter>,
+    );
 
+    const brandButton = screen.getByTestId('header-brand-button');
+    expect(within(brandButton).getByText('Menu')).toBeInTheDocument();
+    expect(within(brandButton).getByText('Kraamafdeling Oefenen')).toBeInTheDocument();
     expect(screen.getByTestId('welcome-text')).toHaveTextContent('Welkom terug Emma de Vries!');
     expect(screen.getByTestId('menu-cases-button')).toBeInTheDocument();
     expect(screen.getByTestId('menu-theory-button')).toBeInTheDocument();
     expect(screen.getByTestId('menu-exam-button')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('help-button'));
+    expect(screen.getByTestId('menu-info')).toHaveTextContent(
+      'Hulp en uitleg worden in een volgende sprint toegevoegd.',
+    );
+
+    await user.click(screen.getByTestId('settings-button'));
+    expect(screen.getByTestId('menu-info')).toHaveTextContent(
+      'Leesinstellingen worden in een volgende sprint toegevoegd.',
+    );
 
     await user.click(screen.getByTestId('logout-button'));
     await waitFor(() => {
