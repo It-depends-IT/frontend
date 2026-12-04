@@ -582,6 +582,10 @@ input {
   color: var(--color-text-primary);
 }
 
+.turnstile-widget {
+  width: 100%;
+}
+
 .form-actions {
   display: flex;
   flex-direction: column;
