@@ -28,6 +28,7 @@ export type ApiRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string | null;
+  turnstileToken?: string;
   timeoutMs?: number;
 };
 
@@ -54,7 +55,13 @@ function parseJsonSafely(text: string): unknown {
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const {
+    method = 'GET',
+    body,
+    token,
+    turnstileToken,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -66,6 +73,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (turnstileToken) {
+    headers['X-Turnstile-Token'] = turnstileToken;
   }
 
   let response: Response;

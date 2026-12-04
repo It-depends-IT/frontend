@@ -1,7 +1,33 @@
 import { expect, test } from '@playwright/test';
 
 test('user can log in, reach the UMCG menu, and log out', async ({ page }) => {
+  await page.route('**/challenges.cloudflare.com/turnstile/v0/api.js*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `
+        window.turnstile = {
+          render: function (_el, opts) {
+            window.__turnstileOpts = opts;
+            return 'e2e-widget';
+          },
+          execute: function () {
+            if (window.__turnstileOpts && window.__turnstileOpts.callback) {
+              window.__turnstileOpts.callback('e2e-turnstile-token');
+            }
+          },
+          reset: function () {},
+          remove: function () {}
+        };
+        if (typeof window.__umcgTurnstileOnLoad === 'function') {
+          window.__umcgTurnstileOnLoad();
+        }
+      `,
+    });
+  });
+
   await page.route('**/api/auth/login', async (route) => {
+    expect(route.request().headers()['x-turnstile-token']).toBe('e2e-turnstile-token');
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

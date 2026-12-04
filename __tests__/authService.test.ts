@@ -9,6 +9,7 @@ import {
   register,
   registerAndLogin,
 } from '../src/services/authService';
+import { TurnstileError } from '../src/services/turnstile';
 
 describe('authService', () => {
   afterEach(() => {
@@ -84,7 +85,53 @@ describe('authService', () => {
     });
   });
 
-  it('maps backend ApiErrors to Dutch messages', () => {
+  it('forwards fresh turnstile tokens for login, 2FA, and registerAndLogin', async () => {
+    const spy = vi
+      .spyOn(apiClient, 'apiRequest')
+      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-1' })
+      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-2' })
+      .mockResolvedValueOnce({ uuid: 'u1' })
+      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-3' });
+
+    await login({ email: 'admin@demo-hospital.test', password: 'password123' }, 'ts-login');
+    expect(spy).toHaveBeenNthCalledWith(1, '/api/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@demo-hospital.test', password: 'password123' },
+      turnstileToken: 'ts-login',
+    });
+
+    await loginTwoFactor({ challenge_token: 'ch-1', code: '123456' }, 'ts-2fa');
+    expect(spy).toHaveBeenNthCalledWith(2, '/api/auth/login/2fa', {
+      method: 'POST',
+      body: { challenge_token: 'ch-1', code: '123456' },
+      turnstileToken: 'ts-2fa',
+    });
+
+    const getToken = vi.fn().mockResolvedValueOnce('ts-reg-1').mockResolvedValueOnce('ts-reg-2');
+    await registerAndLogin({ email: 'nina@umcg.nl', password: 'password123' }, getToken);
+    expect(getToken).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenNthCalledWith(3, '/api/auth/register', {
+      method: 'POST',
+      body: { email: 'nina@umcg.nl', password: 'password123' },
+      turnstileToken: 'ts-reg-1',
+    });
+    expect(spy).toHaveBeenNthCalledWith(4, '/api/auth/login', {
+      method: 'POST',
+      body: { email: 'nina@umcg.nl', password: 'password123' },
+      turnstileToken: 'ts-reg-2',
+    });
+  });
+
+  it('maps backend ApiErrors and TurnstileErrors to Dutch messages', () => {
+    expect(mapAuthError(new TurnstileError('Beveiligingscontrole mislukt.'), 'login')).toBe(
+      'Beveiligingscontrole mislukt.',
+    );
+    expect(mapAuthError(new ApiError(400, 'invalid turnstile token'), 'login')).toBe(
+      'De beveiligingscontrole is mislukt. Probeer het opnieuw.',
+    );
+    expect(mapAuthError(new ApiError(503, 'turnstile verification unavailable'), 'login')).toBe(
+      'De beveiligingscontrole is tijdelijk niet bereikbaar. Probeer het later opnieuw.',
+    );
     expect(mapAuthError(new ApiError(401, 'invalid'), 'login')).toBe(
       'Onjuist e-mailadres of wachtwoord.',
     );
@@ -93,6 +140,9 @@ describe('authService', () => {
     );
     expect(mapAuthError(new ApiError(401, 'invalid two-factor code'), 'twoFactor')).toBe(
       'Ongeldige verificatiecode. Probeer het opnieuw.',
+    );
+    expect(mapAuthError(new ApiError(403, 'email address is not verified'), 'login')).toBe(
+      'Je e-mailadres is nog niet bevestigd. Controleer je inbox.',
     );
     expect(mapAuthError(new ApiError(403, 'user is inactive'), 'login')).toBe(
       'Dit account is inactief. Neem contact op met je leidinggevende of beheerder.',

@@ -1,10 +1,12 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
 import { mapAuthError } from '../services/authService';
+import { TurnstileError } from '../services/turnstile';
 import { validateTotpCode } from '../utils/validation';
 
 type TwoFactorScreenProps = {
@@ -17,6 +19,7 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -31,7 +34,12 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
     setFieldError(undefined);
     setIsSubmitting(true);
     try {
-      await verifyTwoFactor(code);
+      const handle = turnstileRef.current;
+      if (!handle) {
+        throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+      }
+      const turnstileToken = await handle.requestToken();
+      await verifyTwoFactor(code, turnstileToken);
     } catch (err) {
       setSubmitError(mapAuthError(err, 'twoFactor'));
     } finally {
@@ -75,6 +83,8 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
             maxLength={6}
           />
         </div>
+
+        <TurnstileField ref={turnstileRef} />
 
         {submitError ? (
           <div data-testid="two-factor-error" role="alert" className="alert-error">

@@ -6,6 +6,23 @@ import { RegisterScreen } from '../src/screens/RegisterScreen';
 import { ApiError } from '../src/services/apiClient';
 import * as authService from '../src/services/authService';
 import * as tokenStorage from '../src/services/tokenStorage';
+import { TurnstileRenderOptions } from '../src/services/turnstile';
+
+function installMockTurnstile(token = 'mock-turnstile-token') {
+  let options: TurnstileRenderOptions | undefined;
+  window.turnstile = {
+    ready: (cb) => cb(),
+    render: (_container, opts) => {
+      options = opts;
+      return 'mock-widget';
+    },
+    execute: () => {
+      options?.callback?.(token);
+    },
+    reset: vi.fn(),
+    remove: vi.fn(),
+  };
+}
 
 function renderRegisterScreen(props: Parameters<typeof RegisterScreen>[0] = {}) {
   return render(
@@ -16,7 +33,12 @@ function renderRegisterScreen(props: Parameters<typeof RegisterScreen>[0] = {}) 
 }
 
 describe('RegisterScreen', () => {
+  beforeEach(() => {
+    installMockTurnstile();
+  });
+
   afterEach(async () => {
+    delete window.turnstile;
     await tokenStorage.clearStoredToken();
     vi.restoreAllMocks();
   });
@@ -67,12 +89,15 @@ describe('RegisterScreen', () => {
         'Er bestaat al een account met dit e-mailadres.',
       );
     });
-    expect(spy).toHaveBeenCalledWith({
-      name_first: 'Nina',
-      name_last: 'Bakker',
-      email: 'nina@umcg.nl',
-      password: 'password123',
-    });
+    expect(spy).toHaveBeenCalledWith(
+      {
+        name_first: 'Nina',
+        name_last: 'Bakker',
+        email: 'nina@umcg.nl',
+        password: 'password123',
+      },
+      expect.any(Function),
+    );
 
     await user.click(screen.getByTestId('register-button'));
     await waitFor(() => {

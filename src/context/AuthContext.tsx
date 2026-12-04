@@ -17,10 +17,17 @@ type AuthContextValue = {
   token: string | null;
   isLoading: boolean;
   pendingChallengeToken: string | null;
-  signIn: (email: string, password: string) => Promise<{ twoFactorRequired: boolean }>;
-  verifyTwoFactor: (code: string) => Promise<void>;
+  signIn: (
+    email: string,
+    password: string,
+    turnstileToken?: string,
+  ) => Promise<{ twoFactorRequired: boolean }>;
+  verifyTwoFactor: (code: string, turnstileToken?: string) => Promise<void>;
   cancelTwoFactor: () => void;
-  registerAccount: (payload: RegisterPayload) => Promise<{ twoFactorRequired: boolean }>;
+  registerAccount: (
+    payload: RegisterPayload,
+    getTurnstileToken?: () => Promise<string>,
+  ) => Promise<{ twoFactorRequired: boolean }>;
   signOut: () => Promise<void>;
 };
 
@@ -83,22 +90,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
-      const response = await login({ email, password });
+    async (email: string, password: string, turnstileToken?: string) => {
+      const response = await login({ email, password }, turnstileToken);
       return applyLoginResponse(response);
     },
     [applyLoginResponse],
   );
 
   const verifyTwoFactor = useCallback(
-    async (code: string) => {
+    async (code: string, turnstileToken?: string) => {
       if (!pendingChallengeToken) {
         throw new Error('Geen actieve verificatiesessie.');
       }
-      const response = await loginTwoFactor({
-        challenge_token: pendingChallengeToken,
-        code,
-      });
+      const response = await loginTwoFactor(
+        {
+          challenge_token: pendingChallengeToken,
+          code,
+        },
+        turnstileToken,
+      );
       await applyLoginResponse(response);
     },
     [pendingChallengeToken, applyLoginResponse],
@@ -109,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const registerAccount = useCallback(
-    async (payload: RegisterPayload) => {
-      const response = await registerAndLogin(payload);
+    async (payload: RegisterPayload, getTurnstileToken?: () => Promise<string>) => {
+      const response = await registerAndLogin(payload, getTurnstileToken);
       return applyLoginResponse(response);
     },
     [applyLoginResponse],

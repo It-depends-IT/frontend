@@ -4,6 +4,23 @@ import userEvent from '@testing-library/user-event';
 import { useAuth } from '../src/context/AuthContext';
 import { TwoFactorScreen } from '../src/screens/TwoFactorScreen';
 import { ApiError } from '../src/services/apiClient';
+import { TurnstileRenderOptions } from '../src/services/turnstile';
+
+function installMockTurnstile(token = 'mock-turnstile-token') {
+  let options: TurnstileRenderOptions | undefined;
+  window.turnstile = {
+    ready: (cb) => cb(),
+    render: (_container, opts) => {
+      options = opts;
+      return 'mock-widget';
+    },
+    execute: () => {
+      options?.callback?.(token);
+    },
+    reset: vi.fn(),
+    remove: vi.fn(),
+  };
+}
 
 vi.mock('../src/context/AuthContext', () => ({
   useAuth: vi.fn(),
@@ -17,6 +34,7 @@ describe('TwoFactorScreen', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    installMockTurnstile();
     mockedUseAuth.mockReturnValue({
       user: null,
       token: null,
@@ -28,6 +46,10 @@ describe('TwoFactorScreen', () => {
       registerAccount: vi.fn(),
       signOut: vi.fn(),
     });
+  });
+
+  afterEach(() => {
+    delete window.turnstile;
   });
 
   it('renders heading, code input, verify button and back link', () => {
@@ -61,7 +83,7 @@ describe('TwoFactorScreen', () => {
     await user.click(screen.getByTestId('verify-button'));
 
     await waitFor(() => {
-      expect(verifyTwoFactor).toHaveBeenCalledWith('123456');
+      expect(verifyTwoFactor).toHaveBeenCalledWith('123456', 'mock-turnstile-token');
     });
   });
 

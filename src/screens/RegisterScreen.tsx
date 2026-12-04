@@ -1,10 +1,12 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 
 import { AuthSplitLayout, HeroBullet } from '../components/AuthSplitLayout';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
 import { mapAuthError } from '../services/authService';
+import { TurnstileError } from '../services/turnstile';
 import { hasErrors, RegisterFieldErrors, validateRegisterFields } from '../utils/validation';
 
 const REGISTER_BULLETS: HeroBullet[] = [
@@ -42,6 +44,7 @@ export function RegisterScreen({
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -61,12 +64,24 @@ export function RegisterScreen({
 
     setIsSubmitting(true);
     try {
-      const result = await registerAccount({
-        name_first: nameFirst,
-        name_last: nameLast,
-        email,
-        password,
-      });
+      const requestTurnstileToken = () => {
+        const handle = turnstileRef.current;
+        if (!handle) {
+          return Promise.reject(
+            new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.'),
+          );
+        }
+        return handle.requestToken();
+      };
+      const result = await registerAccount(
+        {
+          name_first: nameFirst,
+          name_last: nameLast,
+          email,
+          password,
+        },
+        requestTurnstileToken,
+      );
       if (result.twoFactorRequired) {
         onTwoFactorRequired?.();
       }
@@ -175,6 +190,8 @@ export function RegisterScreen({
             autoComplete="new-password"
           />
         </div>
+
+        <TurnstileField ref={turnstileRef} />
 
         {submitError ? (
           <div data-testid="register-error" role="alert" className="alert-error">

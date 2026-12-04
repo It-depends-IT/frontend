@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from './apiClient';
+import { TurnstileError } from './turnstile';
 
 export type UserStatus = 'ONBOARDING' | 'ONBOARDING_EXTENDED' | 'ACTIVE' | 'INACTIVE';
 
@@ -45,7 +46,7 @@ function normalizeOptionalName(value?: string): string | undefined {
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
-export function register(payload: RegisterPayload): Promise<AuthUser> {
+export function register(payload: RegisterPayload, turnstileToken?: string): Promise<AuthUser> {
   const body: RegisterPayload = {
     email: payload.email.trim(),
     password: payload.password,
@@ -62,32 +63,43 @@ export function register(payload: RegisterPayload): Promise<AuthUser> {
   return apiRequest<AuthUser>('/api/auth/register', {
     method: 'POST',
     body,
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export function login(payload: LoginPayload): Promise<LoginResponse> {
+export function login(payload: LoginPayload, turnstileToken?: string): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: {
       email: payload.email.trim(),
       password: payload.password,
     },
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export function loginTwoFactor(payload: LoginTwoFactorPayload): Promise<LoginResponse> {
+export function loginTwoFactor(
+  payload: LoginTwoFactorPayload,
+  turnstileToken?: string,
+): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/auth/login/2fa', {
     method: 'POST',
     body: {
       challenge_token: payload.challenge_token,
       code: payload.code.trim(),
     },
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export async function registerAndLogin(payload: RegisterPayload): Promise<LoginResponse> {
-  await register(payload);
-  return login({ email: payload.email, password: payload.password });
+export async function registerAndLogin(
+  payload: RegisterPayload,
+  getTurnstileToken?: () => Promise<string>,
+): Promise<LoginResponse> {
+  const registerToken = getTurnstileToken ? await getTurnstileToken() : undefined;
+  await register(payload, registerToken);
+  const loginToken = getTurnstileToken ? await getTurnstileToken() : undefined;
+  return login({ email: payload.email, password: payload.password }, loginToken);
 }
 
 export function logout(token: string): Promise<void> {
@@ -105,6 +117,10 @@ export function getCurrentUser(token: string): Promise<AuthUser> {
 }
 
 export function mapAuthError(error: unknown, context: AuthErrorContext): string {
+  if (error instanceof TurnstileError) {
+    return error.message;
+  }
+
   if (!(error instanceof ApiError)) {
     return 'Er is iets misgegaan. Probeer het later opnieuw.';
   }
@@ -113,7 +129,25 @@ export function mapAuthError(error: unknown, context: AuthErrorContext): string 
     return error.message;
   }
 
+  if (error.status === 400) {
+    const detail = (error.detail || error.message).toLowerCase();
+    if (detail.includes('turnstile')) {
+      return 'De beveiligingscontrole is mislukt. Probeer het opnieuw.';
+    }
+  }
+
+  if (error.status === 503) {
+    const detail = (error.detail || error.message).toLowerCase();
+    if (detail.includes('turnstile')) {
+      return 'De beveiligingscontrole is tijdelijk niet bereikbaar. Probeer het later opnieuw.';
+    }
+  }
+
   if (error.status === 403) {
+    const detail = (error.detail || error.message).toLowerCase();
+    if (detail.includes('verified')) {
+      return 'Je e-mailadres is nog niet bevestigd. Controleer je inbox.';
+    }
     return 'Dit account is inactief. Neem contact op met je leidinggevende of beheerder.';
   }
 

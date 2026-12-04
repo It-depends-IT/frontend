@@ -24,9 +24,13 @@ describe('apiClient', () => {
 
     vi.stubEnv('VITE_API_URL', 'https://api.example.test/');
     expect(getApiBaseUrl()).toBe('https://api.example.test');
+
+    vi.stubEnv('PROD', false);
+    vi.stubEnv('VITE_API_URL', '/');
+    expect(getApiBaseUrl()).toBe('');
   });
 
-  it('sends JSON body and Bearer token and parses JSON response', async () => {
+  it('sends JSON body, Bearer token, and X-Turnstile-Token header and parses JSON response', async () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8090');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -38,6 +42,7 @@ describe('apiClient', () => {
       method: 'POST',
       body: { email: 'nina@umcg.nl' },
       token: 'jwt-token',
+      turnstileToken: 'ts-token',
     });
 
     expect(result).toEqual({ uuid: 'u1' });
@@ -49,6 +54,7 @@ describe('apiClient', () => {
           Accept: 'application/json',
           'Content-Type': 'application/json',
           Authorization: 'Bearer jwt-token',
+          'X-Turnstile-Token': 'ts-token',
         },
         body: JSON.stringify({ email: 'nina@umcg.nl' }),
       }),
