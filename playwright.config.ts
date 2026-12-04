@@ -14,7 +14,7 @@ export default defineConfig({
     { name: 'iphone', use: { ...devices['iPhone 15'] } },
   ],
   webServer: {
-    command: 'npx serve -s dist -l 3000 --no-request-logging',
+    command: 'pnpm exec serve -s dist -l 3000 --no-request-logging',
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
   },
