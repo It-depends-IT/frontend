@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CmsScreen } from './screens/CmsScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
@@ -67,7 +68,7 @@ function AppRoutes() {
         element={
           user ? (
             canAccessCms ? (
-              <CmsScreen user={user} displayName={displayName} />
+              <DashboardScreen />
             ) : (
               <Navigate to="/menu" replace />
             )
@@ -78,6 +79,7 @@ function AppRoutes() {
           )
         }
       />
+      <Route path="/cms/dashboard" element={<Navigate to="/cms" replace />} />
       <Route
         path="/cms/modules"
         element={
