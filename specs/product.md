@@ -12,6 +12,7 @@ Pick a case and practise it step by step
 2. [Main menu and case overview](./features/case-overview.md) Choose what to do after login, then browse, filter and search the cases (Inwerken / Verdieping) and resume a started case
 3. [Case practice](./features/case-practice.md) Walk through a case: background, questions, decisions with follow-up routes, feedback and reflection
 4. [Reading settings](./features/reading-settings.md) Larger text and high contrast, plus a help screen that explains how a case works
+5. [Admin: home page](./features/admin-dashboard.md) Home page, see the count per cases which are published, concepts, and archived, and a section showing which case, theory, or final tests have been recently modified.
 5. [Admin: case management](./features/admin-cases.md) Dashboard, case list with status, and an editor to build and publish cases
 6. [Admin: accounts and progress](./features/admin-accounts.md) See all accounts and per nurse which cases are not started, started or finished
 

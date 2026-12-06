@@ -5,6 +5,7 @@ import { CmsScreen } from './screens/CmsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
+import { ModulesScreen } from './screens/ModulesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
 import { getDefaultRouteForUser, hasCmsAccess } from './services/authService';
@@ -85,7 +86,7 @@ function AppRoutes() {
         element={
           user ? (
             canAccessCms ? (
-              <CmsScreen user={user} displayName={displayName} section="module" />
+              <ModulesScreen />
             ) : (
               <Navigate to="/menu" replace />
             )

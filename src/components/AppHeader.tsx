@@ -49,7 +49,7 @@ function CmsCenterNav({ activeSection, onModuleClick, onAccountsClick }: CmsNavP
           isModuleActive ? 'app-header-nav-button app-header-nav-button--active' : 'app-header-nav-button'
         }
       >
-        Module
+        Modules
       </button>
       <button
         type="button"
