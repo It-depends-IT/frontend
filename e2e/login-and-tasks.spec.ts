@@ -130,6 +130,14 @@ test('admin user logs in directly to CMS and can navigate CMS sections', async (
     });
   });
 
+  await page.route('**/api/cms/modules', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([]),
+    });
+  });
+
   await page.route('**/api/auth/logout', async (route) => {
     await route.fulfill({ status: 204 });
   });
