@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import babyIllustration from '../assets/images/baby-illustration.png';
 import motherIllustration from '../assets/images/mother-illustration.png';
@@ -7,9 +8,11 @@ import { AppHeader } from '../components/AppHeader';
 type Props = {
   email: string;
   displayName?: string;
+  canAccessCms?: boolean;
 };
 
-export function HomeScreen({ email, displayName }: Props) {
+export function HomeScreen({ email, displayName, canAccessCms = false }: Props) {
+  const navigate = useNavigate();
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const greetingName = displayName && displayName.trim() !== '' ? displayName.trim() : email;
@@ -34,6 +37,17 @@ export function HomeScreen({ email, displayName }: Props) {
       />
 
       <main className="menu-main">
+        {canAccessCms ? (
+          <button
+            type="button"
+            data-testid="back-to-cms-button"
+            onClick={() => navigate('/cms')}
+            className="menu-back-button"
+          >
+            ← Terug naar CMS
+          </button>
+        ) : null}
+
         <h1 data-testid="welcome-text" className="menu-greeting">
           Welkom terug {greetingName}!
         </h1>

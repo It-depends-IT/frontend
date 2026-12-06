@@ -877,6 +877,178 @@ input {
   object-fit: contain;
 }
 
+.menu-back-button {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.menu-back-button:hover {
+  text-decoration: underline;
+}
+
+.menu-back-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-page {
+  min-height: 100vh;
+  background-color: var(--color-surface-page);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 48px;
+}
+
+.cms-main {
+  width: 100%;
+  max-width: 1152px;
+  padding: 32px 24px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.cms-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.cms-role-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: #fff3df;
+  color: #93370d;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.cms-title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.cms-subtitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-text-secondary);
+}
+
+.cms-alert {
+  width: 100%;
+}
+
+.cms-card {
+  width: 100%;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cms-card-heading {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.cms-body-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--color-text-primary);
+}
+
+.cms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.cms-primary-button {
+  min-width: 160px;
+  min-height: 48px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 12px;
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+.cms-primary-button:hover {
+  background-color: var(--color-brand-primary-pressed);
+}
+
+.cms-primary-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-secondary-button {
+  min-width: 140px;
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border-strong);
+  background-color: var(--color-surface-card);
+  color: var(--color-brand-primary);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cms-secondary-button:hover {
+  background-color: var(--color-surface-page);
+  border-color: var(--color-brand-primary);
+}
+
+.cms-secondary-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 @media (max-width: 600px) {
   .app-header {
     padding: 14px 20px;

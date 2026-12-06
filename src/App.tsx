@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CmsScreen } from './screens/CmsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
+import { getDefaultRouteForUser, hasCmsAccess } from './services/authService';
 
 function AppRoutes() {
   const { user, isLoading, pendingChallengeToken } = useAuth();
@@ -19,6 +21,8 @@ function AppRoutes() {
   }
 
   const displayName = user ? [user.name_first, user.name_last].filter(Boolean).join(' ') : '';
+  const canAccessCms = hasCmsAccess(user);
+  const defaultRoute = getDefaultRouteForUser(user);
 
   return (
     <Routes>
@@ -26,7 +30,7 @@ function AppRoutes() {
         path="/login"
         element={
           user ? (
-            <Navigate to="/menu" replace />
+            <Navigate to={defaultRoute} replace />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (
@@ -38,7 +42,7 @@ function AppRoutes() {
         path="/register"
         element={
           user ? (
-            <Navigate to="/menu" replace />
+            <Navigate to={defaultRoute} replace />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (
@@ -50,9 +54,57 @@ function AppRoutes() {
         path="/login/2fa"
         element={
           user ? (
-            <Navigate to="/menu" replace />
+            <Navigate to={defaultRoute} replace />
           ) : pendingChallengeToken ? (
             <TwoFactorScreen onBackToLogin={() => navigate('/login', { replace: true })} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/cms"
+        element={
+          user ? (
+            canAccessCms ? (
+              <CmsScreen user={user} displayName={displayName} />
+            ) : (
+              <Navigate to="/menu" replace />
+            )
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/cms/modules"
+        element={
+          user ? (
+            canAccessCms ? (
+              <CmsScreen user={user} displayName={displayName} section="module" />
+            ) : (
+              <Navigate to="/menu" replace />
+            )
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/cms/users"
+        element={
+          user ? (
+            canAccessCms ? (
+              <CmsScreen user={user} displayName={displayName} section="accounts" />
+            ) : (
+              <Navigate to="/menu" replace />
+            )
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
           ) : (
             <Navigate to="/login" replace />
           )
@@ -62,7 +114,11 @@ function AppRoutes() {
         path="/menu"
         element={
           user ? (
-            <HomeScreen email={user.email} displayName={displayName} />
+            <HomeScreen
+              email={user.email}
+              displayName={displayName}
+              canAccessCms={canAccessCms}
+            />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (
@@ -74,7 +130,7 @@ function AppRoutes() {
         path="*"
         element={
           <Navigate
-            to={user ? '/menu' : pendingChallengeToken ? '/login/2fa' : '/login'}
+            to={user ? defaultRoute : pendingChallengeToken ? '/login/2fa' : '/login'}
             replace
           />
         }
