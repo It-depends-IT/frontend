@@ -3,6 +3,26 @@ import { TurnstileError } from './turnstile';
 
 export type UserStatus = 'ONBOARDING' | 'ONBOARDING_EXTENDED' | 'ACTIVE' | 'INACTIVE';
 
+export type PermissionAccess = 'READ' | 'WRITE';
+
+export type PermissionResource =
+  | 'USERS'
+  | 'DEPARTMENTS'
+  | 'USER_DEPARTMENTS'
+  | 'MODULES'
+  | 'THEORIES'
+  | 'CASES'
+  | 'TERMS'
+  | 'QUESTIONS'
+  | 'OPTIONS'
+  | 'USER_CASE_PROGRESS'
+  | 'ROLES';
+
+export type RolePermission = {
+  resource: PermissionResource;
+  access: PermissionAccess;
+};
+
 export type AuthUser = {
   uuid: string;
   name_first: string | null;
@@ -12,7 +32,23 @@ export type AuthUser = {
   company_uuid: string;
   created: string;
   totp_enabled: boolean;
+  general_admin?: boolean;
+  company_admin?: boolean;
+  permissions?: RolePermission[] | null;
 };
+
+export function hasCmsAccess(user: AuthUser | null): boolean {
+  if (!user) {
+    return false;
+  }
+  return Boolean(
+    user.general_admin || user.company_admin || (user.permissions && user.permissions.length > 0),
+  );
+}
+
+export function getDefaultRouteForUser(user: AuthUser | null): string {
+  return hasCmsAccess(user) ? '/cms' : '/menu';
+}
 
 export type RegisterPayload = {
   email: string;

@@ -1,7 +1,10 @@
 import * as apiClient from '../src/services/apiClient';
 import { ApiError } from '../src/services/apiClient';
 import {
+  AuthUser,
   getCurrentUser,
+  getDefaultRouteForUser,
+  hasCmsAccess,
   login,
   loginTwoFactor,
   logout,
@@ -153,5 +156,32 @@ describe('authService', () => {
     expect(mapAuthError(new ApiError(422, 'no company for domain'), 'register')).toBe(
       'Dit e-maildomein is nog niet gekoppeld aan een ziekenhuis of organisatie.',
     );
+  });
+
+  it('checks CMS access and default route based on RBAC fields', () => {
+    const baseUser: AuthUser = {
+      uuid: 'u1',
+      name_first: 'Nina',
+      name_last: 'Nurse',
+      email: 'nurse@demo-hospital.test',
+      status: 'ONBOARDING',
+      company_uuid: 'c1',
+      created: '2026-12-01T10:00:00Z',
+      totp_enabled: false,
+    };
+
+    expect(hasCmsAccess(null)).toBe(false);
+    expect(hasCmsAccess(baseUser)).toBe(false);
+    expect(getDefaultRouteForUser(baseUser)).toBe('/menu');
+
+    expect(hasCmsAccess({ ...baseUser, general_admin: true })).toBe(true);
+    expect(getDefaultRouteForUser({ ...baseUser, general_admin: true })).toBe('/cms');
+    expect(hasCmsAccess({ ...baseUser, company_admin: true })).toBe(true);
+    expect(
+      hasCmsAccess({
+        ...baseUser,
+        permissions: [{ resource: 'MODULES', access: 'READ' }],
+      }),
+    ).toBe(true);
   });
 });
