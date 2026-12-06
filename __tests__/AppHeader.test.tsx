@@ -94,7 +94,7 @@ describe('AppHeader', () => {
     expect(screen.getByTestId('cases-route')).toBeInTheDocument();
   });
 
-  it('renders CMS variant with Module before Accounts, active state styling, and no Help button', async () => {
+  it('renders CMS variant with Modules before Accounts, active state styling, and no Help button', async () => {
     const onLogoClick = vi.fn();
     const onModuleClick = vi.fn();
     const onAccountsClick = vi.fn();
@@ -116,7 +116,7 @@ describe('AppHeader', () => {
 
     const cmsNav = screen.getByRole('navigation', { name: 'CMS navigatie' });
     const navButtons = Array.from(cmsNav.querySelectorAll('button')).map((btn) => btn.textContent);
-    expect(navButtons).toEqual(['Module', 'Accounts']);
+    expect(navButtons).toEqual(['Modules', 'Accounts']);
 
     const actionsNav = screen.getByRole('navigation', { name: 'Gebruikersacties' });
     expect(within(actionsNav).getByTestId('settings-button')).toBeInTheDocument();

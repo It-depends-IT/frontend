@@ -661,8 +661,10 @@ input {
   gap: 12px;
 }
 
-/* Clickable left brand block with at least 44px target height */
+/* Clickable left brand block with at least 44px target height; min-width: 0 enables safe title truncation (spec 19) */
 .app-header-brand {
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 4px 8px;
   margin-left: -8px;
@@ -682,11 +684,17 @@ input {
 }
 
 .app-header-brand-names {
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* Single-line ellipsis safeguard so long downstream "Module - <name>" titles never break the header (spec 19) */
 .app-header-title {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
@@ -2233,5 +2241,354 @@ input {
 
   .dashboard-recent-button {
     width: 100%;
+  }
+}
+
+/* CMS module list view (spec 19): full-width layout with Option B grouped container */
+.modules-shell {
+  min-height: 100vh;
+  background-color: var(--color-surface-page);
+  display: flex;
+  flex-direction: column;
+}
+
+.modules-page {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.modules-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.modules-title {
+  margin: 0;
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.modules-title:focus {
+  outline: none;
+}
+
+.modules-title:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.modules-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.modules-search-input {
+  min-height: 44px;
+  width: 260px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background-color: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.modules-search-input::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.modules-search-input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.modules-add-button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.modules-add-button:hover {
+  background-color: var(--color-brand-primary-pressed);
+}
+
+.modules-add-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.modules-loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--color-text-secondary);
+}
+
+.modules-error {
+  min-height: 240px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid var(--color-error);
+  border-radius: 16px;
+  background-color: var(--color-error-bg);
+  color: var(--color-error);
+  text-align: center;
+}
+
+.modules-error p {
+  margin: 0;
+}
+
+/* Single white grouped container with horizontal divider rows (Option B, spec 19) */
+.modules-list-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.modules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.modules-row {
+  position: relative;
+  min-height: 68px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modules-row:last-child {
+  border-bottom: none;
+}
+
+.modules-row:hover {
+  background-color: #fff5ec;
+}
+
+.modules-row:has(.modules-row-link:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.modules-row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Stretched link covers the full row while keeping action buttons independent siblings (spec 19) */
+.modules-row-link {
+  display: block;
+  min-height: 44px;
+  padding: 10px 0;
+  text-decoration: none;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.modules-row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.modules-row-link:focus-visible {
+  outline: none;
+}
+
+.modules-row-department {
+  display: block;
+  margin-top: -6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Keep action buttons above the stretched-link overlay */
+.modules-row-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.modules-action-button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modules-action-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.modules-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.modules-action-button--primary {
+  border: none;
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+}
+
+.modules-action-button--primary:hover:not(:disabled) {
+  background-color: var(--color-brand-primary-pressed);
+}
+
+.modules-action-button--outline {
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-card);
+  color: var(--color-brand-primary);
+}
+
+.modules-action-button--outline:hover:not(:disabled) {
+  background-color: #fff4ea;
+}
+
+.modules-row-chevron {
+  padding-left: 4px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-border-strong);
+  user-select: none;
+}
+
+.modules-empty {
+  margin: 0;
+  min-height: 76px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-secondary);
+}
+
+.modules-dialog-body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.modules-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Reserve width so "Verwijderen" -> "Verwijderen..." does not shift adjacent buttons (spec 19) */
+.modules-dialog-confirm-button {
+  min-width: 132px;
+}
+
+@media (max-width: 900px) {
+  .modules-page {
+    padding: 32px 20px 48px;
+  }
+
+  .modules-header-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modules-controls {
+    width: 100%;
+  }
+
+  .modules-search-input {
+    flex: 1 1 220px;
+    width: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .modules-page {
+    padding: 28px 16px 48px;
+  }
+
+  .modules-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modules-add-button {
+    width: 100%;
+  }
+
+  .modules-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .modules-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .modules-row-chevron {
+    margin-left: auto;
+  }
+
+  .modules-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
   }
 }

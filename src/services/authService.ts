@@ -46,6 +46,21 @@ export function hasCmsAccess(user: AuthUser | null): boolean {
   );
 }
 
+// Check whether the signed-in CMS user may create, edit, or delete modules (spec 19)
+export function hasModuleWriteAccess(user: AuthUser | null): boolean {
+  if (!user) {
+    return false;
+  }
+  if (user.general_admin || user.company_admin) {
+    return true;
+  }
+  return Boolean(
+    user.permissions?.some(
+      (permission) => permission.resource === 'MODULES' && permission.access === 'WRITE',
+    ),
+  );
+}
+
 export function getDefaultRouteForUser(user: AuthUser | null): string {
   return hasCmsAccess(user) ? '/cms' : '/menu';
 }
