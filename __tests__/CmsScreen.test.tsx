@@ -10,6 +10,7 @@ import {
   getDefaultRouteForUser,
   hasCmsAccess,
 } from '../src/services/authService';
+import * as dashboardService from '../src/services/dashboardService';
 
 vi.mock('../src/context/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -117,13 +118,18 @@ describe('RBAC helpers and CmsScreen', () => {
     expect(screen.getByTestId('nurse-menu')).toBeInTheDocument();
   });
 
-  it('routes admins to /cms by default and redirects non-admin nurses away from /cms', () => {
+  it('routes admins to /cms by default and redirects non-admin nurses away from /cms', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
+      counts: { published: 0, draft: 0, archived: 0 },
+      recentItems: [],
+    });
+
     render(
       <MemoryRouter initialEntries={['/login']}>
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId('cms-heading')).toHaveTextContent('Welkom Admin User!');
+    expect(await screen.findByTestId('cms-heading')).toHaveTextContent('Welkom Admin User');
 
     mockedUseAuth.mockReturnValue({
       user: nurseUser,
