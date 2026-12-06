@@ -1,291 +1,123 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
+import babyIllustration from '../assets/images/baby-illustration.png';
+import motherIllustration from '../assets/images/mother-illustration.png';
 import { AppHeader } from '../components/AppHeader';
-import { DeleteModuleDialog } from '../components/DeleteModuleDialog';
 import { useAuth } from '../context/AuthContext';
-import { hasModuleWriteAccess } from '../services/authService';
-import {
-  CmsModuleDto,
-  deleteModule,
-  filterModules,
-  getModuleDepartmentName,
-  getModuleDisplayTitle,
-  getModules,
-  hasMultipleDepartments,
-} from '../services/moduleService';
+import { CourseModule, listModules, mapCoursesError } from '../services/coursesService';
 
-type LoadState = 'loading' | 'ready' | 'error';
-
-type ModuleListRowProps = {
-  module: CmsModuleDto;
-  showDepartment: boolean;
-  canWrite: boolean;
-  onEdit: (moduleId: string) => void;
-  onRequestDelete: (module: CmsModuleDto, triggerButton: HTMLButtonElement) => void;
-};
-
-// Render one divider-separated module row with a stretched link and independent action buttons (spec 19)
-function ModuleListRow({
-  module,
-  showDepartment,
-  canWrite,
-  onEdit,
-  onRequestDelete,
-}: ModuleListRowProps) {
-  const displayTitle = getModuleDisplayTitle(module);
-  const departmentName = showDepartment ? getModuleDepartmentName(module) : null;
-
-  return (
-    <li className="modules-row" data-testid={`module-row-${module.uuid}`}>
-      <div className="modules-row-main">
-        <Link
-          to={`/cms/modules/${module.uuid}`}
-          data-testid={`module-link-${module.uuid}`}
-          className="modules-row-link"
-        >
-          {displayTitle}
-        </Link>
-        {departmentName ? (
-          <span className="modules-row-department">{departmentName}</span>
-        ) : null}
-      </div>
-
-      <div className="modules-row-actions">
-        {canWrite ? (
-          <>
-            <button
-              type="button"
-              data-testid={`module-edit-${module.uuid}`}
-              className="modules-action-button modules-action-button--primary"
-              onClick={() => onEdit(module.uuid)}
-            >
-              Bewerk
-            </button>
-            <button
-              type="button"
-              data-testid={`module-delete-${module.uuid}`}
-              className="modules-action-button modules-action-button--outline"
-              onClick={(event) => onRequestDelete(module, event.currentTarget)}
-            >
-              Verwijderen
-            </button>
-          </>
-        ) : null}
-        <span className="modules-row-chevron" aria-hidden="true">
-          ›
-        </span>
-      </div>
-    </li>
-  );
-}
-
-// CMS module overview screen at /cms/modules using the Option B grouped list layout (spec 19)
 export function ModulesScreen() {
-  const { user, token } = useAuth();
+  const { token } = useAuth();
   const navigate = useNavigate();
+  const [modules, setModules] = useState<CourseModule[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [modules, setModules] = useState<CmsModuleDto[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [modulePendingDelete, setModulePendingDelete] = useState<CmsModuleDto | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const fetchModules = useCallback(async () => {
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
 
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
-
-  const canWriteModules = hasModuleWriteAccess(user);
-
-  // Fetch all CMS modules for initial load and manual retry
-  const loadModules = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
     try {
-      const fetchedModules = await getModules(token ?? undefined);
-      setModules(fetchedModules);
-      setLoadState('ready');
-    } catch {
-      setLoadState('error');
+      const data = await listModules(token);
+      setModules(data);
+    } catch (err) {
+      setErrorMessage(mapCoursesError(err));
+    } finally {
+      setIsLoading(false);
     }
   }, [token]);
 
-  // Load modules on mount and when the auth token changes
   useEffect(() => {
-    void loadModules();
-  }, [loadModules]);
+    void fetchModules();
+  }, [fetchModules]);
 
-  // Restore the single loading view and re-run the GET /api/cms/modules request
-  function handleRetry() {
-    setLoadState('loading');
-    void loadModules();
+  function handleHelpClick() {
+    setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.');
   }
 
-  // Open the confirmation dialog and remember the row's Delete button so focus returns on cancel
-  function handleOpenDelete(module: CmsModuleDto, triggerButton: HTMLButtonElement) {
-    deleteTriggerRef.current = triggerButton;
-    setDeleteError(null);
-    setModulePendingDelete(module);
+  function handleSettingsClick() {
+    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
   }
-
-  // Close the confirmation dialog without changing data and restore focus to the trigger button
-  function handleCancelDelete() {
-    if (isDeleting) {
-      return;
-    }
-    setModulePendingDelete(null);
-    setDeleteError(null);
-    deleteTriggerRef.current?.focus();
-  }
-
-  // Delete the confirmed module via the CMS API and keep the list intact if the request fails
-  async function handleConfirmDelete() {
-    if (!modulePendingDelete || isDeleting) {
-      return;
-    }
-
-    const targetId = modulePendingDelete.uuid;
-    setIsDeleting(true);
-    setDeleteError(null);
-
-    try {
-      await deleteModule(targetId, token ?? undefined);
-      setModules((previous) => previous.filter((item) => item.uuid !== targetId));
-      setModulePendingDelete(null);
-      deleteTriggerRef.current = null;
-      // Spec 19: move focus to the page heading after deletion so focus does not fall back to body.
-      headingRef.current?.focus();
-    } catch {
-      setDeleteError('De module kon niet worden verwijderd. Probeer het opnieuw.');
-    } finally {
-      setIsDeleting(false);
-    }
-  }
-
-  // Keep the shared CMS AppHeader identical across loading, error, and ready states so the layout stays still
-  const header = (
-    <AppHeader
-      variant="cms"
-      title="Modules"
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
-
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main className="modules-page">
-          <h1 data-testid="modules-heading" className="modules-title">
-            Modules
-          </h1>
-          <div className="modules-loading" role="status" aria-label="Modules laden">
-            <div className="spinner" />
-            <span>Modules laden</span>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main className="modules-page">
-          <h1 data-testid="modules-heading" className="modules-title">
-            Modules
-          </h1>
-          <div className="modules-error" role="alert">
-            <p>De modules kunnen niet worden geladen.</p>
-            <button
-              type="button"
-              data-testid="modules-retry-button"
-              className="modules-action-button modules-action-button--primary"
-              onClick={handleRetry}
-            >
-              Opnieuw proberen
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  const showDepartments = hasMultipleDepartments(modules);
-  const filteredModules = filterModules(modules, searchQuery, showDepartments);
 
   return (
-    <div className="modules-shell">
-      {header}
-      <main className="modules-page">
-        <div className="modules-header-bar">
-          <h1 ref={headingRef} tabIndex={-1} data-testid="modules-heading" className="modules-title">
-            Modules
-          </h1>
+    <div className="menu-page">
+      <AppHeader
+        variant="nurse"
+        title="Modules"
+        onHelpClick={handleHelpClick}
+        onSettingsClick={handleSettingsClick}
+      />
 
-          <div className="modules-controls">
-            <input
-              type="search"
-              data-testid="modules-search-input"
-              aria-label="Zoek module"
-              placeholder="Zoek module..."
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              className="modules-search-input"
-            />
+      <main className="menu-main">
+        <button
+          type="button"
+          data-testid="back-to-menu-button"
+          onClick={() => navigate('/menu')}
+          className="menu-back-button"
+        >
+          ← Terug naar menu
+        </button>
 
-            {canWriteModules ? (
+        <h1 data-testid="modules-heading" className="menu-greeting">
+          Kies een module
+        </h1>
+
+        {infoMessage ? (
+          <div data-testid="modules-info" role="status" className="alert-info">
+            {infoMessage}
+          </div>
+        ) : null}
+
+        <div data-testid="modules-list" className="menu-card">
+          {isLoading ? (
+            <div data-testid="modules-loading" className="panel-loading" role="status" aria-label="Modules laden">
+              <div className="spinner" />
+              <span>Modules laden…</span>
+            </div>
+          ) : errorMessage ? (
+            <div data-testid="modules-error" className="panel-state">
+              <div role="alert" className="alert-error">
+                {errorMessage}
+              </div>
               <button
                 type="button"
-                data-testid="add-module-button"
-                className="modules-add-button"
-                onClick={() => navigate('/cms/modules/nieuw')}
+                data-testid="modules-retry-button"
+                onClick={() => void fetchModules()}
+                className="case-secondary-button"
               >
-                <span aria-hidden="true">+</span>
-                <span>Module toevoegen</span>
+                Opnieuw proberen
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : modules.length === 0 ? (
+            <p data-testid="modules-empty" className="panel-empty-text">
+              Er zijn nog geen modules beschikbaar voor jouw afdeling.
+            </p>
+          ) : (
+            modules.map((moduleItem, index) => (
+              <button
+                key={moduleItem.uuid}
+                type="button"
+                data-testid={`module-button-${moduleItem.uuid}`}
+                onClick={() => navigate(`/modules/${moduleItem.uuid}`)}
+                className="menu-option menu-option--secondary menu-option--module"
+              >
+                {moduleItem.title?.trim() || `Module ${index + 1}`}
+              </button>
+            ))
+          )}
         </div>
 
-        <section
-          className="modules-list-card"
-          data-testid="modules-list"
-          aria-label="Modules overzicht"
-        >
-          {modules.length === 0 ? (
-            <p className="modules-empty">Er zijn nog geen modules.</p>
-          ) : filteredModules.length === 0 ? (
-            <p className="modules-empty">Geen modules gevonden.</p>
-          ) : (
-            <ul className="modules-list">
-              {filteredModules.map((module) => (
-                <ModuleListRow
-                  key={module.uuid}
-                  module={module}
-                  showDepartment={showDepartments}
-                  canWrite={canWriteModules}
-                  onEdit={(moduleId) => navigate(`/cms/modules/${moduleId}/bewerken`)}
-                  onRequestDelete={handleOpenDelete}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="menu-illustrations" aria-hidden="true">
+          <img src={motherIllustration} alt="" className="menu-mother-img" />
+          <img src={babyIllustration} alt="" className="menu-baby-img" />
+        </div>
       </main>
-
-      {modulePendingDelete ? (
-        <DeleteModuleDialog
-          moduleTitle={getModuleDisplayTitle(modulePendingDelete)}
-          isDeleting={isDeleting}
-          errorMessage={deleteError}
-          onCancel={handleCancelDelete}
-          onConfirm={() => void handleConfirmDelete()}
-        />
-      ) : null}
     </div>
   );
 }

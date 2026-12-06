@@ -62,7 +62,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
           <button
             type="button"
             data-testid="menu-cases-button"
-            onClick={() => setInfoMessage('Oefenen met een casus wordt in een volgende sprint toegevoegd.')}
+            onClick={() => navigate('/modules')}
             className="menu-option menu-option--primary"
           >
             Oefenen met een casus

@@ -1,10 +1,13 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CasePracticeScreen } from './screens/CasePracticeScreen';
+import { CmsModulesScreen } from './screens/CmsModulesScreen';
 import { CmsScreen } from './screens/CmsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
+import { ModuleOverviewScreen } from './screens/ModuleOverviewScreen';
 import { ModulesScreen } from './screens/ModulesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
@@ -86,7 +89,7 @@ function AppRoutes() {
         element={
           user ? (
             canAccessCms ? (
-              <ModulesScreen />
+              <CmsModulesScreen />
             ) : (
               <Navigate to="/menu" replace />
             )
@@ -122,6 +125,42 @@ function AppRoutes() {
               displayName={displayName}
               canAccessCms={canAccessCms}
             />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules"
+        element={
+          user ? (
+            <ModulesScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId"
+        element={
+          user ? (
+            <ModuleOverviewScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId/cases/:caseId"
+        element={
+          user ? (
+            <CasePracticeScreen />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (
