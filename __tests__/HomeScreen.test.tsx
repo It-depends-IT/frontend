@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { useAuth } from '../src/context/AuthContext';
 import { HomeScreen } from '../src/screens/HomeScreen';
@@ -60,5 +60,23 @@ describe('HomeScreen', () => {
     await waitFor(() => {
       expect(signOut).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('navigates to /modules when clicking Oefenen met een casus', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/menu']}>
+        <Routes>
+          <Route
+            path="/menu"
+            element={<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />}
+          />
+          <Route path="/modules" element={<div data-testid="modules-screen">Modules scherm</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByTestId('menu-cases-button'));
+    expect(screen.getByTestId('modules-screen')).toBeInTheDocument();
   });
 });
