@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CasePracticeScreen } from './screens/CasePracticeScreen';
+import { CmsModuleCasesScreen } from './screens/CmsModuleCasesScreen';
 import { CmsModulesScreen } from './screens/CmsModulesScreen';
 import { CmsScreen } from './screens/CmsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
@@ -90,6 +91,22 @@ function AppRoutes() {
           user ? (
             canAccessCms ? (
               <CmsModulesScreen />
+            ) : (
+              <Navigate to="/menu" replace />
+            )
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/cms/modules/:id"
+        element={
+          user ? (
+            canAccessCms ? (
+              <CmsModuleCasesScreen />
             ) : (
               <Navigate to="/menu" replace />
             )
