@@ -174,7 +174,7 @@ describe('CmsModuleCasesScreen', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows loading state and then renders AppHeader, grouped-list rows, optional category, and 3 write buttons', async () => {
+  it('shows loading state and then renders AppHeader, grouped-list rows, optional category, and unified Bewerk + Archiveren buttons', async () => {
     vi.spyOn(cmsCasesService, 'getCmsModuleContent').mockResolvedValue(sampleContent);
 
     renderScreen();
@@ -193,8 +193,9 @@ describe('CmsModuleCasesScreen', () => {
     expect(within(firstRow).getByText('Inwerken')).toBeInTheDocument();
     expect(within(firstRow).getByText('Geschatte tijd: 15 min')).toBeInTheDocument();
     expect(within(firstRow).getByText('Gepubliceerd')).toBeInTheDocument();
-    expect(within(firstRow).getByRole('button', { name: 'Bewerk Inhoud' })).toBeInTheDocument();
-    expect(within(firstRow).getByRole('button', { name: 'Bewerk Gegevens' })).toBeInTheDocument();
+    expect(within(firstRow).getByRole('button', { name: 'Bewerk' })).toBeInTheDocument();
+    expect(within(firstRow).queryByRole('button', { name: 'Bewerk Inhoud' })).not.toBeInTheDocument();
+    expect(within(firstRow).queryByRole('button', { name: 'Bewerk Gegevens' })).not.toBeInTheDocument();
     expect(within(firstRow).getByRole('button', { name: 'Archiveren' })).toBeInTheDocument();
 
     // Ensure no interactive button is nested inside the stretched <Link>
@@ -276,15 +277,14 @@ describe('CmsModuleCasesScreen', () => {
     expect(await screen.findByTestId('cms-item-row-case-1')).toBeInTheDocument();
 
     expect(screen.queryByTestId('cms-add-item-button')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('cms-item-edit-content-case-1')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('cms-item-edit-details-case-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cms-item-edit-case-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cms-item-archive-case-1')).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId('cms-item-link-case-1'));
     expect(screen.getByTestId('location')).toHaveTextContent('/modules/mod-1/cases/case-1');
   });
 
-  it('navigates on row click, add CTA, edit content, and edit details buttons', async () => {
+  it('navigates on row click, add CTA, and unified Bewerk button for cases while keeping Theorie Bewerk a no-op', async () => {
     vi.spyOn(cmsCasesService, 'getCmsModuleContent').mockResolvedValue(sampleContent);
     const user = userEvent.setup();
 
@@ -296,20 +296,15 @@ describe('CmsModuleCasesScreen', () => {
 
     const r2 = renderScreen();
     expect(await screen.findByTestId('cms-item-row-case-1')).toBeInTheDocument();
-    await user.click(screen.getByTestId('cms-item-edit-content-case-1'));
+    await user.click(screen.getByTestId('cms-item-edit-case-1'));
     expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules/mod-1/cases/case-1/edit');
     r2.unmount();
 
-    const r3 = renderScreen();
-    expect(await screen.findByTestId('cms-item-row-case-1')).toBeInTheDocument();
-    await user.click(screen.getByTestId('cms-item-edit-details-case-1'));
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/cms/modules/mod-1/cases/case-1/details',
-    );
-    r3.unmount();
-
     renderScreen('/cms/modules/mod-1?tab=theorie');
     expect(await screen.findByTestId('cms-item-row-theory-1')).toBeInTheDocument();
+    await user.click(screen.getByTestId('cms-item-edit-theory-1'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules/mod-1?tab=theorie');
+
     await user.click(screen.getByTestId('cms-item-link-theory-1'));
     expect(screen.getByTestId('location')).toHaveTextContent('/modules/mod-1/theories/theory-1');
   });
@@ -357,6 +352,7 @@ describe('CmsModuleCasesScreen', () => {
     await user.click(screen.getByTestId('cms-status-archived'));
     const archivedRow = screen.getByTestId('cms-item-row-case-1');
     expect(archivedRow).toBeInTheDocument();
+    expect(within(archivedRow).getByTestId('cms-item-edit-case-1')).toBeDisabled();
     expect(within(archivedRow).getByTestId('cms-item-archive-case-1')).toBeDisabled();
     expect(within(archivedRow).getByTestId('cms-item-archive-case-1')).toHaveTextContent(
       'Gearchiveerd',

@@ -252,7 +252,7 @@ describe('CmsModulesScreen', () => {
     settingsView.unmount();
   });
 
-  it('confirms module deletion, locks buttons while pending, and removes the module on success', async () => {
+  it('confirms module archiving, locks buttons while pending, and removes the module with a status banner on success', async () => {
     const user = userEvent.setup();
     vi.spyOn(moduleService, 'getModules').mockResolvedValue([
       makeModule({ uuid: 'mod-1', title: 'Kraamzorg' }),
@@ -269,12 +269,14 @@ describe('CmsModulesScreen', () => {
 
     renderCmsModulesScreen();
     const deleteTrigger = await screen.findByTestId('module-delete-mod-1');
+    expect(deleteTrigger).toHaveTextContent('Archiveren');
 
     // Open and cancel via Escape first to verify focus restoration and zero API calls
     await user.click(deleteTrigger);
     const dialog = screen.getByTestId('delete-module-dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Module archiveren' })).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/Weet je zeker dat je de module 'Kraamzorg' wilt verwijderen\?/),
+      within(dialog).getByText(/Weet je zeker dat je de module 'Kraamzorg' wilt archiveren\?/),
     ).toBeInTheDocument();
     expect(screen.getByTestId('delete-module-cancel-button')).toHaveFocus();
 
@@ -283,7 +285,7 @@ describe('CmsModulesScreen', () => {
     expect(deleteTrigger).toHaveFocus();
     expect(deleteSpy).not.toHaveBeenCalled();
 
-    // Open again and confirm deletion
+    // Open again and confirm archiving
     await user.click(deleteTrigger);
     const confirmButton = screen.getByTestId('delete-module-confirm-button');
     const cancelButton = screen.getByTestId('delete-module-cancel-button');
@@ -291,7 +293,7 @@ describe('CmsModulesScreen', () => {
 
     expect(deleteSpy).toHaveBeenCalledWith('mod-1', 'jwt-admin');
     expect(confirmButton).toBeDisabled();
-    expect(confirmButton).toHaveTextContent('Verwijderen...');
+    expect(confirmButton).toHaveTextContent('Archiveren...');
     expect(cancelButton).toBeDisabled();
 
     resolveDelete?.();
@@ -301,6 +303,9 @@ describe('CmsModulesScreen', () => {
     });
     expect(screen.queryByTestId('module-row-mod-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('module-row-mod-2')).toBeInTheDocument();
+    expect(screen.getByTestId('modules-status')).toHaveTextContent(
+      'Module "Kraamzorg" is gearchiveerd.',
+    );
     expect(screen.getByTestId('modules-heading')).toHaveFocus();
   });
 
@@ -317,7 +322,7 @@ describe('CmsModulesScreen', () => {
     await user.click(screen.getByTestId('delete-module-confirm-button'));
 
     expect(await screen.findByTestId('delete-module-error')).toHaveTextContent(
-      'De module kon niet worden verwijderd. Probeer het opnieuw.',
+      'De module kon niet worden gearchiveerd. Probeer het opnieuw.',
     );
     expect(screen.getByTestId('delete-module-dialog')).toBeInTheDocument();
     expect(screen.getByTestId('module-row-mod-1')).toBeInTheDocument();

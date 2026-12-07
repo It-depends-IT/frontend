@@ -6,8 +6,7 @@ type CmsModuleItemRowProps = {
   item: CmsModuleItem;
   moduleId: string;
   canWrite: boolean;
-  onEditContent: (item: CmsModuleItem) => void;
-  onEditDetails: (item: CmsModuleItem) => void;
+  onEdit?: (item: CmsModuleItem) => void;
   onRequestArchive: (item: CmsModuleItem, triggerButton: HTMLButtonElement) => void;
 };
 
@@ -46,13 +45,12 @@ function ItemStatusIcon({ status }: { status: CmsItemStatus }) {
   );
 }
 
-// Render one compact grouped-list row with stretched-link preview navigation and write-gated actions (spec 20)
+// Render one compact grouped-list row with stretched-link preview navigation and write-gated actions (spec 20, spec 22)
 export function CmsModuleItemRow({
   item,
   moduleId,
   canWrite,
-  onEditContent,
-  onEditDetails,
+  onEdit,
   onRequestArchive,
 }: CmsModuleItemRowProps) {
   const resource = item.tab === 'theorie' ? 'theories' : 'cases';
@@ -87,19 +85,17 @@ export function CmsModuleItemRow({
           <>
             <button
               type="button"
-              data-testid={`cms-item-edit-content-${item.uuid}`}
+              data-testid={`cms-item-edit-${item.uuid}`}
+              disabled={isArchived}
               className="modules-action-button modules-action-button--primary"
-              onClick={() => onEditContent(item)}
+              onClick={() => {
+                // Spec 22: archived items cannot be modified even if triggered programmatically.
+                if (!isArchived) {
+                  onEdit?.(item);
+                }
+              }}
             >
-              Bewerk Inhoud
-            </button>
-            <button
-              type="button"
-              data-testid={`cms-item-edit-details-${item.uuid}`}
-              className="modules-action-button modules-action-button--primary"
-              onClick={() => onEditDetails(item)}
-            >
-              Bewerk Gegevens
+              Bewerk
             </button>
             <button
               type="button"

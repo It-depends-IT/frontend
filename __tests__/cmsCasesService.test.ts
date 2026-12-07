@@ -7,14 +7,20 @@ import {
 } from '../src/services/authService';
 import {
   archiveCmsItem,
+  computeNextCaseSortIndex,
+  createCmsCase,
   filterCmsModuleItems,
   formatCaseCategory,
+  getCmsCaseById,
   getCmsModuleContent,
   isNotFoundError,
+  loadCmsCaseCreateContext,
+  loadCmsCaseEditContext,
   mapCmsCasesError,
   parseStatusQueryParam,
   parseTabQueryParam,
   resolveCmsItemStatus,
+  updateCmsCase,
 } from '../src/services/cmsCasesService';
 
 const baseUser: AuthUser = {
@@ -188,8 +194,13 @@ describe('cmsCasesService and write permissions', () => {
     expect(content.items).toEqual([]);
   });
 
-  it('resolves soft-delete flags and publication status fields accurately', () => {
+  it('resolves soft-delete flags, publication status fields, and start_question_uuid === null accurately', () => {
     expect(resolveCmsItemStatus({})).toBe('published');
+    expect(resolveCmsItemStatus({ start_question_uuid: 'q-1' })).toBe('published');
+    expect(resolveCmsItemStatus({ start_question_uuid: null })).toBe('draft');
+    expect(resolveCmsItemStatus({ status: 'PUBLISHED', start_question_uuid: null })).toBe(
+      'published',
+    );
     expect(resolveCmsItemStatus({ status: 'PUBLISHED' })).toBe('published');
     expect(resolveCmsItemStatus({ status: 'DRAFT' })).toBe('draft');
     expect(resolveCmsItemStatus({ publish_status: 'CONCEPT' })).toBe('draft');
@@ -298,5 +309,116 @@ describe('cmsCasesService and write permissions', () => {
     expect(mapCmsCasesError(new ApiError(401, 'Unauthorized'))).toContain('sessie is verlopen');
     expect(mapCmsCasesError(new ApiError(403, 'Forbidden'))).toContain('geen toegang');
     expect(mapCmsCasesError(new Error('unexpected'))).toContain('onbekende fout');
+  });
+
+  it('computes next sort_index, loads create/edit context, and creates/updates cases via CMS API', async () => {
+    expect(computeNextCaseSortIndex([], 'mod-1')).toBe(0);
+    expect(
+      computeNextCaseSortIndex(
+        [
+          { module_uuid: 'mod-1', sort_index: 2 },
+          { module_uuid: 'mod-1', sort_index: 5 },
+          { module_uuid: 'mod-other', sort_index: 99 },
+        ],
+        'mod-1',
+      ),
+    ).toBe(6);
+
+    const apiRequest = vi
+      .spyOn(apiClient, 'apiRequest')
+      .mockResolvedValueOnce({
+        uuid: 'mod-1',
+        department_uuid: 'dept-1',
+        title: 'Kraamzorg',
+        description: null,
+        estimated_study_time: null,
+        certificate_enabled: false,
+      })
+      .mockResolvedValueOnce([{ uuid: 'c-1', module_uuid: 'mod-1', sort_index: 3 }])
+      .mockResolvedValueOnce({
+        uuid: 'mod-1',
+        department_uuid: 'dept-1',
+        title: 'Kraamzorg',
+        description: null,
+        estimated_study_time: null,
+        certificate_enabled: false,
+      })
+      .mockResolvedValueOnce({
+        uuid: 'c-1',
+        module_uuid: 'mod-1',
+        name: 'Casus 1',
+        type: 'CASE',
+        sort_index: 3,
+        start_question_uuid: null,
+      })
+      .mockResolvedValueOnce([{ uuid: 'c-1', module_uuid: 'mod-1', sort_index: 3 }])
+      .mockResolvedValueOnce({ uuid: 'c-1', module_uuid: 'mod-1', name: 'Casus 1' })
+      .mockResolvedValueOnce({ uuid: 'c-new', module_uuid: 'mod-1', name: 'Nieuw' })
+      .mockResolvedValueOnce({ uuid: 'c-1', module_uuid: 'mod-1', name: 'Bijgewerkt' });
+
+    const createCtx = await loadCmsCaseCreateContext('admin-token', 'mod-1');
+    expect(createCtx).toEqual({
+      moduleId: 'mod-1',
+      moduleTitle: 'Kraamzorg',
+      nextSortIndex: 4,
+    });
+
+    const editCtx = await loadCmsCaseEditContext('admin-token', 'mod-1', 'c-1');
+    expect(editCtx.caseStatus).toBe('draft');
+    expect(editCtx.nextSortIndex).toBe(4);
+
+    await getCmsCaseById('admin-token', 'c/1');
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases/c%2F1', {
+      method: 'GET',
+      token: 'admin-token',
+    });
+
+    const casePayload = {
+      module_uuid: 'mod-1',
+      type: 'CASE' as const,
+      sort_index: 4,
+      name: 'Nieuw',
+      description: null,
+      background_text: null,
+      estimated_study_time: 10,
+      start_question_uuid: null,
+    };
+    await createCmsCase('admin-token', casePayload);
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases', {
+      method: 'POST',
+      body: casePayload,
+      token: 'admin-token',
+    });
+
+    await updateCmsCase('admin-token', 'c/1', { ...casePayload, name: 'Bijgewerkt' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases/c%2F1', {
+      method: 'PUT',
+      body: { ...casePayload, name: 'Bijgewerkt' },
+      token: 'admin-token',
+    });
+  });
+
+  it('throws 404 from loadCmsCaseEditContext when a case belongs to another module', async () => {
+    vi.spyOn(apiClient, 'apiRequest')
+      .mockResolvedValueOnce({
+        uuid: 'mod-1',
+        department_uuid: 'dept-1',
+        title: 'Kraamzorg',
+        description: null,
+        estimated_study_time: null,
+        certificate_enabled: false,
+      })
+      .mockResolvedValueOnce({
+        uuid: 'c-other',
+        module_uuid: 'mod-2',
+        name: 'Andere module',
+        type: 'CASE',
+        sort_index: 0,
+      })
+      .mockResolvedValueOnce([]);
+
+    await expect(loadCmsCaseEditContext('admin-token', 'mod-1', 'c-other')).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });

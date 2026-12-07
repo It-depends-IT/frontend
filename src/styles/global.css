@@ -2491,6 +2491,10 @@ input {
   background-color: var(--color-brand-primary-pressed);
 }
 
+.modules-action-button--primary:disabled {
+  background-color: var(--color-brand-primary-disabled);
+}
+
 .modules-action-button--outline {
   border: 1px solid var(--color-border-strong);
   background-color: var(--color-surface-card);
@@ -2728,6 +2732,198 @@ input {
   }
 
   .cms-cases-pill-group {
+    width: 100%;
+  }
+}
+
+/* CMS module and case CRUD form pages (spec 22) */
+.cms-form-page {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cms-form-back-link {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.cms-form-back-link:hover {
+  text-decoration: underline;
+}
+
+.cms-form-back-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-form-card {
+  width: 100%;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cms-form-select,
+.cms-form-textarea {
+  width: 100%;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.cms-form-select {
+  min-height: 48px;
+}
+
+.cms-form-select--narrow {
+  max-width: 280px;
+}
+
+.cms-form-textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
+.cms-form-select:focus-visible,
+.cms-form-textarea:focus-visible {
+  border-color: var(--color-focus-ring);
+  box-shadow: 0 0 0 1px var(--color-focus-ring);
+}
+
+.cms-form-select--error,
+.cms-form-textarea--error {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 1px var(--color-error);
+}
+
+.cms-form-helper {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.cms-form-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cms-form-checkbox-row {
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-header);
+  border-radius: 12px;
+  background-color: var(--color-surface-page);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.cms-form-checkbox-row:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-form-checkbox-sub {
+  margin-left: 20px;
+  background-color: #fff4ea;
+  border-color: var(--color-border-default);
+}
+
+.cms-form-checkbox-input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-brand-primary);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.cms-form-checkbox-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cms-form-checkbox-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.cms-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-header);
+}
+
+/* Reserve button width so "Module opslaan" / "Opslaan als concept" -> "Opslaan..." does not shift layout (spec 22) */
+.cms-form-submit-button {
+  min-width: 176px;
+}
+
+@media (max-width: 900px) {
+  .cms-form-page {
+    padding: 28px 20px 48px;
+  }
+
+  .cms-form-card {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 700px) {
+  .cms-form-page {
+    padding: 24px 16px 48px;
+  }
+
+  .cms-form-card {
+    padding: 20px 16px;
+  }
+
+  .cms-form-checkbox-sub {
+    margin-left: 0;
+  }
+
+  .cms-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .cms-form-submit-button {
     width: 100%;
   }
 }

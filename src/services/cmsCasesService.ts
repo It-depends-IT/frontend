@@ -1,17 +1,41 @@
 import { ApiError, apiRequest } from './apiClient';
-import { CmsCaseDto, CmsTheoryDto } from './dashboardService';
+import { CmsCaseDto, CmsCaseType, CmsTheoryDto } from './dashboardService';
 import { CmsModuleDto } from './moduleService';
 
+export type { CmsCaseType };
 export type CmsModuleTab = 'casussen' | 'theorie' | 'eindtoets';
 export type CmsItemStatus = 'published' | 'draft' | 'archived';
 
 export type CmsModuleCaseDto = CmsCaseDto & {
   background_text?: string | null;
   estimated_study_time?: number | null;
+  start_question_uuid?: string | null;
   category?: string | null;
   deleted_at?: string | null;
   is_deleted?: boolean | null;
   archived?: boolean | null;
+};
+
+export type CmsCaseInput = {
+  module_uuid: string;
+  type: CmsCaseType;
+  sort_index: number;
+  name: string | null;
+  description: string | null;
+  background_text: string | null;
+  estimated_study_time: number | null;
+  start_question_uuid: string | null;
+};
+
+export type CmsCaseCreateContext = {
+  moduleId: string;
+  moduleTitle: string;
+  nextSortIndex: number;
+};
+
+export type CmsCaseEditContext = CmsCaseCreateContext & {
+  caseData: CmsModuleCaseDto;
+  caseStatus: CmsItemStatus;
 };
 
 export type CmsModuleTheoryDto = CmsTheoryDto & {
@@ -44,12 +68,13 @@ export type CmsModuleContent = {
 type SoftDeleteStatusFields = {
   status?: string | null;
   publish_status?: string | null;
+  start_question_uuid?: string | null;
   deleted_at?: string | null;
   is_deleted?: boolean | null;
   archived?: boolean | null;
 };
 
-// Resolve publication status from soft-delete flags or status strings; items without status default to published (spec 20)
+// Resolve publication status from soft-delete flags, explicit status strings, or start_question_uuid === null (spec 20, spec 22)
 export function resolveCmsItemStatus(item: SoftDeleteStatusFields): CmsItemStatus {
   const hasDeletedTimestamp =
     typeof item.deleted_at === 'string' && item.deleted_at.trim().length > 0;
@@ -65,6 +90,15 @@ export function resolveCmsItemStatus(item: SoftDeleteStatusFields): CmsItemStatu
   if (rawStatus === 'DRAFT' || rawStatus === 'CONCEPT') {
     return 'draft';
   }
+  if (rawStatus === 'PUBLISHED' || rawStatus === 'GEPUBLICEERD') {
+    return 'published';
+  }
+
+  // Spec 22: while Case omits a status field, newly created cases (start_question_uuid === null) are Concept.
+  if (item.start_question_uuid === null) {
+    return 'draft';
+  }
+
   return 'published';
 }
 
@@ -244,6 +278,101 @@ export async function getCmsModuleContent(
     moduleTitle,
     items,
   };
+}
+
+// Compute the next available integer sort_index for a new case or concept copy inside a module (spec 22)
+export function computeNextCaseSortIndex(
+  cases: Pick<CmsModuleCaseDto, 'module_uuid' | 'sort_index'>[],
+  moduleId: string,
+): number {
+  let maxIndex: number | null = null;
+
+  for (const item of cases) {
+    if (item.module_uuid !== moduleId) {
+      continue;
+    }
+    if (typeof item.sort_index === 'number' && Number.isFinite(item.sort_index)) {
+      maxIndex = maxIndex === null ? item.sort_index : Math.max(maxIndex, item.sort_index);
+    }
+  }
+
+  return maxIndex === null ? 0 : maxIndex + 1;
+}
+
+// Fetch a single CMS case by UUID for editing (spec 22)
+export async function getCmsCaseById(token: string, caseId: string): Promise<CmsModuleCaseDto> {
+  return apiRequest<CmsModuleCaseDto>(`/api/cms/cases/${encodeURIComponent(caseId)}`, {
+    method: 'GET',
+    token,
+  });
+}
+
+// Load module metadata and next sort_index in parallel before creating a case (spec 22)
+export async function loadCmsCaseCreateContext(
+  token: string,
+  moduleId: string,
+): Promise<CmsCaseCreateContext> {
+  const [moduleData, allCases] = await Promise.all([
+    getCmsModule(token, moduleId),
+    listCmsCases(token),
+  ]);
+
+  return {
+    moduleId,
+    moduleTitle: moduleData.title?.trim() ?? '',
+    nextSortIndex: computeNextCaseSortIndex(allCases, moduleId),
+  };
+}
+
+// Load module metadata, target case, and next sort_index in parallel for editing a case (spec 22)
+export async function loadCmsCaseEditContext(
+  token: string,
+  moduleId: string,
+  caseId: string,
+): Promise<CmsCaseEditContext> {
+  const [moduleData, caseData, allCases] = await Promise.all([
+    getCmsModule(token, moduleId),
+    getCmsCaseById(token, caseId),
+    listCmsCases(token),
+  ]);
+
+  // Spec 22: treat a case belonging to a different module as 404 for this module route.
+  if (caseData.module_uuid !== moduleId) {
+    throw new ApiError(404, 'Not Found');
+  }
+
+  return {
+    moduleId,
+    moduleTitle: moduleData.title?.trim() ?? '',
+    nextSortIndex: computeNextCaseSortIndex(allCases, moduleId),
+    caseData,
+    caseStatus: resolveCmsItemStatus(caseData),
+  };
+}
+
+// Create a new CMS case or Concept copy via POST /api/cms/cases (spec 22)
+export async function createCmsCase(
+  token: string,
+  payload: CmsCaseInput,
+): Promise<CmsModuleCaseDto> {
+  return apiRequest<CmsModuleCaseDto>('/api/cms/cases', {
+    method: 'POST',
+    body: payload,
+    token,
+  });
+}
+
+// Update an existing Concept case in place via PUT /api/cms/cases/{id} (spec 22)
+export async function updateCmsCase(
+  token: string,
+  caseId: string,
+  payload: CmsCaseInput,
+): Promise<CmsModuleCaseDto> {
+  return apiRequest<CmsModuleCaseDto>(`/api/cms/cases/${encodeURIComponent(caseId)}`, {
+    method: 'PUT',
+    body: payload,
+    token,
+  });
 }
 
 // Soft-delete (archive) a CMS case, final test, or theory item so it moves to Gearchiveerd (spec 20)

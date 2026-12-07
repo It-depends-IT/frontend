@@ -4,8 +4,11 @@ import {
   MAX_FIELD_LENGTH,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
+  parseOptionalStudyTime,
+  validateCaseForm,
   validateLogin,
   validateLoginFields,
+  validateModuleForm,
   validateRegisterFields,
   validateTotpCode,
 } from '../src/utils/validation';
@@ -98,5 +101,104 @@ describe('validateTotpCode', () => {
     expect(validateTotpCode(' 042918 ')).toBeNull();
     expect(validateTotpCode('12345')).not.toBeNull();
     expect(validateTotpCode('12ab56')).not.toBeNull();
+  });
+});
+
+describe('CMS module and case form validation', () => {
+  it('parses optional study time integers and rejects decimals or negatives', () => {
+    expect(parseOptionalStudyTime('')).toEqual({ valid: true, value: null });
+    expect(parseOptionalStudyTime('   ')).toEqual({ valid: true, value: null });
+    expect(parseOptionalStudyTime('0')).toEqual({ valid: true, value: 0 });
+    expect(parseOptionalStudyTime(' 45 ')).toEqual({ valid: true, value: 45 });
+    expect(parseOptionalStudyTime('-5')).toEqual({
+      valid: false,
+      error: 'Vul een geheel getal van 0 of hoger in.',
+    });
+    expect(parseOptionalStudyTime('12.5')).toEqual({
+      valid: false,
+      error: 'Vul een geheel getal van 0 of hoger in.',
+    });
+  });
+
+  it('validates module form fields with literal Dutch errors', () => {
+    expect(
+      validateModuleForm({
+        title: '  ',
+        departmentUuid: '',
+        description: '',
+        estimatedStudyTime: '-1',
+        certificateEnabled: false,
+        issueExistingCertificates: false,
+      }),
+    ).toEqual({
+      title: 'Vul een titel in.',
+      departmentUuid: 'Kies een afdeling.',
+      estimatedStudyTime: 'Vul een geheel getal van 0 of hoger in.',
+    });
+
+    expect(
+      validateModuleForm({
+        title: 'a'.repeat(MAX_FIELD_LENGTH + 1),
+        departmentUuid: 'dept-1',
+        description: '',
+        estimatedStudyTime: '30',
+        certificateEnabled: true,
+        issueExistingCertificates: false,
+      }),
+    ).toEqual({
+      title: 'Een titel mag maximaal 255 tekens bevatten.',
+    });
+
+    expect(
+      hasErrors(
+        validateModuleForm({
+          title: 'Inwerken kraamafdeling',
+          departmentUuid: 'dept-1',
+          description: 'Omschrijving',
+          estimatedStudyTime: '',
+          certificateEnabled: false,
+          issueExistingCertificates: false,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('validates case form fields with literal Dutch errors', () => {
+    expect(
+      validateCaseForm({
+        name: ' ',
+        type: 'CASE',
+        description: '',
+        backgroundText: '',
+        estimatedStudyTime: 'abc',
+      }),
+    ).toEqual({
+      name: 'Vul een naam in.',
+      estimatedStudyTime: 'Vul een geheel getal van 0 of hoger in.',
+    });
+
+    expect(
+      validateCaseForm({
+        name: 'x'.repeat(MAX_FIELD_LENGTH + 1),
+        type: 'TEST',
+        description: '',
+        backgroundText: '',
+        estimatedStudyTime: '15',
+      }),
+    ).toEqual({
+      name: 'Een naam mag maximaal 255 tekens bevatten.',
+    });
+
+    expect(
+      hasErrors(
+        validateCaseForm({
+          name: 'Haemorrhagia postpartum',
+          type: 'CASE',
+          description: '',
+          backgroundText: '',
+          estimatedStudyTime: '10',
+        }),
+      ),
+    ).toBe(false);
   });
 });

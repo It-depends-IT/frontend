@@ -70,10 +70,12 @@ function getAddRoute(moduleId: string, tab: CmsModuleTab): string {
   return `/cms/modules/${moduleId}/cases/new`;
 }
 
-// Return the edit-content or edit-details route for a case, final test, or theory item (spec 20)
-function getItemEditRoute(moduleId: string, item: CmsModuleItem, target: 'edit' | 'details'): string {
-  const resource = item.tab === 'theorie' ? 'theories' : 'cases';
-  return `/cms/modules/${moduleId}/${resource}/${item.uuid}/${target}`;
+// Return the edit route for active cases/final tests; theory editing is out of scope (spec 22)
+function getCaseEditRoute(moduleId: string, item: CmsModuleItem): string | null {
+  if (item.tab === 'theorie' || item.status === 'archived') {
+    return null;
+  }
+  return `/cms/modules/${moduleId}/cases/${item.uuid}/edit`;
 }
 
 // CMS module case list screen at /cms/modules/:id using Spec 19 grouped-list layout and in-place tabs (spec 20)
@@ -139,6 +141,18 @@ export function CmsModuleCasesScreen() {
     setStatusMessage(null);
     void loadModuleContent();
   }, [loadModuleContent]);
+
+  // Keep active tab and status synchronized when ?tab= or ?status= query params change (spec 22)
+  const tabQueryParam = searchParams.get('tab');
+  const statusQueryParam = searchParams.get('status');
+  useEffect(() => {
+    if (tabQueryParam !== null) {
+      setActiveTab(parseTabQueryParam(tabQueryParam));
+    }
+    if (statusQueryParam !== null) {
+      setActiveStatus(parseStatusQueryParam(statusQueryParam));
+    }
+  }, [tabQueryParam, statusQueryParam]);
 
   const currentTabConfig = TAB_CONFIGS.find((tab) => tab.key === activeTab) ?? TAB_CONFIGS[0];
   const activeStatusLabel =
@@ -418,12 +432,12 @@ export function CmsModuleCasesScreen() {
                   item={item}
                   moduleId={moduleId ?? ''}
                   canWrite={canWriteForActiveTab}
-                  onEditContent={(selected) =>
-                    moduleId && navigate(getItemEditRoute(moduleId, selected, 'edit'))
-                  }
-                  onEditDetails={(selected) =>
-                    moduleId && navigate(getItemEditRoute(moduleId, selected, 'details'))
-                  }
+                  onEdit={(selected) => {
+                    const editRoute = moduleId ? getCaseEditRoute(moduleId, selected) : null;
+                    if (editRoute) {
+                      navigate(editRoute);
+                    }
+                  }}
                   onRequestArchive={handleOpenArchive}
                 />
               ))}

@@ -8,7 +8,7 @@ type DeleteModuleDialogProps = {
   onConfirm: () => void;
 };
 
-// Accessible confirmation dialog shown before deleting a CMS module (spec 19)
+// Accessible confirmation dialog shown before soft-deleting (archiving) a CMS module (spec 19, spec 22)
 export function DeleteModuleDialog({
   moduleTitle,
   isDeleting,
@@ -18,12 +18,12 @@ export function DeleteModuleDialog({
 }: DeleteModuleDialogProps) {
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Move focus to the safe Cancel button on open so pressing Enter cannot trigger deletion by accident (spec 19)
+  // Move focus to the safe Cancel button on open so pressing Enter cannot trigger archiving by accident (spec 19, spec 22)
   useEffect(() => {
     cancelButtonRef.current?.focus();
   }, []);
 
-  // Allow Escape to close the dialog unless a delete request is currently running
+  // Allow Escape to close the dialog unless an archive request is currently running
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !isDeleting) {
@@ -37,14 +37,14 @@ export function DeleteModuleDialog({
     };
   }, [isDeleting, onCancel]);
 
-  // Close when clicking the backdrop only if no delete request is in flight
+  // Close when clicking the backdrop only if no archive request is in flight
   function handleBackdropClick() {
     if (!isDeleting) {
       onCancel();
     }
   }
 
-  const confirmLabel = isDeleting ? 'Verwijderen...' : 'Verwijderen';
+  const confirmLabel = isDeleting ? 'Archiveren...' : 'Archiveren';
 
   return (
     <div className="modal-backdrop" onClick={handleBackdropClick}>
@@ -57,15 +57,15 @@ export function DeleteModuleDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="delete-module-dialog-title" className="modal-title">
-          Module verwijderen
+          Module archiveren
         </h2>
 
         <p className="modules-dialog-body">
-          {`Weet je zeker dat je de module '${moduleTitle}' wilt verwijderen?`}
+          {`Weet je zeker dat je de module '${moduleTitle}' wilt archiveren?`}
         </p>
 
         <p className="modal-helper">
-          De module wordt verwijderd en is daarna niet meer zichtbaar in het overzicht.
+          De module wordt gearchiveerd en is daarna niet meer zichtbaar in het overzicht.
         </p>
 
         {errorMessage ? (

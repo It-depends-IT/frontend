@@ -68,7 +68,7 @@ function ModuleListRow({
               className="modules-action-button modules-action-button--outline"
               onClick={(event) => onRequestDelete(module, event.currentTarget)}
             >
-              Verwijderen
+              Archiveren
             </button>
           </>
         ) : null}
@@ -91,6 +91,7 @@ export function CmsModulesScreen() {
   const [modulePendingDelete, setModulePendingDelete] = useState<CmsModuleDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -136,13 +137,14 @@ export function CmsModulesScreen() {
     deleteTriggerRef.current?.focus();
   }
 
-  // Delete the confirmed module via the CMS API and keep the list intact if the request fails
+  // Soft-delete (archive) the confirmed module via the CMS API and keep the list intact if the request fails (spec 19, spec 22)
   async function handleConfirmDelete() {
     if (!modulePendingDelete || isDeleting) {
       return;
     }
 
     const targetId = modulePendingDelete.uuid;
+    const targetTitle = getModuleDisplayTitle(modulePendingDelete);
     setIsDeleting(true);
     setDeleteError(null);
 
@@ -151,10 +153,11 @@ export function CmsModulesScreen() {
       setModules((previous) => previous.filter((item) => item.uuid !== targetId));
       setModulePendingDelete(null);
       deleteTriggerRef.current = null;
-      // Spec 19: move focus to the page heading after deletion so focus does not fall back to body.
+      setStatusMessage(`Module "${targetTitle}" is gearchiveerd.`);
+      // Spec 19: move focus to the page heading after archiving so focus does not fall back to body.
       headingRef.current?.focus();
     } catch {
-      setDeleteError('De module kon niet worden verwijderd. Probeer het opnieuw.');
+      setDeleteError('De module kon niet worden gearchiveerd. Probeer het opnieuw.');
     } finally {
       setIsDeleting(false);
     }
@@ -250,6 +253,12 @@ export function CmsModulesScreen() {
             ) : null}
           </div>
         </div>
+
+        {statusMessage ? (
+          <div data-testid="modules-status" role="status" className="alert-info">
+            {statusMessage}
+          </div>
+        ) : null}
 
         <section
           className="modules-list-card"
