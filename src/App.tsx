@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-do
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CasePracticeScreen } from './screens/CasePracticeScreen';
+import { CmsCaseEditorScreen } from './screens/CmsCaseEditorScreen';
 import { CmsCaseFormScreen } from './screens/CmsCaseFormScreen';
 import { CmsModuleCasesScreen } from './screens/CmsModuleCasesScreen';
 import { CmsModuleFormScreen } from './screens/CmsModuleFormScreen';
@@ -186,7 +187,7 @@ function AppRoutes() {
         element={
           user ? (
             canAccessCms ? (
-              <GuardedCmsCaseFormRoute mode="edit" canWriteCases={canWriteCases} />
+              <CmsCaseEditorScreen />
             ) : (
               <Navigate to="/menu" replace />
             )

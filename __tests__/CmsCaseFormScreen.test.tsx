@@ -370,7 +370,7 @@ describe('CmsCaseFormScreen', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules/mod-1');
   });
 
-  it('redirects read-only CMS users away from case create and edit routes back to /cms/modules/:id', async () => {
+  it('redirects read-only CMS users away from the case create route back to /cms/modules/:id', async () => {
     mockedUseAuth.mockReturnValue({
       user: readOnlyUser,
       token: 'jwt-reader',
@@ -388,16 +388,8 @@ describe('CmsCaseFormScreen', () => {
       items: [],
     });
 
-    const r1 = render(
-      <MemoryRouter initialEntries={['/cms/modules/mod-1/cases/new']}>
-        <App />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByTestId('cms-cases-heading')).toHaveTextContent('Casussen');
-    r1.unmount();
-
     render(
-      <MemoryRouter initialEntries={['/cms/modules/mod-1/cases/case-1/edit']}>
+      <MemoryRouter initialEntries={['/cms/modules/mod-1/cases/new']}>
         <App />
       </MemoryRouter>,
     );
