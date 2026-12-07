@@ -66,6 +66,7 @@ export type CmsModuleContent = {
 };
 
 type SoftDeleteStatusFields = {
+  uuid?: string;
   status?: string | null;
   publish_status?: string | null;
   start_question_uuid?: string | null;
@@ -74,7 +75,57 @@ type SoftDeleteStatusFields = {
   archived?: boolean | null;
 };
 
-// Resolve publication status from soft-delete flags, explicit status strings, or start_question_uuid === null (spec 20, spec 22)
+export type CmsCaseLocalState = {
+  status?: 'draft' | 'published';
+  version?: number;
+  category?: 'INWERKEN' | 'VERDIEPING' | null;
+};
+
+// TEMPORARY FALLBACK: client-side status/version/category overlay until backend Case DTO persists
+// status, version, and category. Server values always take precedence; remove once backend supports them.
+const CASE_LOCAL_STATE_STORAGE_KEY = 'umcg_cms_case_local_state';
+
+// Read client-side fallback status/version/category overrides used while live Case DTO omits status & version
+function readAllCaseLocalState(): Record<string, CmsCaseLocalState> {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+  try {
+    const raw = window.localStorage.getItem(CASE_LOCAL_STATE_STORAGE_KEY);
+    if (!raw) {
+      return {};
+    }
+    const parsed = JSON.parse(raw) as Record<string, CmsCaseLocalState>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+// Get recorded local CMS state for a case UUID (always overridden by explicit server fields when present)
+export function getCmsCaseLocalState(caseId?: string | null): CmsCaseLocalState | null {
+  if (!caseId) {
+    return null;
+  }
+  const all = readAllCaseLocalState();
+  return all[caseId] ?? null;
+}
+
+// Record local CMS status/version/category for a case UUID so Concept & v2 copies never flip to Published on reload
+export function setCmsCaseLocalState(caseId: string, patch: CmsCaseLocalState): void {
+  if (!caseId || typeof window === 'undefined') {
+    return;
+  }
+  try {
+    const all = readAllCaseLocalState();
+    all[caseId] = { ...all[caseId], ...patch };
+    window.localStorage.setItem(CASE_LOCAL_STATE_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore restricted storage or quota errors so CMS flows stay uninterrupted
+  }
+}
+
+// Resolve publication status from soft-delete flags, explicit status strings, local CMS state, or start_question_uuid === null (spec 20, 22, 23)
 export function resolveCmsItemStatus(item: SoftDeleteStatusFields): CmsItemStatus {
   const hasDeletedTimestamp =
     typeof item.deleted_at === 'string' && item.deleted_at.trim().length > 0;
@@ -92,6 +143,12 @@ export function resolveCmsItemStatus(item: SoftDeleteStatusFields): CmsItemStatu
   }
   if (rawStatus === 'PUBLISHED' || rawStatus === 'GEPUBLICEERD') {
     return 'published';
+  }
+
+  // While backend Case DTO omits status, honor recorded CMS status (e.g., Concept with steps or cloned v2 draft)
+  const localState = getCmsCaseLocalState(item.uuid);
+  if (localState?.status === 'draft' || localState?.status === 'published') {
+    return localState.status;
   }
 
   // Spec 22: while Case omits a status field, newly created cases (start_question_uuid === null) are Concept.
@@ -355,11 +412,16 @@ export async function createCmsCase(
   token: string,
   payload: CmsCaseInput,
 ): Promise<CmsModuleCaseDto> {
-  return apiRequest<CmsModuleCaseDto>('/api/cms/cases', {
+  const created = await apiRequest<CmsModuleCaseDto>('/api/cms/cases', {
     method: 'POST',
     body: payload,
     token,
   });
+  // Persist draft status locally when creating a new Concept case so adding questions later does not flip it to Published
+  if (created?.uuid && payload.start_question_uuid === null) {
+    setCmsCaseLocalState(created.uuid, { status: 'draft' });
+  }
+  return created;
 }
 
 // Update an existing Concept case in place via PUT /api/cms/cases/{id} (spec 22)

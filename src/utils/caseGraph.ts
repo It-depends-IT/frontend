@@ -2,6 +2,7 @@ import dagre from '@dagrejs/dagre';
 
 export type ApiQuestionType = 'MULTIPLE_CHOICE' | 'IMAGE' | 'TRUE_FALSE';
 export type ApiOptionSortType = 'INDEX' | 'RANDOM';
+export type ClinicalRating = 'OPTIMAL' | 'APPROPRIATE' | 'AWKWARD' | 'UNSAFE';
 
 export type EditorStepKind =
   | 'SITUATION'
@@ -26,6 +27,7 @@ export type EditorOption = {
   id: string;
   text: string;
   isCorrect: boolean;
+  assessment?: ClinicalRating | null;
   endsCase: boolean;
   nextNodeId: string | null;
   explanation: string | null;
@@ -79,6 +81,9 @@ export type SourceQuestionRecord = {
   type: ApiQuestionType;
   option_sort_type: ApiOptionSortType;
   title?: string | null;
+  instruction?: string | null;
+  feedback_correct?: string | null;
+  feedback_incorrect?: string | null;
   is_branching?: boolean | null;
 };
 
@@ -88,13 +93,15 @@ export type SourceOptionRecord = {
   next_question_uuid: string | null;
   ends_case: boolean;
   is_correct: boolean;
+  assessment?: ClinicalRating | null;
   explanation: string | null;
   text: string | null;
   image_uuid: string | null;
   sort_index: number;
 };
 
-export const SITUATION_NODE_ID = 'situation-start';
+export const INTRO_STEP_ID = 'introductie' as const;
+export const SITUATION_NODE_ID = 'situation-start' as const;
 export const GRAPH_NODE_WIDTH = 176;
 export const GRAPH_NODE_HEIGHT = 56;
 
@@ -332,6 +339,7 @@ export function buildCaseGraph(
         id: opt.uuid,
         text: opt.text?.trim() || getNextPlaceholderOptionText(index),
         isCorrect: opt.is_correct,
+        assessment: opt.assessment ?? null,
         endsCase: opt.ends_case,
         nextNodeId,
         explanation: opt.explanation ?? null,
@@ -1048,4 +1056,36 @@ export function computeDagreLayout(graph: CaseEditorGraph): DagreLayoutResult {
     .map((node) => node.id);
 
   return { positions, orderedIds };
+}
+
+export type OrderedStepNavItem = {
+  stepId: string;
+  kind: 'INTRO' | EditorStepKind;
+  title: string;
+};
+
+// Build deterministic step sequence (Introductie first, then Dagre left-to-right order) for bottom paging (spec 23)
+export function buildOrderedStepSequence(graph: CaseEditorGraph): OrderedStepNavItem[] {
+  const { orderedIds } = computeDagreLayout(graph);
+  const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const items: OrderedStepNavItem[] = [
+    {
+      stepId: INTRO_STEP_ID,
+      kind: 'INTRO',
+      title: 'Introductie',
+    },
+  ];
+
+  for (const nodeId of orderedIds) {
+    const node = nodeById.get(nodeId);
+    if (node) {
+      items.push({
+        stepId: node.id,
+        kind: node.kind,
+        title: node.title,
+      });
+    }
+  }
+
+  return items;
 }

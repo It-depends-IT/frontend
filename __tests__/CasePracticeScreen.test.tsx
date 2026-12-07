@@ -187,7 +187,7 @@ describe('CasePracticeScreen', () => {
     mockedSubmitQuestionAnswer.mockResolvedValueOnce({
       progress: makePphCase('FAILED').progress,
       correct: false,
-      explanation: 'In Nederland wordt dit pas een fluxus genoemd bij >1000cc/24uur.',
+      explanation: '<p>In Nederland wordt dit pas een <strong>fluxus</strong> genoemd bij &gt;1000cc/24uur.</p>',
     });
     mockedStartCase.mockResolvedValueOnce(makePphCase('DOING').progress);
 
@@ -201,9 +201,11 @@ describe('CasePracticeScreen', () => {
     await user.click(screen.getByTestId('option-button-opt-ja'));
     await user.click(screen.getByTestId('submit-answer-button'));
 
-    expect(await screen.findByTestId('answer-feedback')).toHaveTextContent(
+    const feedback = await screen.findByTestId('answer-feedback');
+    expect(feedback).toHaveTextContent(
       'In Nederland wordt dit pas een fluxus genoemd bij >1000cc/24uur.',
     );
+    expect(feedback.textContent).not.toContain('<p>');
 
     await user.click(screen.getByTestId('case-restart-button'));
     expect(mockedStartCase).toHaveBeenCalledWith('jwt-token', 'mod-kraam', 'case-pph');

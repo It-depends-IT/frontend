@@ -89,6 +89,7 @@ const baseOptions: CmsOptionDto[] = [
 describe('cmsCaseEditorService', () => {
   beforeEach(() => {
     mockedApiRequest.mockReset();
+    window.localStorage.clear();
   });
 
   it('loads module, case, and filtered questions/options in parallel', async () => {
@@ -249,5 +250,65 @@ describe('cmsCaseEditorService', () => {
     expect(mapCaseEditorError(new ApiError(404, 'Not Found'))).toBe(
       'Deze casus kon niet worden gevonden.',
     );
+  });
+
+  it('keeps Concept status and v2 version after cloning even when live GET omits status and version', async () => {
+    const serverCaseWithoutStatus: CmsEditorCaseDto = {
+      uuid: 'case-live-1',
+      module_uuid: 'mod-1',
+      name: 'Live casus',
+      description: 'Intro',
+      background_text: 'Situatie',
+      estimated_study_time: 10,
+      start_question_uuid: 'q-1',
+      sort_index: 0,
+      type: 'CASE',
+    };
+
+    mockedApiRequest.mockImplementation(async (path, options) => {
+      const method = options?.method ?? 'GET';
+      if (method === 'POST' && path === '/api/cms/cases') {
+        return { ...serverCaseWithoutStatus, uuid: 'case-live-v2', start_question_uuid: null, sort_index: 1 };
+      }
+      if (method === 'POST' && path === '/api/cms/questions') {
+        return { ...baseQuestions[0], uuid: 'q-live-v2', case_uuid: 'case-live-v2' };
+      }
+      if (method === 'POST' && path === '/api/cms/options') {
+        return { ...baseOptions[0], uuid: 'opt-live-v2', question_uuid: 'q-live-v2' };
+      }
+      if (method === 'PUT' && path === '/api/cms/cases/case-live-v2') {
+        return { ...serverCaseWithoutStatus, uuid: 'case-live-v2', start_question_uuid: 'q-live-v2', sort_index: 1 };
+      }
+      if (method === 'GET' && path === '/api/cms/modules/mod-1') {
+        return { uuid: 'mod-1', title: 'Kraamzorg', department_uuid: 'd-1', description: null, estimated_study_time: null, certificate_enabled: false };
+      }
+      if (method === 'GET' && path === '/api/cms/cases/case-live-v2') {
+        // Simulate live backend response: no status or version fields, non-null start_question_uuid
+        return { ...serverCaseWithoutStatus, uuid: 'case-live-v2', start_question_uuid: 'q-live-v2', sort_index: 1 };
+      }
+      if (method === 'GET' && path === '/api/cms/cases') {
+        return [serverCaseWithoutStatus];
+      }
+      if (method === 'GET' && path === '/api/cms/questions') {
+        return [{ ...baseQuestions[0], uuid: 'q-live-v2', case_uuid: 'case-live-v2' }];
+      }
+      if (method === 'GET' && path === '/api/cms/options') {
+        return [{ ...baseOptions[0], uuid: 'opt-live-v2', question_uuid: 'q-live-v2' }];
+      }
+      return {};
+    });
+
+    await clonePublishedCaseToDraft('tok-1', {
+      moduleId: 'mod-1',
+      sourceCase: serverCaseWithoutStatus,
+      sourceQuestions: [baseQuestions[0]],
+      sourceOptions: [baseOptions[0]],
+      nextSortIndex: 1,
+    });
+
+    // Reloading the cloned v2 case (e.g. clicking into a step editor) must keep it Concept v2
+    const reloaded = await loadCmsCaseEditorData('tok-1', 'mod-1', 'case-live-v2');
+    expect(reloaded.caseStatus).toBe('draft');
+    expect(reloaded.caseVersion).toBe(2);
   });
 });

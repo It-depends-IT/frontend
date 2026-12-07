@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import babyIllustration from '../assets/images/baby-illustration.png';
 import { AppHeader } from '../components/AppHeader';
+import { RichTextContent } from '../components/RichTextContent';
 import { useAuth } from '../context/AuthContext';
 import {
   CourseCase,
@@ -20,8 +21,8 @@ import {
 type PracticePhase = 'intro' | 'background' | 'question' | 'completed';
 
 type AnswerFeedback =
-  | { outcome: 'next'; nextQuestion: CourseQuestion }
-  | { outcome: 'completed' }
+  | { outcome: 'next'; nextQuestion: CourseQuestion; explanation?: string }
+  | { outcome: 'completed'; explanation?: string }
   | { outcome: 'failed'; explanation?: string };
 
 function getQuestionTypeLabel(type: QuestionType): string {
@@ -162,9 +163,13 @@ export function CasePracticeScreen() {
       if (result.progress.status === 'FAILED' || result.correct === false) {
         setFeedback({ outcome: 'failed', explanation: result.explanation });
       } else if (result.progress.status === 'COMPLETED' || !result.next_question) {
-        setFeedback({ outcome: 'completed' });
+        setFeedback({ outcome: 'completed', explanation: result.explanation });
       } else {
-        setFeedback({ outcome: 'next', nextQuestion: result.next_question });
+        setFeedback({
+          outcome: 'next',
+          nextQuestion: result.next_question,
+          explanation: result.explanation,
+        });
       }
     } catch (err) {
       setActionError(mapCoursesError(err));
@@ -255,7 +260,7 @@ export function CasePracticeScreen() {
                 {caseName}
               </h1>
               {caseData.description?.trim() ? (
-                <p className="overview-subtitle">{caseData.description.trim()}</p>
+                <RichTextContent html={caseData.description} className="overview-subtitle" />
               ) : null}
             </div>
 
@@ -331,11 +336,15 @@ export function CasePracticeScreen() {
             <div className={terms.length > 0 ? 'case-two-col' : 'case-single-col'}>
               <div className="case-surface-card">
                 <h2 className="case-card-heading">{caseName}</h2>
-                <p data-testid="case-background-text" className="case-body-text">
-                  {caseData.background_text?.trim() ||
+                <RichTextContent
+                  testId="case-background-text"
+                  className="case-body-text"
+                  html={
+                    caseData.background_text?.trim() ||
                     caseData.description?.trim() ||
-                    'Geen aanvullende achtergrondtekst beschikbaar.'}
-                </p>
+                    'Geen aanvullende achtergrondtekst beschikbaar.'
+                  }
+                />
               </div>
 
               {terms.length > 0 ? (
@@ -464,14 +473,19 @@ export function CasePracticeScreen() {
                       ? 'Juist gekozen — casus afgerond'
                       : 'Juist gekozen'}
                 </p>
-                <p className="case-feedback-text">
-                  {feedback.outcome === 'failed'
-                    ? feedback.explanation ||
-                      'Deze keuze past niet bij het juiste beleid in deze situatie. Probeer het scenario opnieuw.'
-                    : feedback.outcome === 'completed'
-                      ? 'Je hebt de laatste stap van deze casus succesvol afgerond.'
-                      : 'Je keuze past goed bij de situatie. Ga door naar de volgende stap.'}
-                </p>
+                <RichTextContent
+                  className="case-feedback-text"
+                  html={
+                    feedback.outcome === 'failed'
+                      ? feedback.explanation?.trim() ||
+                        'Deze keuze past niet bij het juiste beleid in deze situatie. Probeer het scenario opnieuw.'
+                      : feedback.outcome === 'completed'
+                        ? feedback.explanation?.trim() ||
+                          'Je hebt de laatste stap van deze casus succesvol afgerond.'
+                        : feedback.explanation?.trim() ||
+                          'Je keuze past goed bij de situatie. Ga door naar de volgende stap.'
+                  }
+                />
               </div>
             ) : null}
 
@@ -596,11 +610,14 @@ export function CasePracticeScreen() {
             <h2 id="review-modal-title" className="modal-title">
               {caseName}
             </h2>
-            <p className="case-body-text">
-              {caseData.background_text?.trim() ||
+            <RichTextContent
+              className="case-body-text"
+              html={
+                caseData.background_text?.trim() ||
                 caseData.description?.trim() ||
-                'Geen aanvullende achtergrondtekst beschikbaar.'}
-            </p>
+                'Geen aanvullende achtergrondtekst beschikbaar.'
+              }
+            />
             {terms.length > 0 ? (
               <div className="case-modal-terms">
                 <h3 className="case-modal-subheading">Begrippenlijst</h3>

@@ -208,9 +208,13 @@ function CaseFlowNode({ data }: NodeProps<CaseFlowNodeType>) {
       <button
         type="button"
         data-testid={`cms-flow-node-${editorNode.id}`}
-        onClick={() => data.onCardClick(editorNode)}
+        onClick={(event) => {
+          event.stopPropagation();
+          data.onCardClick(editorNode);
+        }}
         className={[
           'cms-editor-node-card',
+          !isEditMode ? 'nopan' : '',
           isEditMode && isSelected ? 'cms-editor-node-card--selected' : '',
           isOrphan ? 'cms-editor-node-card--orphan' : '',
         ]
@@ -474,6 +478,8 @@ function CaseEditorFlowCanvasInner(props: CaseEditorFlowCanvasProps) {
         id: node.id,
         type: 'caseStep',
         position: layout.positions[node.id] ?? { x: 0, y: 0 },
+        // Spec 23: keep node pointer-events active in view mode so clicking any node opens its step editor
+        style: { pointerEvents: 'all' as const },
         draggable: isEditMode && !node.isStart,
         selectable: isEditMode,
         selected: isEditMode && selectedNodeId === node.id,
@@ -623,6 +629,7 @@ function CaseEditorFlowCanvasInner(props: CaseEditorFlowCanvasProps) {
         nodesConnectable={isEditMode}
         elementsSelectable={isEditMode}
         isValidConnection={isValidConnection}
+        onNodeClick={(_event, flowNode) => handleCardClick(flowNode.data.editorNode)}
         onConnect={handleConnect}
         onNodeDragStop={handleNodeDragStop}
         onPaneClick={() => {

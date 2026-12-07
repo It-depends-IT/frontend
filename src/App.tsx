@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { CasePracticeScreen } from './screens/CasePracticeScreen';
 import { CmsCaseEditorScreen } from './screens/CmsCaseEditorScreen';
 import { CmsCaseFormScreen } from './screens/CmsCaseFormScreen';
+import { CmsCaseStepEditorScreen } from './screens/CmsCaseStepEditorScreen';
 import { CmsModuleCasesScreen } from './screens/CmsModuleCasesScreen';
 import { CmsModuleFormScreen } from './screens/CmsModuleFormScreen';
 import { CmsModulesScreen } from './screens/CmsModulesScreen';
@@ -172,6 +173,22 @@ function AppRoutes() {
           user ? (
             canAccessCms ? (
               <GuardedCmsCaseFormRoute mode="create" canWriteCases={canWriteCases} />
+            ) : (
+              <Navigate to="/menu" replace />
+            )
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/cms/modules/:id/cases/:caseId/edit/steps/:stepId"
+        element={
+          user ? (
+            canAccessCms ? (
+              <CmsCaseStepEditorScreen />
             ) : (
               <Navigate to="/menu" replace />
             )

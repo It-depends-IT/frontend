@@ -30,7 +30,11 @@ import {
   saveCmsCaseDetails,
   saveCmsCaseStructure,
 } from '../services/cmsCaseEditorService';
-import { CmsItemStatus, isNotFoundError } from '../services/cmsCasesService';
+import {
+  CmsItemStatus,
+  isNotFoundError,
+  setCmsCaseLocalState,
+} from '../services/cmsCasesService';
 import {
   clearCaseEditorDraft,
   loadCaseEditorDraft,
@@ -49,6 +53,7 @@ import {
   GroupedEdge,
   hasOutgoingConnection,
   insertStepOnEdge,
+  INTRO_STEP_ID,
   isTerminalStepKind,
   reattachOrphanStep,
   renameStep,
@@ -417,6 +422,17 @@ export function CmsCaseEditorScreen() {
     }
   }
 
+  // Navigate to a step content editor while preserving Concept status when live API omits Case.status (spec 23)
+  function openStepEditor(targetStepId: string) {
+    if (!moduleId || !caseId) {
+      return;
+    }
+    if (caseStatus === 'draft') {
+      setCmsCaseLocalState(caseId, { status: 'draft', version: caseVersion });
+    }
+    navigate(`/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(targetStepId)}`);
+  }
+
   // Keep shared CMS AppHeader identical across loading, 404, error, and ready states (spec 21)
   const headerTitle = moduleTitle ? `Module - ${moduleTitle}` : 'Module';
   const header = (
@@ -774,7 +790,7 @@ export function CmsCaseEditorScreen() {
           </div>
         ) : null}
 
-        {/* Spec 21: Fixed Introductie card alone with no extra helper text beside it; Begrippenlijst omitted */}
+        {/* Spec 21 / 23: Fixed Introductie card alone; clicking in view mode opens the Introductie content editor */}
         <div className="cms-editor-intro-row">
           <button
             type="button"
@@ -782,9 +798,7 @@ export function CmsCaseEditorScreen() {
             className="cms-editor-intro-card"
             onClick={() => {
               if (!isEditMode) {
-                setStatusNotice(
-                  'De inhoudseditor voor "Introductie" wordt in een volgende stap toegevoegd.',
-                );
+                openStepEditor(INTRO_STEP_ID);
               }
             }}
           >
@@ -801,11 +815,7 @@ export function CmsCaseEditorScreen() {
             selectedEdgeKey={selectedEdgeKey}
             onSelectNode={setSelectedNodeId}
             onSelectEdge={setSelectedEdgeKey}
-            onViewNodeClick={(node) =>
-              setStatusNotice(
-                `De inhoudseditor voor "${node.title}" wordt in een volgende stap toegevoegd.`,
-              )
-            }
+            onViewNodeClick={(node) => openStepEditor(node.id)}
             onConnectNodes={(fromId, toId) => {
               const res = addBranchOrNextStep(graph, fromId, {
                 mode: 'existing',
@@ -838,11 +848,7 @@ export function CmsCaseEditorScreen() {
             isEditMode={isEditMode}
             selectedNodeId={selectedNodeId}
             onSelectNode={setSelectedNodeId}
-            onViewNodeClick={(node) =>
-              setStatusNotice(
-                `De inhoudseditor voor "${node.title}" wordt in een volgende stap toegevoegd.`,
-              )
-            }
+            onViewNodeClick={(node) => openStepEditor(node.id)}
             onRequestReattach={setReattachTarget}
             onRequestRename={setRenameTarget}
             onRequestSwap={setSwapTarget}

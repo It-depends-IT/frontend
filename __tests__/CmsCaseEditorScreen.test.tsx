@@ -182,6 +182,10 @@ function renderEditor(initialPath = '/cms/modules/mod-1/cases/case-1/edit') {
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/cms/modules/:id/cases/:caseId/edit" element={<CmsCaseEditorScreen />} />
+        <Route
+          path="/cms/modules/:id/cases/:caseId/edit/steps/:stepId"
+          element={<div data-testid="step-editor-route">Stap-editor</div>}
+        />
         <Route path="/cms/modules/:id" element={<div data-testid="module-list-route">Overzicht</div>} />
       </Routes>
     </MemoryRouter>,
@@ -271,11 +275,9 @@ describe('CmsCaseEditorScreen', () => {
     expect(screen.queryByTestId('cms-editor-edit-structure-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cms-editor-edit-details-button')).not.toBeInTheDocument();
 
-    // Clicking Introductie or a step in view mode shows the calm Dutch upcoming-editor banner
+    // Clicking Introductie in view mode navigates to the Introductie step content editor (spec 23)
     await userEvent.click(screen.getByTestId('cms-editor-intro-card'));
-    expect(screen.getByTestId('cms-editor-status-banner')).toHaveTextContent(
-      'De inhoudseditor voor "Introductie" wordt in een volgende stap toegevoegd.',
-    );
+    expect(await screen.findByTestId('step-editor-route')).toBeInTheDocument();
   });
 
   it('renders archived cases strictly read-only with archived banner', async () => {
@@ -330,6 +332,7 @@ describe('CmsCaseEditorScreen', () => {
     const cloneSpy = vi.spyOn(editorService, 'clonePublishedCaseToDraft').mockResolvedValue({
       newCase: { ...publishedData.caseData, uuid: 'case-v2', status: 'DRAFT', version: 2 },
       nextVersion: 2,
+      questionIdMap: { 'q-1': 'q-1-v2', 'q-2': 'q-2-v2', 'q-3': 'q-3-v2' },
     });
 
     renderEditor();
@@ -405,5 +408,19 @@ describe('CmsCaseEditorScreen', () => {
 
     await user.click(screen.getByTestId('cms-editor-restore-draft-button'));
     expect(screen.getByTestId('cms-editor-save-button')).toBeInTheDocument();
+  });
+
+  it('allows clicking a desktop flowchart node in view mode to open its step editor', async () => {
+    const user = userEvent.setup();
+    mockMatchMedia(true);
+    vi.spyOn(editorService, 'loadCmsCaseEditorData').mockResolvedValue(buildEditorData());
+
+    renderEditor();
+    const nodeBtn = await screen.findByTestId('cms-flow-node-q-1');
+    const wrapper = nodeBtn.closest('.react-flow__node') as HTMLElement | null;
+    expect(wrapper?.style.pointerEvents).toBe('all');
+
+    await user.click(nodeBtn);
+    expect(await screen.findByTestId('step-editor-route')).toBeInTheDocument();
   });
 });

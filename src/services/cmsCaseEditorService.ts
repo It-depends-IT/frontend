@@ -8,10 +8,12 @@ import {
   createCmsCase,
   formatCaseCategory,
   getCmsCaseById,
+  getCmsCaseLocalState,
   getCmsModule,
   listCmsCases,
   mapCmsCasesError,
   resolveCmsItemStatus,
+  setCmsCaseLocalState,
   updateCmsCase,
 } from './cmsCasesService';
 import {
@@ -20,14 +22,30 @@ import {
   buildCaseGraph,
   CaseEditorGraph,
   EditorNode,
+  INTRO_STEP_ID,
   isTerminalStepKind,
+  SITUATION_NODE_ID,
   SourceOptionRecord,
   SourceQuestionRecord,
 } from '../utils/caseGraph';
+import { sanitizeRichTextHtml } from '../utils/richText';
+import {
+  loadCaseStepMetadata,
+  saveCaseStepMetadata,
+} from '../utils/stepEditorDraftStorage';
+import {
+  CLINICAL_RATING_META,
+  EditableOptionDraft,
+  StepEditorDraft,
+} from '../utils/stepEditorState';
 
 export type CmsEditorCaseDto = CmsModuleCaseDto & {
   version?: number | null;
   parent_case_uuid?: string | null;
+  intro_subtitle?: string | null;
+  situation_title?: string | null;
+  situation_image_uuid?: string | null;
+  situation_image_url?: string | null;
 };
 
 export type CmsQuestionDto = SourceQuestionRecord;
@@ -81,12 +99,21 @@ export type SaveCaseStructureResult = {
 export type ClonePublishedCaseResult = {
   newCase: CmsEditorCaseDto;
   nextVersion: number;
+  questionIdMap: Record<string, string>;
 };
 
-// Normalize optional CMS-only version metadata to a positive integer (default 1, never shown to nurses) (spec 21)
-export function resolveCmsCaseVersion(caseData: Pick<CmsEditorCaseDto, 'version'>): number {
+// Normalize optional CMS-only version metadata to a positive integer (default 1, never shown to nurses) (spec 21, 23)
+export function resolveCmsCaseVersion(
+  caseData: Pick<CmsEditorCaseDto, 'version'> & { uuid?: string },
+): number {
   const value = caseData.version;
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
+    return value;
+  }
+  const localVersion = getCmsCaseLocalState(caseData.uuid)?.version;
+  return typeof localVersion === 'number' && Number.isInteger(localVersion) && localVersion >= 1
+    ? localVersion
+    : 1;
 }
 
 // Fetch all CMS questions, safely normalizing a null API response to an empty array
@@ -192,19 +219,39 @@ export async function loadCmsCaseEditorData(
     throw new ApiError(404, 'Not Found');
   }
 
-  const caseQuestions = allQuestions.filter((question) => question.case_uuid === caseId);
+  const metadata = loadCaseStepMetadata(caseId);
+  const caseQuestions = allQuestions
+    .filter((question) => question.case_uuid === caseId)
+    .map((question) => ({
+      ...question,
+      // Spec 23: yield to backend title/instruction when present, otherwise hydrate from client metadata overlay
+      title: question.title?.trim() || metadata.questionTitles[question.uuid] || null,
+      instruction: question.instruction ?? metadata.questionInstructions[question.uuid] ?? null,
+    }));
   const questionIds = new Set(caseQuestions.map((question) => question.uuid));
-  const caseOptions = allOptions.filter((option) => questionIds.has(option.question_uuid));
+  const caseOptions = allOptions
+    .filter((option) => questionIds.has(option.question_uuid))
+    .map((option) => ({
+      ...option,
+      assessment: option.assessment ?? metadata.optionAssessments[option.uuid] ?? null,
+    }));
 
   const graph = buildCaseGraph(caseData.start_question_uuid ?? null, caseQuestions, caseOptions);
+
+  const localState = getCmsCaseLocalState(caseId);
+  const resolvedCategory = caseData.category ?? localState?.category ?? null;
+  const hydratedCaseData: CmsEditorCaseDto = {
+    ...caseData,
+    category: resolvedCategory,
+  };
 
   return {
     moduleId,
     moduleTitle: moduleData.title?.trim() ?? '',
-    caseData,
-    caseStatus: resolveCmsItemStatus(caseData),
-    caseCategoryLabel: formatCaseCategory(caseData.category),
-    caseVersion: resolveCmsCaseVersion(caseData),
+    caseData: hydratedCaseData,
+    caseStatus: resolveCmsItemStatus(hydratedCaseData),
+    caseCategoryLabel: formatCaseCategory(resolvedCategory),
+    caseVersion: resolveCmsCaseVersion(hydratedCaseData),
     nextSortIndex: computeNextCaseSortIndex(allCases, moduleId),
     graph,
     originalQuestions: caseQuestions,
@@ -365,6 +412,12 @@ export async function saveCmsCaseStructure(
     }
   }
 
+  // Keep Concept status recorded locally even after start_question_uuid becomes non-null
+  setCmsCaseLocalState(params.caseData.uuid, {
+    status: 'draft',
+    version: resolveCmsCaseVersion(params.caseData),
+  });
+
   const rebuiltGraph = buildCaseGraph(resolvedStartQuestionUuid, savedQuestions, savedOptions);
 
   return {
@@ -450,6 +503,19 @@ export async function clonePublishedCaseToDraft(
   }
 
   const nextVersion = resolveCmsCaseVersion(params.sourceCase) + 1;
+  const serializedQuestionIdMap = Object.fromEntries(questionIdMap.entries());
+  const normalizedCategory =
+    params.sourceCase.category === 'INWERKEN' || params.sourceCase.category === 'VERDIEPING'
+      ? params.sourceCase.category
+      : null;
+
+  // Record v2 clone as Concept locally so navigating into the flowchart or any step keeps it editable until published
+  setCmsCaseLocalState(createdCase.uuid, {
+    status: 'draft',
+    version: nextVersion,
+    category: normalizedCategory,
+  });
+
   return {
     newCase: {
       ...finalCase,
@@ -459,7 +525,218 @@ export async function clonePublishedCaseToDraft(
       parent_case_uuid: params.sourceCase.uuid,
     },
     nextVersion,
+    questionIdMap: serializedQuestionIdMap,
   };
+}
+
+// Remap a step route parameter to the matching step ID on a newly cloned Concept copy (spec 23)
+export function remapStepIdAfterClone(
+  stepId: string,
+  questionIdMap: Record<string, string>,
+): string {
+  if (stepId === INTRO_STEP_ID || stepId === SITUATION_NODE_ID) {
+    return stepId;
+  }
+  if (stepId.startsWith('end-finish-')) {
+    const oldQuestionId = stepId.slice('end-finish-'.length);
+    const mapped = questionIdMap[oldQuestionId];
+    return mapped ? `end-finish-${mapped}` : SITUATION_NODE_ID;
+  }
+  if (stepId.startsWith('end-retry-')) {
+    const oldQuestionId = stepId.slice('end-retry-'.length);
+    const mapped = questionIdMap[oldQuestionId];
+    return mapped ? `end-retry-${mapped}` : SITUATION_NODE_ID;
+  }
+  return questionIdMap[stepId] ?? SITUATION_NODE_ID;
+}
+
+// Compute the outgoing linear transition (next_question_uuid / ends_case) so editing options never breaks flowchart links (spec 23)
+function resolveLinearTransition(existingOptions: CmsOptionDto[]): {
+  nextQuestionUuid: string | null;
+  endsCase: boolean;
+} {
+  const linked =
+    existingOptions.find((opt) => opt.next_question_uuid !== null || opt.ends_case) ?? null;
+  return {
+    nextQuestionUuid: linked?.next_question_uuid ?? null,
+    endsCase: linked?.ends_case ?? false,
+  };
+}
+
+// Determine which option index carries the single linear outgoing transition for Vraag / Meerkeuzevraag
+function findLinearTransitionOwnerIndex(options: EditableOptionDraft[]): number {
+  const firstCorrectIndex = options.findIndex((opt) => opt.isCorrect);
+  return firstCorrectIndex >= 0 ? firstCorrectIndex : 0;
+}
+
+// Persist content edits for any of the 7 step editors cleanly against live CMS OpenAPI endpoints (spec 23)
+export async function saveCmsStepContent(
+  token: string,
+  params: {
+    moduleId: string;
+    caseData: CmsEditorCaseDto;
+    caseStatus: CmsItemStatus;
+    draft: StepEditorDraft;
+    originalQuestions: CmsQuestionDto[];
+    originalOptions: CmsOptionDto[];
+  },
+): Promise<CmsCaseEditorData> {
+  if (params.caseStatus !== 'draft') {
+    throw new ApiError(
+      409,
+      'Conflict',
+      'Alleen conceptcasussen kunnen direct worden bewerkt.',
+    );
+  }
+
+  const metadata = loadCaseStepMetadata(params.caseData.uuid);
+  const { draft } = params;
+
+  if (draft.kind === 'INTRO') {
+    const cleanHtml = sanitizeRichTextHtml(draft.bodyHtml);
+    await updateCmsCase(
+      token,
+      params.caseData.uuid,
+      buildCaseInput(params.caseData, {
+        description: cleanHtml.length > 0 ? cleanHtml : null,
+      }),
+    );
+    metadata.introSubtitle = draft.subtitle.trim();
+    saveCaseStepMetadata(params.caseData.uuid, metadata);
+  } else if (draft.kind === 'SITUATION') {
+    const cleanHtml = sanitizeRichTextHtml(draft.bodyHtml);
+    await updateCmsCase(
+      token,
+      params.caseData.uuid,
+      buildCaseInput(params.caseData, {
+        background_text: cleanHtml.length > 0 ? cleanHtml : null,
+      }),
+    );
+    metadata.situationTitle = draft.heading.trim();
+    metadata.situationImage = draft.imageUuid
+      ? {
+          uuid: draft.imageUuid,
+          url: draft.imageUrl,
+          filename: draft.imageFilename,
+        }
+      : null;
+    saveCaseStepMetadata(params.caseData.uuid, metadata);
+  } else if (draft.kind === 'FINISH' || draft.kind === 'RETRY') {
+    // Spec 23: keep terminal closing screens strictly separate from incoming Beslismoment option explanations
+    metadata.terminalScreens[draft.stepId] = {
+      heading: draft.heading.trim(),
+      subtitle: draft.subtitle.trim(),
+      bodyHtml: sanitizeRichTextHtml(draft.bodyHtml),
+    };
+    saveCaseStepMetadata(params.caseData.uuid, metadata);
+  } else {
+    const questionId = draft.stepId;
+    const questionType: ApiQuestionType =
+      draft.kind === 'QUESTION'
+        ? draft.useImages
+          ? 'IMAGE'
+          : 'TRUE_FALSE'
+        : 'MULTIPLE_CHOICE';
+
+    await updateCmsQuestion(token, questionId, {
+      case_uuid: params.caseData.uuid,
+      description: draft.questionText.trim().length > 0 ? draft.questionText : null,
+      type: questionType,
+      option_sort_type: draft.optionSortType,
+    });
+
+    const existingQuestionOptions = params.originalOptions.filter(
+      (opt) => opt.question_uuid === questionId,
+    );
+    const existingById = new Map(existingQuestionOptions.map((opt) => [opt.uuid, opt]));
+    const keptOptionIds = new Set<string>();
+
+    const linearTransition =
+      draft.kind === 'DECISION' ? null : resolveLinearTransition(existingQuestionOptions);
+    const linearOwnerIndex =
+      draft.kind === 'DECISION' ? -1 : findLinearTransitionOwnerIndex(draft.options);
+
+    const sanitizedCorrectFeedback =
+      draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackCorrectHtml);
+    const sanitizedIncorrectFeedback =
+      draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackIncorrectHtml);
+
+    for (let index = 0; index < draft.options.length; index += 1) {
+      const opt = draft.options[index];
+      const existing = existingById.get(opt.id);
+      const isCorrect =
+        draft.kind === 'DECISION' ? CLINICAL_RATING_META[opt.rating].isCorrect : opt.isCorrect;
+
+      // Spec 23: mirror general feedback onto matching options for Vraag/Meerkeuzevraag; use per-choice feedback on Beslismoment
+      const rawExplanation =
+        draft.kind === 'DECISION'
+          ? sanitizeRichTextHtml(opt.explanationHtml)
+          : isCorrect
+            ? sanitizedCorrectFeedback
+            : sanitizedIncorrectFeedback;
+
+      const carriesLinearTransition =
+        draft.kind !== 'DECISION' && index === linearOwnerIndex && linearTransition !== null;
+      const nextQuestionUuid =
+        draft.kind === 'DECISION'
+          ? (existing?.next_question_uuid ?? null)
+          : carriesLinearTransition
+            ? linearTransition.nextQuestionUuid
+            : null;
+      const endsCase =
+        draft.kind === 'DECISION'
+          ? (existing?.ends_case ?? opt.endsCase)
+          : carriesLinearTransition
+            ? linearTransition.endsCase
+            : false;
+
+      // Spec 23: only persist image_uuid on Vraag when images toggle is enabled
+      const resolvedImageUuid =
+        draft.kind === 'QUESTION' && draft.useImages ? opt.imageUuid : null;
+
+      const payload: CmsOptionInput = {
+        question_uuid: questionId,
+        text: opt.text.trim().length > 0 ? opt.text : null,
+        image_uuid: resolvedImageUuid,
+        is_correct: isCorrect,
+        ends_case: endsCase,
+        next_question_uuid: nextQuestionUuid,
+        explanation: rawExplanation.length > 0 ? rawExplanation : null,
+        sort_index: index,
+      };
+
+      const persisted = existing
+        ? await updateCmsOption(token, existing.uuid, payload)
+        : await createCmsOption(token, payload);
+      keptOptionIds.add(persisted.uuid);
+
+      if (draft.kind === 'DECISION') {
+        metadata.optionAssessments[persisted.uuid] = opt.rating;
+      }
+      if (resolvedImageUuid && (opt.imageUrl || opt.imageFilename)) {
+        metadata.optionImages[resolvedImageUuid] = {
+          uuid: resolvedImageUuid,
+          url: opt.imageUrl,
+          filename: opt.imageFilename,
+        };
+      }
+    }
+
+    for (const existing of existingQuestionOptions) {
+      if (!keptOptionIds.has(existing.uuid)) {
+        await deleteCmsOption(token, existing.uuid);
+        delete metadata.optionAssessments[existing.uuid];
+      }
+    }
+
+    const trimmedStepTitle = draft.stepTitle.trim();
+    metadata.questionTitles[questionId] =
+      trimmedStepTitle.length > 0 ? trimmedStepTitle : draft.defaultTitle;
+    metadata.questionInstructions[questionId] = draft.instruction.trim();
+    saveCaseStepMetadata(params.caseData.uuid, metadata);
+  }
+
+  return loadCmsCaseEditorData(token, params.moduleId, params.caseData.uuid);
 }
 
 // Persist case metadata edits from Gegevens bewerken via PUT /api/cms/cases/{id} (spec 21)
@@ -483,6 +760,14 @@ export async function saveCmsCaseDetails(
 
   const nextCategory = details.category ?? caseData.category ?? null;
   const nextStatusString = details.status === 'published' ? 'PUBLISHED' : 'DRAFT';
+  const normalizedLocalCategory =
+    nextCategory === 'INWERKEN' || nextCategory === 'VERDIEPING' ? nextCategory : null;
+
+  setCmsCaseLocalState(caseData.uuid, {
+    status: details.status,
+    version: resolveCmsCaseVersion(caseData),
+    category: normalizedLocalCategory,
+  });
 
   return {
     caseData: {

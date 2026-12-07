@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../context/AuthContext';
+import { richTextToPlainText } from '../utils/richText';
 import {
   CaseProgressStatus,
   CourseCase,
@@ -151,7 +152,7 @@ export function ModuleOverviewScreen() {
       }
 
       const title = (item.name ?? '').toLowerCase();
-      const description = (item.description ?? '').toLowerCase();
+      const description = richTextToPlainText(item.description).toLowerCase();
       return title.includes(query) || description.includes(query);
     });
   }, [cases, activeFilter, searchQuery]);
@@ -355,9 +356,9 @@ export function ModuleOverviewScreen() {
                             {caseItem.name?.trim() || 'Naamloze casus'}
                           </h2>
 
-                          {caseItem.description?.trim() ? (
+                          {richTextToPlainText(caseItem.description) ? (
                             <p className="overview-card-description">
-                              {caseItem.description.trim()}
+                              {richTextToPlainText(caseItem.description)}
                             </p>
                           ) : null}
 
