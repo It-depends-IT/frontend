@@ -67,6 +67,7 @@ function renderOverview() {
 describe('ModuleOverviewScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockedUseAuth.mockReturnValue({
       user: null,
       token: 'jwt-token',
@@ -80,12 +81,72 @@ describe('ModuleOverviewScreen', () => {
     });
   });
 
-  it('renders module details, resume banner, filters, and navigates into a practice case', async () => {
+  it('matches Figma overview with Inwerken/Verdieping filters, pagination, and Starten met banner', async () => {
     mockedGetModule.mockResolvedValueOnce({
       uuid: 'mod-kraam',
       department_uuid: 'dep-1',
       title: 'Inwerken kraamafdeling',
       description: 'Inwerkprogramma voor nieuwe verpleegkundigen op de kraamafdeling',
+      estimated_study_time: 30,
+      certificate_enabled: true,
+    });
+    mockedListModuleCases.mockResolvedValueOnce([
+      makeCase({
+        uuid: 'case-pph',
+        name: 'Haemorrhagia postpartum',
+      }),
+      makeCase({
+        uuid: 'exam-1',
+        name: 'Eindtoets kraamzorg',
+        type: 'TEST',
+      }),
+    ]);
+
+    const user = userEvent.setup();
+    renderOverview();
+
+    expect(await screen.findByTestId('module-overview-heading')).toHaveTextContent(
+      'Jouw oefencasussen',
+    );
+    expect(screen.getByText('Oefen in je eigen tempo. De tijden zijn een schatting.')).toBeInTheDocument();
+    expect(screen.getByTestId('resume-banner')).toHaveTextContent(
+      'Starten met: Haemorrhagia postpartum',
+    );
+    expect(screen.getByTestId('filter-all-button')).toHaveTextContent('Alle (9)');
+    expect(screen.getByTestId('filter-inwerken-button')).toHaveTextContent('Inwerken (6)');
+    expect(screen.getByTestId('filter-verdieping-button')).toHaveTextContent('Verdieping (3)');
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 9 casussen');
+    expect(screen.queryByText('Eindtoets kraamzorg')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('pagination-next'));
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('3 van 9 casussen');
+    expect(screen.getByTestId('case-card-draft-case-voeden')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('case-action-draft-case-voeden'));
+    expect(screen.queryByTestId('case-practice-placeholder')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('filter-verdieping-button'));
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('3 van 3 casussen');
+    expect(screen.queryByTestId('case-card-case-pph')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('filter-inwerken-button'));
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 6 casussen');
+    expect(screen.getByTestId('case-card-case-pph')).toBeInTheDocument();
+
+    await user.type(screen.getByTestId('cases-search-input'), 'Haemorrhagia');
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('1 van 1 casus');
+
+    await user.click(screen.getByTestId('case-action-case-pph'));
+    expect(screen.getByTestId('case-practice-placeholder')).toBeInTheDocument();
+  });
+
+  it('shows Verder met banner for the last opened or active case', async () => {
+    window.localStorage.setItem('umcg_last_opened_case_mod-kraam', 'case-pph');
+    mockedGetModule.mockResolvedValueOnce({
+      uuid: 'mod-kraam',
+      department_uuid: 'dep-1',
+      title: 'Inwerken kraamafdeling',
+      description: null,
       estimated_study_time: 30,
       certificate_enabled: true,
     });
@@ -103,50 +164,121 @@ describe('ModuleOverviewScreen', () => {
           deadline: null,
         },
       }),
+    ]);
+
+    renderOverview();
+
+    expect(await screen.findByTestId('resume-banner')).toHaveTextContent(
+      'Verder met: Haemorrhagia postpartum',
+    );
+    expect(screen.getByTestId('resume-banner-button')).toHaveTextContent('Hervatten');
+  });
+
+  it('suggests another uncompleted case when the last opened case is completed and labels completed cards Opnieuw oefenen', async () => {
+    window.localStorage.setItem('umcg_last_opened_case_mod-kraam', 'case-pph');
+    mockedGetModule.mockResolvedValueOnce({
+      uuid: 'mod-kraam',
+      department_uuid: 'dep-1',
+      title: 'Inwerken kraamafdeling',
+      description: null,
+      estimated_study_time: 30,
+      certificate_enabled: true,
+    });
+    mockedListModuleCases.mockResolvedValueOnce([
       makeCase({
-        uuid: 'case-obs',
-        name: 'Observaties bij de pasgeborene',
-        sort_index: 1,
+        uuid: 'case-pph',
+        name: 'Haemorrhagia postpartum',
         progress: {
           user_uuid: 'u-1',
-          case_uuid: 'case-obs',
+          case_uuid: 'case-pph',
           status: 'COMPLETED',
           current_question_uuid: null,
-          started_at: '2026-12-04T10:00:00Z',
-          completed_at: '2026-12-04T10:12:00Z',
+          started_at: '2026-12-05T10:00:00Z',
+          completed_at: '2026-12-05T10:15:00Z',
           deadline: null,
         },
       }),
+    ]);
+
+    renderOverview();
+
+    expect(await screen.findByTestId('resume-banner')).toHaveTextContent(
+      'Starten met: Observaties bij de pasgeborene',
+    );
+    expect(screen.getByTestId('resume-banner-button')).toHaveTextContent('Start casus');
+    expect(screen.getByTestId('case-action-case-pph')).toHaveTextContent('Opnieuw oefenen');
+  });
+
+  it('does not show kraamafdeling draft cases inside other modules like Basic Life Support', async () => {
+    mockedGetModule.mockResolvedValueOnce({
+      uuid: 'mod-bls',
+      department_uuid: 'dep-2',
+      title: 'Basic Life Support',
+      description: 'Recognising and responding to cardiac arrest',
+      estimated_study_time: 45,
+      certificate_enabled: true,
+    });
+    mockedListModuleCases.mockResolvedValueOnce([
       makeCase({
-        uuid: 'exam-1',
-        name: 'Eindtoets kraamzorg',
-        type: 'TEST',
+        uuid: 'case-bls',
+        module_uuid: 'mod-bls',
+        name: 'Unresponsive patient',
+        progress: {
+          user_uuid: 'u-1',
+          case_uuid: 'case-bls',
+          status: 'DOING',
+          current_question_uuid: 'q-1',
+          started_at: '2026-12-05T10:00:00Z',
+          completed_at: null,
+          deadline: null,
+        },
       }),
     ]);
 
-    const user = userEvent.setup();
     renderOverview();
 
-    expect(await screen.findByTestId('module-overview-heading')).toHaveTextContent(
-      'Inwerken kraamafdeling',
+    expect(await screen.findByTestId('cases-count')).toHaveTextContent('1 van 1 casus');
+    expect(screen.getByTestId('case-card-case-bls')).toBeInTheDocument();
+    expect(screen.queryByTestId('case-card-draft-case-observaties')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pagination-next')).not.toBeInTheDocument();
+  });
+
+  it('switches shortcut banner to Verder met Hervatten when a completed case is actively being replayed', async () => {
+    window.localStorage.setItem('umcg_last_opened_case_mod-kraam', 'case-pph');
+    window.localStorage.setItem(
+      'umcg_case_replay_mod-kraam_case-pph',
+      JSON.stringify({ currentQuestionId: 'pph-bleeding', stepNumber: 2 }),
     );
-    expect(screen.getByTestId('resume-banner')).toHaveTextContent(
+    mockedGetModule.mockResolvedValueOnce({
+      uuid: 'mod-kraam',
+      department_uuid: 'dep-1',
+      title: 'Inwerken kraamafdeling',
+      description: null,
+      estimated_study_time: 30,
+      certificate_enabled: true,
+    });
+    mockedListModuleCases.mockResolvedValueOnce([
+      makeCase({
+        uuid: 'case-pph',
+        name: 'Haemorrhagia postpartum',
+        progress: {
+          user_uuid: 'u-1',
+          case_uuid: 'case-pph',
+          status: 'COMPLETED',
+          current_question_uuid: null,
+          started_at: '2026-12-05T10:00:00Z',
+          completed_at: '2026-12-05T10:15:00Z',
+          deadline: null,
+        },
+      }),
+    ]);
+
+    renderOverview();
+
+    expect(await screen.findByTestId('resume-banner')).toHaveTextContent(
       'Verder met: Haemorrhagia postpartum',
     );
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('2 van 2 casussen');
-    expect(screen.queryByText('Eindtoets kraamzorg')).not.toBeInTheDocument();
-
-    await user.click(screen.getByTestId('filter-completed-button'));
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('1 van 1 casus');
-    expect(screen.getByText('Observaties bij de pasgeborene')).toBeInTheDocument();
-    expect(screen.queryByTestId('case-card-case-pph')).not.toBeInTheDocument();
-
-    await user.click(screen.getByTestId('filter-all-button'));
-    await user.type(screen.getByTestId('cases-search-input'), 'Haemorrhagia');
-    expect(screen.getByTestId('case-card-case-pph')).toBeInTheDocument();
-    expect(screen.queryByTestId('case-card-case-obs')).not.toBeInTheDocument();
-
-    await user.click(screen.getByTestId('case-action-case-pph'));
-    expect(screen.getByTestId('case-practice-placeholder')).toBeInTheDocument();
+    expect(screen.getByTestId('resume-banner-button')).toHaveTextContent('Hervatten');
+    expect(screen.getByTestId('case-action-case-pph')).toHaveTextContent('Hervatten');
   });
 });

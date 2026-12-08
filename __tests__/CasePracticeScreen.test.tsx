@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { useAuth } from '../src/context/AuthContext';
 import { CasePracticeScreen } from '../src/screens/CasePracticeScreen';
+import { ApiError } from '../src/services/apiClient';
+import { readReplayState } from '../src/services/caseReplay';
 import {
   CourseCase,
   getCurrentQuestion,
@@ -75,6 +77,7 @@ function renderCaseScreen() {
 describe('CasePracticeScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     mockedUseAuth.mockReturnValue({
       user: null,
       token: 'jwt-token',
@@ -139,11 +142,31 @@ describe('CasePracticeScreen', () => {
     expect(await screen.findByTestId('question-text')).toHaveTextContent(
       'Heeft mw C een fluxus gehad?',
     );
+    expect(screen.getByTestId('case-previous-button')).toBeEnabled();
+    expect(screen.getByTestId('case-interrupt-button')).toBeEnabled();
+    expect(screen.getByTestId('submit-answer-button')).toBeDisabled();
+    expect(screen.getByTestId('case-next-step-button')).toBeDisabled();
+
+    await user.click(screen.getByTestId('case-previous-button'));
+    expect(screen.getByTestId('case-background-text')).toHaveTextContent('Dit is mw C.');
+    await user.click(screen.getByTestId('case-start-button'));
+    expect(mockedStartCase).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('question-text')).toHaveTextContent('Heeft mw C een fluxus gehad?');
 
     await user.click(screen.getByTestId('option-button-opt-nee'));
+    expect(screen.getByTestId('submit-answer-button')).toBeEnabled();
     await user.click(screen.getByTestId('submit-answer-button'));
     expect(await screen.findByTestId('answer-feedback')).toHaveTextContent('Juist gekozen');
+    expect(screen.getByTestId('submit-answer-button')).toBeDisabled();
+    expect(screen.getByTestId('case-next-step-button')).toBeEnabled();
 
+    await user.click(screen.getByTestId('case-next-step-button'));
+    expect(screen.getByTestId('question-text')).toHaveTextContent(
+      'Mw C belt en vloeit actief. Wat doe je?',
+    );
+
+    await user.click(screen.getByTestId('case-previous-button'));
+    expect(screen.getByTestId('question-text')).toHaveTextContent('Heeft mw C een fluxus gehad?');
     await user.click(screen.getByTestId('case-next-step-button'));
     expect(screen.getByTestId('question-text')).toHaveTextContent(
       'Mw C belt en vloeit actief. Wat doe je?',
@@ -208,5 +231,44 @@ describe('CasePracticeScreen', () => {
     await user.click(screen.getByTestId('case-restart-button'));
     expect(mockedStartCase).toHaveBeenCalledWith('jwt-token', 'mod-kraam', 'case-pph');
     expect(await screen.findByTestId('submit-answer-button')).toBeDisabled();
+  });
+
+  it('shows Opnieuw oefenen on completed screen and replays the case locally when backend returns 409', async () => {
+    mockedGetModuleCase.mockResolvedValueOnce(makePphCase('COMPLETED'));
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedStartCase.mockRejectedValueOnce(new ApiError(409, 'case already completed'));
+
+    const user = userEvent.setup();
+    renderCaseScreen();
+
+    expect(await screen.findByTestId('case-completed-heading')).toHaveTextContent(
+      'Je hebt deze casus doorlopen',
+    );
+    const retryButton = screen.getByTestId('completed-retry-button');
+    expect(retryButton).toHaveTextContent('Opnieuw oefenen');
+
+    await user.click(retryButton);
+    expect(screen.getByTestId('case-intro-step')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('case-intro-next-button'));
+    await user.click(screen.getByTestId('case-start-button'));
+
+    expect(await screen.findByTestId('question-text')).toHaveTextContent(
+      'Heeft mw C een fluxus gehad?',
+    );
+    expect(readReplayState('mod-kraam', 'case-pph')).toEqual({
+      currentQuestionId: 'pph-fluxus',
+      stepNumber: 1,
+    });
+
+    await user.click(screen.getByTestId('option-button-pph-fluxus-nee'));
+    await user.click(screen.getByTestId('submit-answer-button'));
+    await user.click(await screen.findByTestId('case-next-step-button'));
+
+    expect(screen.getByTestId('question-text')).toHaveTextContent('Mw C belt.');
+    expect(readReplayState('mod-kraam', 'case-pph')).toEqual({
+      currentQuestionId: 'pph-bleeding',
+      stepNumber: 2,
+    });
   });
 });

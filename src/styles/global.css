@@ -1122,6 +1122,24 @@ input {
   color: var(--color-text-secondary);
 }
 
+.overview-category-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overview-legend-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text-secondary);
+}
+
+.overview-legend-label {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
 .overview-alert {
   width: 100%;
 }
@@ -1308,7 +1326,12 @@ input {
 
 .overview-badge--default {
   background-color: #fff3df;
-  color: #93370d;
+  color: #a95a08;
+}
+
+.overview-badge--verdieping {
+  background-color: #fff1e6;
+  color: var(--color-brand-primary);
 }
 
 .overview-card-status {
@@ -1804,6 +1827,33 @@ input {
   padding-top: 8px;
 }
 
+.case-step--question {
+  min-height: calc(100vh - 180px);
+}
+
+.case-footer--question {
+  margin-top: auto;
+  align-items: flex-end;
+  padding-top: 32px;
+}
+
+.case-footer-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.case-footer-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.case-check-button {
+  width: 100%;
+}
+
 .case-primary-button {
   min-width: 160px;
   min-height: 48px;
@@ -1858,6 +1908,7 @@ input {
   min-width: auto;
   min-height: 44px;
   padding: 8px 18px;
+  gap: 8px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -1931,6 +1982,23 @@ input {
   .case-footer {
     flex-direction: column-reverse;
     align-items: stretch;
+  }
+
+  .case-footer--question {
+    align-items: stretch;
+  }
+
+  .case-footer-actions {
+    width: 100%;
+  }
+
+  .case-footer-actions-row {
+    width: 100%;
+  }
+
+  .case-footer-actions-row > button {
+    flex: 1;
+    min-width: 0;
   }
 }
 

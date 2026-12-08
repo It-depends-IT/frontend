@@ -85,6 +85,12 @@ describe('ModulesScreen', () => {
     const kraamButton = await screen.findByTestId('module-button-mod-kraam');
     expect(kraamButton).toHaveTextContent('Inwerken kraamafdeling');
     expect(screen.getByTestId('module-button-mod-bls')).toHaveTextContent('Basic Life Support');
+    expect(screen.getByTestId('module-button-draft-module-3')).toHaveTextContent('Module 3');
+    expect(screen.getByTestId('module-button-draft-module-8')).toHaveTextContent('Module 8');
+
+    await user.click(screen.getByTestId('module-button-draft-module-3'));
+    expect(screen.queryByTestId('modules-info')).not.toBeInTheDocument();
+    expect(screen.getByTestId('modules-heading')).toBeInTheDocument();
 
     await user.click(kraamButton);
     expect(screen.getByTestId('module-overview-placeholder')).toBeInTheDocument();
