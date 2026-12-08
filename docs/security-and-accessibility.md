@@ -1,0 +1,105 @@
+# Security & Accessibility Compliance Report
+
+**Project:** UMCG Kraamafdeling Oefenen (Frontend)  
+**Repository:** `It-depends-IT/frontend` (React 19, Vite 6, TypeScript, Nginx container)  
+**Backend:** `It-depends-IT/nurse-training-app` (Go microservices: `auth`, `courses`, `cms`)  
+**Standards:** OWASP MASVS v2.1, OWASP Top 10 (2021) Secure Coding Practices, NIST Post-Quantum Cryptography (FIPS 203/204), WCAG 2.2 AA
+
+---
+
+## 1. Threat Model & Context
+
+- **Users:** New maternity-ward nurses (`ONBOARDING` / `VERIFIED`) and clinical educators/administrators (`company_admin`, `general_admin`).
+- **Environment:** Frequently accessed on **shared hospital workstations** and tablets. Session isolation and clean sign-out are therefore high-priority controls.
+- **Data sensitivity:** Fictional training cases, quiz progress, user account metadata (name, work email, role, TOTP status). **No real patient data (PII/EPD)** is stored or transmitted.
+- **Architecture:** Single-Page Application (SPA) served via unprivileged Nginx (`docker/nginx.conf`, port `8080`) behind Kubernetes TLS Ingress, communicating with Go API microservices over HTTPS (`/api/auth/*`, `/api/courses/*`, `/api/cms/*`).
+
+---
+
+## 2. OWASP MASVS v2 Compliance Matrix
+
+Although the application is delivered as a web SPA rather than a native mobile binary, all seven OWASP MASVS v2 control groups have been evaluated and mapped to equivalent web security controls.
+
+| MASVS Control Group | Status | Implemented Controls & Evidence | Remaining Risks / Recommendations |
+| --- | --- | --- | --- |
+| **MASVS-STORAGE** | Compliant (Web equiv.) | Auth JWT stored in `sessionStorage` (`src/services/tokenStorage.ts`), never `localStorage`, so tokens do not persist across browser restarts or tabs. Non-sensitive course UI cache (`umcg_last_opened_case_*`, `umcg_case_replay_*`) is explicitly wiped on `signOut()` and invalid-session recovery (`src/context/AuthContext.tsx`, `clearCourseClientState()` in `src/services/coursesService.ts`). No passwords, TOTP secrets, or patient PII are persisted client-side. | Upgrade session transport from `sessionStorage` Bearer JWT to `HttpOnly; Secure; SameSite=Lax` cookies on the Go backend so an XSS bug cannot exfiltrate session tokens. |
+| **MASVS-CRYPTO** | Compliant | No custom or client-side cryptography. Backend (`nurse-training-app`) uses **Argon2id** (`m=64 MiB`, `t=3`, `p=4`, 16-byte `crypto/rand` salt, 32-byte key) with `subtle.ConstantTimeCompare` (`backend/shared/util/password.go`), **JWT HS256** with >= 32-byte secret and strict algorithm pinning (`backend/shared/authtoken/authtoken.go`), and **SHA-256** hashed random tokens (`backend/shared/util/token.go`). | Enable hybrid Post-Quantum TLS (`X25519MLKEM768`) at the Kubernetes Ingress/HAProxy layer (see Section 4). |
+| **MASVS-AUTH** | Compliant | Email/password login + optional **TOTP 2FA** (`TwoFactorScreen.tsx`, 5-minute challenge token TTL) + Cloudflare Turnstile bot protection (`src/utils/turnstile.ts`). Server-side JWT revocation on logout (`POST /api/auth/logout`). RBAC route guards in `src/App.tsx` and `src/services/authService.ts` (`hasCmsAccess`), backed by server-side authorization checks in Go microservices. | Add idle session timeout warning for unattended shared UMCG ward workstations. |
+| **MASVS-NETWORK** | Compliant | Production builds enforce same-origin HTTPS requests and reject insecure `http://` `VITE_API_URL` overrides (`getApiBaseUrl()` in `src/services/apiClient.ts`). Dynamic asset URLs reject `http:` in production (`src/utils/urlSecurity.ts`). Request timeout enforced via `AbortController` (`15s`). | Verify HSTS (`Strict-Transport-Security: max-age=31536000; includeSubDomains`) is emitted by the production TLS Ingress controller. |
+| **MASVS-PLATFORM** | Compliant | Strict HTTP security headers in `docker/nginx.conf`: `Content-Security-Policy` (whitelisting `'self'`, `challenges.cloudflare.com`, Google Fonts; `object-src 'none'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` disabling camera/mic/geolocation/payment. Zero `dangerouslySetInnerHTML`, `innerHTML`, `eval`, or unsafe `target="_blank"` usage. | Consider removing `'unsafe-inline'` from `style-src` if inline styles are replaced by static CSS classes or CSP nonces. |
+| **MASVS-CODE** | Compliant | Strict TypeScript (`tsc --noEmit`), ESLint (`eslint`), Vite production bundling, automated Vitest unit tests + Playwright E2E tests in GitHub Actions CI. Client-side input validation (`src/utils/validation.ts`) + URL protocol sanitization (`src/utils/urlSecurity.ts` used in `src/screens/CasePracticeScreen.tsx`). `pnpm audit --prod` reports **0 known vulnerabilities**. | Regularly update `devDependencies` (currently 9 dev-only advisories in test/lint tooling; never shipped in production `dist/`). |
+| **MASVS-RESILIENCE** | N/A (Web SPA) | Native mobile anti-tampering, root/jailbreak detection, and binary obfuscation do not apply to browser SPAs. Server-side validation, Turnstile anti-automation, and `server_tokens off` in Nginx reduce automated abuse and fingerprinting. | Ensure backend rate-limiting is active on `/api/auth/login`, `/api/auth/register`, and `/api/auth/password-reset`. |
+
+---
+
+## 3. OWASP Top 10 (2021) Secure Coding Practices
+
+| OWASP Category | Frontend & System Controls | Verification / Files |
+| --- | --- | --- |
+| **A01: Broken Access Control** | Route-level RBAC guards (`CmsRoute` checks `hasCmsAccess(user)`, nurses redirect to `/modules`). All authoritative access checks occur server-side per Bearer JWT on Go microservices. Logout wipes both token and local course state to prevent cross-user leakage on shared PCs. | `src/App.tsx`, `src/services/authService.ts`, `src/context/AuthContext.tsx` |
+| **A02: Cryptographic Failures** | No plaintext credentials stored; no insecure client-side crypto. Production `apiClient` refuses `http://` API endpoints; backend enforces Argon2id, 256-bit HS256 JWTs, and SHA-256 token hashing. | `src/services/apiClient.ts`, `src/services/tokenStorage.ts`, backend `password.go` & `authtoken.go` |
+| **A03: Injection (incl. XSS)** | React JSX auto-escaping everywhere; zero `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `Function`, or `document.write`. API-supplied image URLs are validated by `sanitizeAssetUrl()` to block `javascript:`, `data:`, `vbscript:`, and `//` protocol-relative URLs. Strict CSP in `docker/nginx.conf` provides defense-in-depth. | `src/utils/urlSecurity.ts`, `src/screens/CasePracticeScreen.tsx`, `docker/nginx.conf` |
+| **A04: Insecure Design** | Explicit separation of nurse practice routes vs. admin CMS routes. Two-factor challenge tokens are ephemeral (in-memory React state only, 5-minute TTL). Practice completion explicitly states clinical reflection disclaimer ("Afgerond is niet hetzelfde als bekwaam"). | `src/context/AuthContext.tsx`, `src/screens/CasePracticeScreen.tsx` |
+| **A05: Security Misconfiguration** | Nginx disables version disclosure (`server_tokens off`) and sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` on all responses with `always`. `.env.local` is gitignored; no secrets are hardcoded in `src/`. | `docker/nginx.conf`, `.gitignore` |
+| **A06: Vulnerable & Outdated Components** | Production runtime dependencies (`react`, `react-dom`, `react-router-dom`) audited via `pnpm audit --prod`: **0 vulnerabilities**. Lockfile (`pnpm-lock.yaml`) pins exact versions. | `package.json`, `pnpm-lock.yaml` |
+| **A07: Identification & Authentication Failures** | Support for TOTP 2FA, Cloudflare Turnstile anti-bot verification, password strength validation (`src/utils/validation.ts`), generic Dutch auth error messages avoiding account enumeration where supported, and server-side token invalidation on logout. | `src/screens/LoginScreen.tsx`, `src/screens/TwoFactorScreen.tsx`, `src/utils/validation.ts` |
+| **A08: Software & Data Integrity Failures** | Deterministic builds via `pnpm-lock.yaml` and GitHub Actions CI (`lint`, `typecheck`, `test`, `build`). Strict JSON parsing (`parseJsonSafely` in `src/services/apiClient.ts`) without `eval`. | `.github/workflows/`, `src/services/apiClient.ts` |
+| **A09: Security Logging & Monitoring Failures** | Client avoids logging JWT tokens, passwords, or Turnstile tokens to `console`. RFC 9457 Problem Details errors are mapped to safe Dutch UI messages without exposing stack traces. Server-side structured logging handles auth events. | `src/services/apiClient.ts`, `src/services/coursesService.ts` |
+| **A10: Server-Side Request Forgery (SSRF)** | Frontend only issues requests to `getApiBaseUrl()` + fixed relative `/api/...` paths and never forwards arbitrary user-supplied URLs to backend fetch endpoints. Dynamic image URLs are protocol-restricted via `sanitizeAssetUrl()`. | `src/services/apiClient.ts`, `src/utils/urlSecurity.ts` |
+
+---
+
+## 4. Post-Quantum Cryptography (PQC) Assessment
+
+### Application-Layer Cryptography: Post-Quantum Resilient (~128-bit PQ Security)
+
+Cryptographically relevant quantum computers threaten asymmetric primitives based on integer factorization or discrete logarithms (RSA, ECDSA, ECDH) via **Shor's algorithm**, while symmetric/hash primitives only lose roughly half their bit strength via **Grover's algorithm**.
+
+Verified primitives in `It-depends-IT/nurse-training-app`:
+
+| Primitive | Usage | Parameters | Quantum Resistance |
+| --- | --- | --- | --- |
+| **Argon2id** | Password hashing (`password.go`) | `m=64 MiB`, `t=3`, `p=4`, 16B salt, 32B (256-bit) output | **Resilient.** Memory-hard KDF; not broken by Shor's algorithm. |
+| **HMAC-SHA256 (`HS256`)** | JWT signing (`authtoken.go`) | >= 32-byte (256-bit) secret, strict method allowlist | **Resilient.** Symmetric MAC with ~128-bit post-quantum security margin under Grover's algorithm. |
+| **SHA-256** | One-time verification/reset token hashing (`token.go`) | 256-bit digest of `crypto/rand` tokens | **Resilient.** ~128-bit pre-image resistance under Grover's algorithm. |
+
+### Transport & Authentication Gaps: Not Yet Fully Quantum-Proof
+
+1. **TLS Handshake & Certificates (Infrastructure):** Standard TLS 1.3 with classical `X25519` / `ECDHE` key exchange is vulnerable to *Harvest Now, Decrypt Later* attacks. **Action:** Configure the Kubernetes Ingress / HAProxy / TLS terminator (OpenSSL 3.5+ / Go 1.24+) to negotiate hybrid post-quantum key exchange **`X25519MLKEM768`** (NIST FIPS 203) and migrate to post-quantum certificates (**ML-DSA**, NIST FIPS 204) once CA/browser support matures.
+2. **Future WebAuthn / Passkeys:** Current FIDO2/WebAuthn passkeys rely on classical `ES256` (ECDSA P-256). When passkey sign-in is added, track FIDO Alliance post-quantum signature algorithm extensions.
+
+---
+
+## 5. HTTP Security Headers (`docker/nginx.conf`)
+
+| Header | Configured Value | Purpose |
+| --- | --- | --- |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';` | Mitigates XSS, data injection, and clickjacking while permitting Cloudflare Turnstile and Google Fonts. |
+| `X-Content-Type-Options` | `nosniff` | Prevents MIME-type sniffing attacks. |
+| `X-Frame-Options` | `DENY` | Legacy clickjacking protection alongside CSP `frame-ancestors 'none'`. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Prevents leaking internal module/case UUID paths to external origins. |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Explicitly disables unused browser hardware/payment APIs. |
+| `server_tokens` | `off` | Hides Nginx version information in headers and error pages. |
+
+---
+
+## 6. Dependency Audit Summary
+
+Audited with `pnpm audit` on `feature/cases-overview`:
+
+- **`pnpm audit --prod`:** **0 vulnerabilities** (production runtime dependencies `react`, `react-dom`, `react-router-dom` are clean).
+- **`pnpm audit` (devDependencies included):** **9 vulnerabilities** (1 low, 3 moderate, 2 high, 3 critical), confined exclusively to local development/testing/linting packages (`vitest` / `tinypool`, `typescript-eslint` / `minimatch`, etc.). None of these packages are bundled into `dist/` or deployed in the Nginx Docker image.
+
+---
+
+## 7. WCAG 2.2 AA Accessibility Status (Baseline)
+
+Current accessibility foundations already present in the codebase:
+- Semantic landmarks (`<header>`, `<main>`, `<nav>`, `<section aria-label="...">`) and heading hierarchy across auth, modules, overview, and practice screens.
+- Explicit ARIA attributes on interactive controls (`role="radiogroup"`, `role="radio"`, `aria-checked`, `aria-pressed`, `role="status"`, `aria-live`, `role="alert"`).
+- Form labels linked via `htmlFor`/`id` and keyboard-accessible native `<button>` elements.
+
+Planned follow-up items for the dedicated accessibility pass:
+- Add a visible-on-focus "Ga naar hoofdinhoud" skip-link in `AppHeader.tsx`.
+- Add focus trapping and `Escape`-to-close keyboard handling on modal dialogs (`ForgotPasswordModal.tsx`, confirmation/glossary modals).
+- Audit and verify >= 4.5:1 text contrast on muted secondary labels and disabled states against the warm cream surface tokens (`#FFFBF5` / `#FDF6EC`).

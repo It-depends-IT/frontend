@@ -10,6 +10,7 @@ import {
   registerAndLogin,
   RegisterPayload,
 } from '../services/authService';
+import { clearCourseClientState } from '../services/coursesService';
 import { clearStoredToken, getStoredToken, setStoredToken } from '../services/tokenStorage';
 
 type AuthContextValue = {
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         await clearStoredToken();
+        clearCourseClientState();
         if (!cancelled) {
           setToken(null);
           setUser(null);
@@ -133,12 +135,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch {
       await clearStoredToken();
+      clearCourseClientState();
       setToken(null);
       setUser(null);
       setPendingChallengeToken(null);
       return;
     }
     await clearStoredToken();
+    clearCourseClientState();
     setToken(null);
     setUser(null);
     setPendingChallengeToken(null);

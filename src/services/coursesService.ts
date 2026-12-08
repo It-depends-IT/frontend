@@ -188,3 +188,43 @@ export function mapCoursesError(err: unknown): string {
   }
   return 'Er is een onbekende fout opgetreden. Probeer het opnieuw.';
 }
+
+export function getLastOpenedCaseStorageKey(moduleId: string): string {
+  return `umcg_last_opened_case_${moduleId}`;
+}
+
+export function readLastOpenedCaseId(moduleId: string): string | null {
+  try {
+    return window.localStorage.getItem(getLastOpenedCaseStorageKey(moduleId));
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastOpenedCaseId(moduleId: string, caseId: string): void {
+  try {
+    window.localStorage.setItem(getLastOpenedCaseStorageKey(moduleId), caseId);
+  } catch {
+    return;
+  }
+}
+
+export function clearCourseClientState(): void {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (
+        key &&
+        (key.startsWith('umcg_last_opened_case_') || key.startsWith('umcg_case_replay_'))
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    return;
+  }
+}

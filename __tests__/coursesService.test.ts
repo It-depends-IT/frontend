@@ -1,5 +1,6 @@
 import { ApiError } from '../src/services/apiClient';
 import {
+  clearCourseClientState,
   getCurrentQuestion,
   getModule,
   getModuleCase,
@@ -104,5 +105,18 @@ describe('coursesService', () => {
     expect(mapCoursesError(new ApiError(0, 'Kan geen verbinding maken met de server.'))).toBe(
       'Kan geen verbinding maken met de server.',
     );
+  });
+
+  it('clears only course client state keys from localStorage on sign-out cleanup', () => {
+    window.localStorage.setItem('umcg_last_opened_case_mod-1', 'case-1');
+    window.localStorage.setItem('umcg_case_replay_mod-1_case-1', '{"questionIndex":1}');
+    window.localStorage.setItem('unrelated_preference', 'keep-me');
+
+    clearCourseClientState();
+
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
+    expect(window.localStorage.getItem('umcg_case_replay_mod-1_case-1')).toBeNull();
+    expect(window.localStorage.getItem('unrelated_preference')).toBe('keep-me');
+    window.localStorage.removeItem('unrelated_preference');
   });
 });

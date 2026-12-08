@@ -38,7 +38,11 @@ const DEFAULT_TIMEOUT_MS = 15000;
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_URL?.trim();
   if (configured) {
-    return configured.replace(/\/+$/, '');
+    const normalized = configured.replace(/\/+$/, '');
+    if (import.meta.env.PROD && /^http:\/\//i.test(normalized)) {
+      return '';
+    }
+    return normalized;
   }
   return import.meta.env.PROD ? '' : DEV_API_BASE_URL;
 }

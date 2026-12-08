@@ -25,6 +25,9 @@ describe('apiClient', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.example.test/');
     expect(getApiBaseUrl()).toBe('https://api.example.test');
 
+    vi.stubEnv('VITE_API_URL', 'http://insecure.example.test/');
+    expect(getApiBaseUrl()).toBe('');
+
     vi.stubEnv('PROD', false);
     vi.stubEnv('VITE_API_URL', '/');
     expect(getApiBaseUrl()).toBe('');

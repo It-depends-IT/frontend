@@ -54,6 +54,7 @@ function TestConsumer() {
 describe('AuthContext', () => {
   afterEach(async () => {
     await tokenStorage.clearStoredToken();
+    window.localStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -73,8 +74,9 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
   });
 
-  it('clears an invalid stored token on mount', async () => {
+  it('clears an invalid stored token and cached course state on mount', async () => {
     await tokenStorage.setStoredToken('expired-jwt');
+    window.localStorage.setItem('umcg_last_opened_case_mod-1', 'case-1');
     vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
 
     render(
@@ -88,6 +90,7 @@ describe('AuthContext', () => {
     });
     expect(screen.getByTestId('user')).toHaveTextContent('none');
     expect(await tokenStorage.getStoredToken()).toBeNull();
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
   });
 
   it('supports 2FA sign-in flow and sign-out', async () => {
@@ -118,10 +121,15 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
     expect(screen.getByTestId('challenge')).toHaveTextContent('none');
 
+    window.localStorage.setItem('umcg_last_opened_case_mod-1', 'case-1');
+    window.localStorage.setItem('umcg_case_replay_mod-1_case-1', '{"questionIndex":0}');
+
     await user.click(screen.getByText('SignOut'));
     expect(logoutSpy).toHaveBeenCalledWith('jwt-2fa');
     expect(screen.getByTestId('user')).toHaveTextContent('none');
     expect(await tokenStorage.getStoredToken()).toBeNull();
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
+    expect(window.localStorage.getItem('umcg_case_replay_mod-1_case-1')).toBeNull();
   });
 
   it('supports registerAccount via registerAndLogin', async () => {
