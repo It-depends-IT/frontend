@@ -69,10 +69,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
-  if (body !== undefined) {
+  // Spec 23: omit Content-Type for FormData so the browser sets the multipart boundary automatically
+  if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   if (token) {
@@ -87,7 +89,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     response = await fetch(`${getApiBaseUrl()}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
       signal: controller.signal,
     });
   } catch (err) {

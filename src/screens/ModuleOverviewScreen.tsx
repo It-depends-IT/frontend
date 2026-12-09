@@ -14,6 +14,7 @@ import {
   readLastOpenedCaseId,
   saveLastOpenedCaseId,
 } from '../services/coursesService';
+import { richTextToPlainText } from '../utils/richText';
 
 const CASES_PER_PAGE = 6;
 
@@ -23,6 +24,7 @@ type CaseCategoryFilter = 'all' | CaseCategory;
 type DisplayCaseItem = {
   id: string;
   title: string;
+  description: string;
   estimatedStudyTime: number | null;
   category: CaseCategory;
   status: CaseProgressStatus;
@@ -83,6 +85,7 @@ function toDisplayItem(item: CourseCase, moduleId?: string): DisplayCaseItem {
   return {
     id: item.uuid,
     title: item.name?.trim() || 'Naamloze casus',
+    description: richTextToPlainText(item.description),
     estimatedStudyTime: item.estimated_study_time,
     category: 'inwerken',
     status: isReplaying ? 'DOING' : item.progress.status,
@@ -216,7 +219,10 @@ export function ModuleOverviewScreen() {
         return true;
       }
 
-      return item.title.toLowerCase().includes(query);
+      return (
+        item.title.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query)
+      );
     });
   }, [allDisplayCases, activeFilter, searchQuery]);
 

@@ -46,6 +46,36 @@ export function hasCmsAccess(user: AuthUser | null): boolean {
   );
 }
 
+// Shared helper to check whether the signed-in CMS user can write to a given resource (spec 19, spec 20)
+function hasResourceWriteAccess(user: AuthUser | null, resource: PermissionResource): boolean {
+  if (!user) {
+    return false;
+  }
+  if (user.general_admin || user.company_admin) {
+    return true;
+  }
+  return Boolean(
+    user.permissions?.some(
+      (permission) => permission.resource === resource && permission.access === 'WRITE',
+    ),
+  );
+}
+
+// Check whether the signed-in CMS user may create, edit, or delete modules (spec 19)
+export function hasModuleWriteAccess(user: AuthUser | null): boolean {
+  return hasResourceWriteAccess(user, 'MODULES');
+}
+
+// Check whether the signed-in CMS user may create, edit, or archive cases and final tests (spec 20)
+export function hasCaseWriteAccess(user: AuthUser | null): boolean {
+  return hasResourceWriteAccess(user, 'CASES');
+}
+
+// Check whether the signed-in CMS user may create, edit, or archive theory items (spec 20)
+export function hasTheoryWriteAccess(user: AuthUser | null): boolean {
+  return hasResourceWriteAccess(user, 'THEORIES');
+}
+
 export function getDefaultRouteForUser(user: AuthUser | null): string {
   return hasCmsAccess(user) ? '/cms' : '/menu';
 }

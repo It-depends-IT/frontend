@@ -109,3 +109,98 @@ export function validateTotpCode(code: string): string | null {
 export function hasErrors(errors: Record<string, string | undefined>): boolean {
   return Object.values(errors).some(Boolean);
 }
+
+export type ModuleFormValues = {
+  title: string;
+  departmentUuid: string;
+  description: string;
+  estimatedStudyTime: string;
+  certificateEnabled: boolean;
+  issueExistingCertificates: boolean;
+};
+
+export type ModuleFormErrors = {
+  title?: string;
+  departmentUuid?: string;
+  estimatedStudyTime?: string;
+};
+
+export type CaseFormValues = {
+  name: string;
+  type: 'CASE' | 'TEST';
+  description: string;
+  backgroundText: string;
+  estimatedStudyTime: string;
+};
+
+export type CaseFormErrors = {
+  name?: string;
+  estimatedStudyTime?: string;
+};
+
+export type ParsedStudyTimeResult =
+  | { valid: true; value: number | null }
+  | { valid: false; error: string };
+
+const NON_NEGATIVE_INTEGER_PATTERN = /^\d+$/;
+
+// Parse optional study time input in minutes, accepting empty string as null or non-negative integers (spec 22)
+export function parseOptionalStudyTime(rawValue: string): ParsedStudyTimeResult {
+  const trimmed = rawValue.trim();
+  if (trimmed === '') {
+    return { valid: true, value: null };
+  }
+
+  if (!NON_NEGATIVE_INTEGER_PATTERN.test(trimmed)) {
+    return { valid: false, error: 'Vul een geheel getal van 0 of hoger in.' };
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed)) {
+    return { valid: false, error: 'Vul een geheel getal van 0 of hoger in.' };
+  }
+
+  return { valid: true, value: parsed };
+}
+
+// Validate module create/edit form values and return literal Dutch field errors (spec 22)
+export function validateModuleForm(values: ModuleFormValues): ModuleFormErrors {
+  const errors: ModuleFormErrors = {};
+  const trimmedTitle = values.title.trim();
+
+  if (trimmedTitle === '') {
+    errors.title = 'Vul een titel in.';
+  } else if (trimmedTitle.length > MAX_FIELD_LENGTH) {
+    errors.title = 'Een titel mag maximaal 255 tekens bevatten.';
+  }
+
+  if (values.departmentUuid.trim() === '') {
+    errors.departmentUuid = 'Kies een afdeling.';
+  }
+
+  const studyTimeResult = parseOptionalStudyTime(values.estimatedStudyTime);
+  if (!studyTimeResult.valid) {
+    errors.estimatedStudyTime = studyTimeResult.error;
+  }
+
+  return errors;
+}
+
+// Validate case create/edit form values and return literal Dutch field errors (spec 22)
+export function validateCaseForm(values: CaseFormValues): CaseFormErrors {
+  const errors: CaseFormErrors = {};
+  const trimmedName = values.name.trim();
+
+  if (trimmedName === '') {
+    errors.name = 'Vul een naam in.';
+  } else if (trimmedName.length > MAX_FIELD_LENGTH) {
+    errors.name = 'Een naam mag maximaal 255 tekens bevatten.';
+  }
+
+  const studyTimeResult = parseOptionalStudyTime(values.estimatedStudyTime);
+  if (!studyTimeResult.valid) {
+    errors.estimatedStudyTime = studyTimeResult.error;
+  }
+
+  return errors;
+}

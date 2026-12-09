@@ -45,6 +45,7 @@ Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` bef
 - **Reuse existing code & avoid duplication.** Before writing something new, check for existing components in `src/components/`, helpers in `src/utils/`, API functions in `src/services/`, and styles in `src/styles/global.css` and reuse them. Extract shared UI, logic, or types instead of copy-pasting across screens.
 - **Avoid inefficient code.** Avoid redundant API calls, unnecessary React re-renders, and wasteful loops or computations. Keep performance clean without sacrificing readability.
 - **Strict, readable TypeScript.** Respect `strict`, `noUnusedLocals`, and `noUnusedParameters` in `tsconfig.json`. Prefer clear, readable code over overly compact code.
+- **No "Div-itis" or "Section-itis"** Use divs and sections where they fit. Don't overuse them.
 - **UI language (Dutch) & code comments (English).** Write all user-facing copy (labels, headings, hints, validation messages, error messages) in **Dutch**, matching existing screens and `specs/product.md`. Write code comments in **English** — short, plain comments above new functions and non-obvious logic.
 - **Styling & accessibility.** Use plain CSS in `src/styles/global.css` with CSS custom properties aligned to `src/theme/tokens.ts`. Support desktop and mobile browsers (900px desktop breakpoint). Use semantic HTML, clear focus states, and appropriate ARIA attributes.
 - **Minimal dependencies.** Prefer standard React, browser APIs, and existing libraries before adding new packages.
