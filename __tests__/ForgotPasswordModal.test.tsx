@@ -31,4 +31,31 @@ describe('ForgotPasswordModal', () => {
     await user.click(screen.getByTestId('forgot-close-link'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('traps keyboard focus inside the dialog and closes on Escape', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<ForgotPasswordModal visible onClose={onClose} />);
+
+    const emailInput = screen.getByTestId('forgot-email-input');
+    const submitButton = screen.getByTestId('forgot-submit-button');
+    const closeLink = screen.getByTestId('forgot-close-link');
+
+    expect(emailInput).toHaveFocus();
+
+    await user.tab();
+    expect(submitButton).toHaveFocus();
+
+    await user.tab();
+    expect(closeLink).toHaveFocus();
+
+    await user.tab();
+    expect(emailInput).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(closeLink).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

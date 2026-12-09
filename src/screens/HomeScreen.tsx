@@ -36,7 +36,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
         onSettingsClick={handleSettingsClick}
       />
 
-      <main className="menu-main">
+      <main id="main-content" tabIndex={-1} className="menu-main">
         {canAccessCms ? (
           <button
             type="button"

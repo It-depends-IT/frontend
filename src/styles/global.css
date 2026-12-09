@@ -7,7 +7,7 @@
   --color-brand-primary-disabled: #d9a487;
   --color-text-primary: #2b2118;
   --color-text-secondary: #685a50;
-  --color-text-placeholder: #a3968c;
+  --color-text-placeholder: #75685f;
   --color-text-inverse: #ffffff;
   --color-border-default: #d9c8b9;
   --color-border-strong: #92745f;
@@ -40,6 +40,42 @@ body,
 button,
 input {
   font-family: inherit;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 12px;
+  z-index: 1000;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background-color: var(--color-focus-ring);
+  color: var(--color-text-inverse);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  left: 16px;
+  outline: 2px solid var(--color-surface-card);
+  outline-offset: 2px;
+}
+
+main[tabindex='-1']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .app-loading {

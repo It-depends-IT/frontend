@@ -265,7 +265,7 @@ export function ModuleOverviewScreen() {
         onSettingsClick={handleSettingsClick}
       />
 
-      <main className="overview-main">
+      <main id="main-content" tabIndex={-1} className="overview-main">
         <button
           type="button"
           data-testid="back-to-modules-button"

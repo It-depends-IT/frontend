@@ -1,7 +1,8 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useCallback, useRef, useState } from 'react';
 
 import { FormField } from './FormField';
 import { PrimaryButton } from './PrimaryButton';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { isValidEmail } from '../utils/validation';
 
 type ForgotPasswordModalProps = {
@@ -13,6 +14,16 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
   const [submitted, setSubmitted] = useState(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  const handleClose = useCallback(() => {
+    setEmail('');
+    setError(undefined);
+    setSubmitted(false);
+    onClose();
+  }, [onClose]);
+
+  useFocusTrap(modalRef, visible, handleClose);
 
   if (!visible) {
     return null;
@@ -35,16 +46,11 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
     setSubmitted(true);
   }
 
-  function handleClose() {
-    setEmail('');
-    setError(undefined);
-    setSubmitted(false);
-    onClose();
-  }
-
   return (
     <div className="modal-backdrop" onClick={handleClose}>
       <div
+        ref={modalRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="forgot-modal-title"

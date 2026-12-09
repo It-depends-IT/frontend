@@ -43,7 +43,7 @@ export function CmsScreen({ user, displayName, section }: Props) {
         onSettingsClick={handleSettingsClick}
       />
 
-      <main className="cms-main">
+      <main id="main-content" tabIndex={-1} className="cms-main">
         <div className="cms-heading">
           <span data-testid="cms-role-badge" className="cms-role-badge">
             {getRoleLabel(user)}

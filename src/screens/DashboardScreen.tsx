@@ -125,7 +125,7 @@ export function DashboardScreen() {
     return (
       <div className="dashboard-shell">
         {header}
-        <main className="dashboard-page">
+        <main id="main-content" tabIndex={-1} className="dashboard-page">
           <h1 data-testid="cms-heading" className="dashboard-title">
             {headingText}
           </h1>
@@ -142,7 +142,7 @@ export function DashboardScreen() {
     return (
       <div className="dashboard-shell">
         {header}
-        <main className="dashboard-page">
+        <main id="main-content" tabIndex={-1} className="dashboard-page">
           <h1 data-testid="cms-heading" className="dashboard-title">
             {headingText}
           </h1>
@@ -174,7 +174,7 @@ export function DashboardScreen() {
   return (
     <div className="dashboard-shell">
       {header}
-      <main className="dashboard-page">
+      <main id="main-content" tabIndex={-1} className="dashboard-page">
         <h1 data-testid="cms-heading" className="dashboard-title">
           {headingText}
         </h1>

@@ -73,7 +73,7 @@ export function ModulesScreen() {
         onSettingsClick={handleSettingsClick}
       />
 
-      <main className="menu-main">
+      <main id="main-content" tabIndex={-1} className="menu-main">
         <button
           type="button"
           data-testid="back-to-menu-button"

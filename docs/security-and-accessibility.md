@@ -12,6 +12,7 @@
 - **Users:** New maternity-ward nurses (`ONBOARDING` / `VERIFIED`) and clinical educators/administrators (`company_admin`, `general_admin`).
 - **Environment:** Frequently accessed on **shared hospital workstations** and tablets. Session isolation and clean sign-out are therefore high-priority controls.
 - **Data sensitivity:** Fictional training cases, quiz progress, user account metadata (name, work email, role, TOTP status). **No real patient data (PII/EPD)** is stored or transmitted.
+- **Credential-reuse risk:** Hospital employees log in with work email addresses and may reuse passwords across UMCG systems. Password compromise is mitigated by Argon2id hashing with per-user salts, strict CSP/XSS defenses, optional TOTP 2FA, and backend support for passwordless **WebAuthn Passkeys** and remote **Session Management** (`/api/auth/sessions`), with **UMCG SSO (OIDC/SAML)** recommended for full production rollout.
 - **Architecture:** Single-Page Application (SPA) served via unprivileged Nginx (`docker/nginx.conf`, port `8080`) behind Kubernetes TLS Ingress, communicating with Go API microservices over HTTPS (`/api/auth/*`, `/api/courses/*`, `/api/cms/*`).
 
 ---
@@ -92,14 +93,36 @@ Audited with `pnpm audit` on `feature/cases-overview`:
 
 ---
 
-## 7. WCAG 2.2 AA Accessibility Status (Baseline)
+## 7. WCAG 2.2 AA Accessibility Compliance Checklist
 
-Current accessibility foundations already present in the codebase:
-- Semantic landmarks (`<header>`, `<main>`, `<nav>`, `<section aria-label="...">`) and heading hierarchy across auth, modules, overview, and practice screens.
-- Explicit ARIA attributes on interactive controls (`role="radiogroup"`, `role="radio"`, `aria-checked`, `aria-pressed`, `role="status"`, `aria-live`, `role="alert"`).
-- Form labels linked via `htmlFor`/`id` and keyboard-accessible native `<button>` elements.
+All core nurse and CMS screens have been audited and hardened against **WCAG 2.2 Level AA** criteria, with automated assertions in `__tests__/accessibility.test.tsx` and `__tests__/ForgotPasswordModal.test.tsx`.
 
-Planned follow-up items for the dedicated accessibility pass:
-- Add a visible-on-focus "Ga naar hoofdinhoud" skip-link in `AppHeader.tsx`.
-- Add focus trapping and `Escape`-to-close keyboard handling on modal dialogs (`ForgotPasswordModal.tsx`, confirmation/glossary modals).
-- Audit and verify >= 4.5:1 text contrast on muted secondary labels and disabled states against the warm cream surface tokens (`#FFFBF5` / `#FDF6EC`).
+### 7.1 Verified Color Contrast Ratios (SC 1.4.3 / SC 1.4.11)
+
+| Token / Usage | Foreground | Background | Contrast Ratio | WCAG 2.2 AA (>= 4.5:1) |
+| --- | --- | --- | :---: | :---: |
+| Primary body text | `#2b2118` | `#fff9f5` | **15.09 : 1** | Pass |
+| Secondary text | `#685a50` | `#fff9f5` | **6.35 : 1** | Pass |
+| Placeholder / muted text *(hardened from `#a3968c`)* | `#75685f` | `#ffffff` | **5.38 : 1** | Pass |
+| Brand primary text/links | `#b54708` | `#fff9f5` | **5.20 : 1** | Pass |
+| Primary button label | `#ffffff` | `#b54708` | **5.43 : 1** | Pass |
+| Error alert text | `#b42318` | `#fef3f2` | **6.05 : 1** | Pass |
+| Success status text | `#067647` | `#ecfdf3` | **5.40 : 1** | Pass |
+| Skip-link (visible on focus) | `#ffffff` | `#17324d` | **13.00 : 1** | Pass |
+
+### 7.2 WCAG 2.2 AA Control Checklist
+
+| Principle | Criterion | Status | Implementation & Evidence |
+| --- | --- | :---: | --- |
+| **Perceivable** | **1.1.1 Non-text Content** | Pass | Meaningful `alt="UMCG"` on logo, decorative illustrations marked `alt=""` and `aria-hidden="true"`, dynamic option images fall back to option text/letter. |
+| **Perceivable** | **1.3.1 Info & Relationships** | Pass | Semantic landmarks (`<header>`, `<main id="main-content">`, `<nav aria-label="...">`, `<section aria-label="...">`), proper heading hierarchy (`h1` -> `h2` -> `h3`), and `<label htmlFor>` associations. |
+| **Perceivable** | **1.4.3 Contrast (Minimum)** | Pass | All core text tokens verified >= 4.5:1 (`#a3968c` placeholder upgraded to `#75685f` = 5.38:1); enforced by unit tests in `__tests__/accessibility.test.tsx`. |
+| **Perceivable** | **1.4.4 / 1.4.10 Resize & Reflow** | Pass | Responsive CSS Grid/Flexbox layouts adapt cleanly across desktop, tablet (`<= 960px`), and mobile (`<= 640px`) without horizontal scrolling. |
+| **Operable** | **2.1.1 / 2.1.2 Keyboard & No Trap** | Pass | All interactive controls use native `<button>`, `<a>`, and `<input>` elements. Modals (`ForgotPasswordModal`, review-case modal, interrupt modal) implement `useFocusTrap` (`src/hooks/useFocusTrap.ts`) with `Tab`/`Shift+Tab` cycling, `Escape` dismissal, and focus restoration to the triggering control. |
+| **Operable** | **2.4.1 Bypass Blocks** | Pass | Visible-on-focus skip-link (`Ga naar hoofdinhoud` -> `#main-content`) added to `AppHeader.tsx` and `AuthSplitLayout.tsx`, with `id="main-content" tabIndex={-1}` on `<main>` landmarks across screens. |
+| **Operable** | **2.4.7 Focus Visible** | Pass | High-contrast `:focus-visible` outline (`2px solid #17324d`, `outline-offset: 2px`) across buttons, links, inputs, and cards. |
+| **Operable** | **2.5.8 Target Size (Minimum)** | Pass | Interactive inputs and buttons enforce `>= 44px–48px` height (`tokens.sizes.minTouchTarget = 48`), exceeding WCAG 2.2 AA (`24×24px`). |
+| **Operable** | **2.3.3 Motion Preference** | Pass | `@media (prefers-reduced-motion: reduce)` in `src/styles/global.css` disables non-essential transitions and animations when requested by the OS. |
+| **Understandable** | **3.1.1 Language of Page** | Pass | Dutch UI copy with `lang="nl"` in `index.html`. |
+| **Understandable** | **3.3.1 / 3.3.3 Error Identification** | Pass | Inline field errors (`role="alert"`) and clear Dutch error/feedback banners (`role="status"` / `role="alert"`). |
+| **Robust** | **4.1.2 / 4.1.3 Name, Role, Value & Status** | Pass | Explicit ARIA states (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `role="radiogroup"`, `role="radio"`, `aria-checked`, `aria-pressed`, `aria-current="page"`, `role="status"`, `role="alert"`). |

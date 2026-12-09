@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import babyIllustration from '../assets/images/baby-illustration.png';
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../context/AuthContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { ApiError } from '../services/apiClient';
 import {
   clearReplayState,
@@ -75,6 +76,14 @@ export function CasePracticeScreen() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showInterruptModal, setShowInterruptModal] = useState(false);
+  const reviewModalRef = useRef<HTMLDivElement | null>(null);
+  const interruptModalRef = useRef<HTMLDivElement | null>(null);
+
+  const closeReviewModal = useCallback(() => setShowReviewModal(false), []);
+  const closeInterruptModal = useCallback(() => setShowInterruptModal(false), []);
+
+  useFocusTrap(reviewModalRef, showReviewModal && caseData !== null, closeReviewModal);
+  useFocusTrap(interruptModalRef, showInterruptModal, closeInterruptModal);
 
   const loadCase = useCallback(async () => {
     if (!token || !moduleId || !caseId) {
@@ -140,22 +149,6 @@ export function CasePracticeScreen() {
   useEffect(() => {
     void loadCase();
   }, [loadCase]);
-
-  useEffect(() => {
-    if (!showReviewModal && !showInterruptModal) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setShowReviewModal(false);
-        setShowInterruptModal(false);
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showReviewModal, showInterruptModal]);
 
   function beginLocalReplay() {
     if (!moduleId || !caseId || !caseData) {
@@ -359,7 +352,7 @@ export function CasePracticeScreen() {
         onSettingsClick={handleSettingsClick}
       />
 
-      <main className="case-main">
+      <main id="main-content" tabIndex={-1} className="case-main">
         {infoMessage ? (
           <div data-testid="case-info" role="status" className="alert-info overview-alert">
             {infoMessage}
@@ -797,9 +790,14 @@ export function CasePracticeScreen() {
           aria-modal="true"
           aria-labelledby="review-modal-title"
           data-testid="review-case-modal"
-          onClick={() => setShowReviewModal(false)}
+          onClick={closeReviewModal}
         >
-          <div className="modal-card case-modal-card" onClick={(event) => event.stopPropagation()}>
+          <div
+            ref={reviewModalRef}
+            tabIndex={-1}
+            className="modal-card case-modal-card"
+            onClick={(event) => event.stopPropagation()}
+          >
             <h2 id="review-modal-title" className="modal-title">
               {caseName}
             </h2>
@@ -842,9 +840,14 @@ export function CasePracticeScreen() {
           aria-modal="true"
           aria-labelledby="interrupt-modal-title"
           data-testid="interrupt-case-modal"
-          onClick={() => setShowInterruptModal(false)}
+          onClick={closeInterruptModal}
         >
-          <div className="modal-card" onClick={(event) => event.stopPropagation()}>
+          <div
+            ref={interruptModalRef}
+            tabIndex={-1}
+            className="modal-card"
+            onClick={(event) => event.stopPropagation()}
+          >
             <h2 id="interrupt-modal-title" className="modal-title">
               Casus onderbreken?
             </h2>
