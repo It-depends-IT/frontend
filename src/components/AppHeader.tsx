@@ -107,9 +107,6 @@ export function AppHeader(props: AppHeaderProps) {
 
   return (
     <header className={headerClassName}>
-      <a href="#main-content" className="skip-link">
-        Ga naar hoofdinhoud
-      </a>
       <button
         type="button"
         data-testid="header-brand-button"

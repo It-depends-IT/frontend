@@ -108,7 +108,6 @@ All core nurse and CMS screens have been audited and hardened against **WCAG 2.2
 | Primary button label | `#ffffff` | `#b54708` | **5.43 : 1** | Pass |
 | Error alert text | `#b42318` | `#fef3f2` | **6.05 : 1** | Pass |
 | Success status text | `#067647` | `#ecfdf3` | **5.40 : 1** | Pass |
-| Skip-link (visible on focus) | `#ffffff` | `#17324d` | **13.00 : 1** | Pass |
 
 ### 7.2 WCAG 2.2 AA Control Checklist
 
@@ -119,7 +118,7 @@ All core nurse and CMS screens have been audited and hardened against **WCAG 2.2
 | **Perceivable** | **1.4.3 Contrast (Minimum)** | Pass | All core text tokens verified >= 4.5:1 (`#a3968c` placeholder upgraded to `#75685f` = 5.38:1); enforced by unit tests in `__tests__/accessibility.test.tsx`. |
 | **Perceivable** | **1.4.4 / 1.4.10 Resize & Reflow** | Pass | Responsive CSS Grid/Flexbox layouts adapt cleanly across desktop, tablet (`<= 960px`), and mobile (`<= 640px`) without horizontal scrolling. |
 | **Operable** | **2.1.1 / 2.1.2 Keyboard & No Trap** | Pass | All interactive controls use native `<button>`, `<a>`, and `<input>` elements. Modals (`ForgotPasswordModal`, review-case modal, interrupt modal) implement `useFocusTrap` (`src/hooks/useFocusTrap.ts`) with `Tab`/`Shift+Tab` cycling, `Escape` dismissal, and focus restoration to the triggering control. |
-| **Operable** | **2.4.1 Bypass Blocks** | Pass | Visible-on-focus skip-link (`Ga naar hoofdinhoud` -> `#main-content`) added to `AppHeader.tsx` and `AuthSplitLayout.tsx`, with `id="main-content" tabIndex={-1}` on `<main>` landmarks across screens. |
+| **Operable** | **2.4.1 Bypass Blocks** | Pass | Semantic `<header>`, `<nav>`, and `<main id="main-content">` landmarks across all nurse and CMS screens allow screen-reader landmark navigation directly to page content. |
 | **Operable** | **2.4.7 Focus Visible** | Pass | High-contrast `:focus-visible` outline (`2px solid #17324d`, `outline-offset: 2px`) across buttons, links, inputs, and cards. |
 | **Operable** | **2.5.8 Target Size (Minimum)** | Pass | Interactive inputs and buttons enforce `>= 44px–48px` height (`tokens.sizes.minTouchTarget = 48`), exceeding WCAG 2.2 AA (`24×24px`). |
 | **Operable** | **2.3.3 Motion Preference** | Pass | `@media (prefers-reduced-motion: reduce)` in `src/styles/global.css` disables non-essential transitions and animations when requested by the OS. |

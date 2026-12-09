@@ -1,16 +1,4 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-
-import { AppHeader } from '../src/components/AppHeader';
-import { AuthSplitLayout } from '../src/components/AuthSplitLayout';
-import { useAuth } from '../src/context/AuthContext';
 import { tokens } from '../src/theme/tokens';
-
-vi.mock('../src/context/AuthContext', () => ({
-  useAuth: vi.fn(),
-}));
-
-const mockedUseAuth = vi.mocked(useAuth);
 
 function computeContrastRatio(foregroundHex: string, backgroundHex: string): number {
   const toLuminance = (hex: string) => {
@@ -29,43 +17,7 @@ function computeContrastRatio(foregroundHex: string, backgroundHex: string): num
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('Accessibility controls', () => {
-  beforeEach(() => {
-    mockedUseAuth.mockReturnValue({
-      user: null,
-      token: 'jwt-token',
-      isLoading: false,
-      pendingChallengeToken: null,
-      signIn: vi.fn(),
-      verifyTwoFactor: vi.fn(),
-      cancelTwoFactor: vi.fn(),
-      registerAccount: vi.fn(),
-      signOut: vi.fn(),
-    });
-  });
-
-  it('renders a skip-link to #main-content in AppHeader and AuthSplitLayout', () => {
-    const { unmount } = render(
-      <MemoryRouter>
-        <AppHeader variant="nurse" title="Modules" />
-      </MemoryRouter>,
-    );
-
-    const headerSkip = screen.getByRole('link', { name: 'Ga naar hoofdinhoud' });
-    expect(headerSkip).toHaveAttribute('href', '#main-content');
-    unmount();
-
-    render(
-      <AuthSplitLayout heroTitle="Welkom">
-        <p>Inhoud</p>
-      </AuthSplitLayout>,
-    );
-
-    const authSkip = screen.getByRole('link', { name: 'Ga naar hoofdinhoud' });
-    expect(authSkip).toHaveAttribute('href', '#main-content');
-    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
-  });
-
+describe('Accessibility contrast tokens', () => {
   it('meets WCAG 2.2 AA contrast ratio (>= 4.5:1) for core text tokens', () => {
     expect(computeContrastRatio(tokens.colors.textPrimary, tokens.colors.surfacePage)).toBeGreaterThanOrEqual(4.5);
     expect(computeContrastRatio(tokens.colors.textSecondary, tokens.colors.surfacePage)).toBeGreaterThanOrEqual(4.5);

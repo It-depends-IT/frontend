@@ -26,9 +26,6 @@ export function AuthSplitLayout({
 
   return (
     <div className="auth-page">
-      <a href="#main-content" className="skip-link">
-        Ga naar hoofdinhoud
-      </a>
       <section className="auth-hero">
         <div className="auth-hero-inner">
           <header className="auth-brand-row">
