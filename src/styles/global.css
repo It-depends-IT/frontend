@@ -1760,6 +1760,15 @@ input {
   border: 1px solid #2f7d5a;
 }
 
+.case-feedback--warning {
+  background-color: #fff3df;
+  border: 1px solid var(--color-brand-primary);
+}
+
+.case-feedback--warning .case-feedback-title {
+  color: var(--color-brand-primary);
+}
+
 .case-feedback--error {
   background-color: var(--color-error-bg);
   border: 1px solid var(--color-error);

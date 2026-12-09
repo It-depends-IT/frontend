@@ -16,8 +16,6 @@ import {
 } from '../services/coursesService';
 
 const CASES_PER_PAGE = 6;
-const TARGET_INWERKEN_COUNT = 6;
-const TARGET_VERDIEPING_COUNT = 3;
 
 type CaseCategory = 'inwerken' | 'verdieping';
 type CaseCategoryFilter = 'all' | CaseCategory;
@@ -29,66 +27,7 @@ type DisplayCaseItem = {
   category: CaseCategory;
   status: CaseProgressStatus;
   startedAt: string | null;
-  isDraft: boolean;
 };
-
-type DraftCaseTemplate = {
-  id: string;
-  title: string;
-  estimatedStudyTime: number;
-  category: CaseCategory;
-};
-
-const DRAFT_CASES: DraftCaseTemplate[] = [
-  {
-    id: 'draft-case-observaties',
-    title: 'Observaties bij de pasgeborene',
-    estimatedStudyTime: 10,
-    category: 'inwerken',
-  },
-  {
-    id: 'draft-case-overdracht',
-    title: 'Overdracht aan een collega',
-    estimatedStudyTime: 10,
-    category: 'inwerken',
-  },
-  {
-    id: 'draft-case-zorgen-ouders',
-    title: 'Zorgen van ouders bespreken',
-    estimatedStudyTime: 10,
-    category: 'inwerken',
-  },
-  {
-    id: 'draft-case-controles-sectio',
-    title: 'Controles na een sectio',
-    estimatedStudyTime: 10,
-    category: 'inwerken',
-  },
-  {
-    id: 'draft-case-infectiesignalen',
-    title: 'Signalen van infectie herkennen',
-    estimatedStudyTime: 10,
-    category: 'inwerken',
-  },
-  {
-    id: 'draft-case-voeden',
-    title: 'Voeden en begeleiden',
-    estimatedStudyTime: 10,
-    category: 'verdieping',
-  },
-  {
-    id: 'draft-case-reflecteren',
-    title: 'Reflecteren na een dienst',
-    estimatedStudyTime: 10,
-    category: 'verdieping',
-  },
-  {
-    id: 'draft-case-gesprek-ouders',
-    title: 'Gesprek bij onrustige ouders',
-    estimatedStudyTime: 10,
-    category: 'verdieping',
-  },
-];
 
 function getStatusLabel(status: CaseProgressStatus): string {
   switch (status) {
@@ -131,10 +70,6 @@ function getActionLabel(status: CaseProgressStatus): string {
   }
 }
 
-function isKraamafdelingModule(moduleData: CourseModule | null): boolean {
-  return (moduleData?.title ?? '').trim().toLowerCase() === 'inwerken kraamafdeling';
-}
-
 function isPrimaryAction(status: CaseProgressStatus): boolean {
   return status === 'DOING' || status === 'EXTENDED' || status === 'FAILED';
 }
@@ -152,7 +87,6 @@ function toDisplayItem(item: CourseCase, moduleId?: string): DisplayCaseItem {
     category: 'inwerken',
     status: isReplaying ? 'DOING' : item.progress.status,
     startedAt: item.progress.started_at,
-    isDraft: false,
   };
 }
 
@@ -203,60 +137,18 @@ export function ModuleOverviewScreen() {
     void loadModuleOverview();
   }, [loadModuleOverview]);
 
-  const allDisplayCases = useMemo<DisplayCaseItem[]>(() => {
-    const realItems = cases.map((item) => toDisplayItem(item, moduleId));
-
-    if (!isKraamafdelingModule(moduleData)) {
-      return realItems;
-    }
-
-    const existingTitles = new Set(realItems.map((item) => item.title.toLowerCase()));
-    const realInwerkenCount = realItems.filter((item) => item.category === 'inwerken').length;
-    const realVerdiepingCount = realItems.filter((item) => item.category === 'verdieping').length;
-
-    const neededInwerken = Math.max(0, TARGET_INWERKEN_COUNT - realInwerkenCount);
-    const neededVerdieping = Math.max(0, TARGET_VERDIEPING_COUNT - realVerdiepingCount);
-
-    const draftInwerken = DRAFT_CASES.filter(
-      (item) => item.category === 'inwerken' && !existingTitles.has(item.title.toLowerCase()),
-    )
-      .slice(0, neededInwerken)
-      .map<DisplayCaseItem>((draft) => ({
-        id: draft.id,
-        title: draft.title,
-        estimatedStudyTime: draft.estimatedStudyTime,
-        category: draft.category,
-        status: 'NOT_STARTED',
-        startedAt: null,
-        isDraft: true,
-      }));
-
-    const draftVerdieping = DRAFT_CASES.filter(
-      (item) => item.category === 'verdieping' && !existingTitles.has(item.title.toLowerCase()),
-    )
-      .slice(0, neededVerdieping)
-      .map<DisplayCaseItem>((draft) => ({
-        id: draft.id,
-        title: draft.title,
-        estimatedStudyTime: draft.estimatedStudyTime,
-        category: draft.category,
-        status: 'NOT_STARTED',
-        startedAt: null,
-        isDraft: true,
-      }));
-
-    return [...realItems, ...draftInwerken, ...draftVerdieping];
-  }, [cases, moduleData, moduleId]);
+  const allDisplayCases = useMemo<DisplayCaseItem[]>(
+    () => cases.map((item) => toDisplayItem(item, moduleId)),
+    [cases, moduleId],
+  );
 
   const shortcutBanner = useMemo(() => {
     if (allDisplayCases.length === 0) {
       return null;
     }
 
-    const realItems = allDisplayCases.filter((item) => !item.isDraft);
-
     if (lastOpenedCaseId) {
-      const lastOpened = realItems.find(
+      const lastOpened = allDisplayCases.find(
         (item) => item.id === lastOpenedCaseId && item.status !== 'COMPLETED',
       );
       if (lastOpened) {
@@ -269,7 +161,7 @@ export function ModuleOverviewScreen() {
       }
     }
 
-    const activeCases = realItems.filter(
+    const activeCases = allDisplayCases.filter(
       (item) => item.status === 'DOING' || item.status === 'EXTENDED',
     );
     if (activeCases.length > 0) {
@@ -284,9 +176,7 @@ export function ModuleOverviewScreen() {
       };
     }
 
-    const suggested =
-      realItems.find((item) => item.status !== 'COMPLETED') ??
-      allDisplayCases.find((item) => item.status !== 'COMPLETED');
+    const suggested = allDisplayCases.find((item) => item.status !== 'COMPLETED');
     if (!suggested) {
       return null;
     }
@@ -348,7 +238,7 @@ export function ModuleOverviewScreen() {
   }
 
   function handleOpenCase(item: DisplayCaseItem) {
-    if (item.isDraft || !moduleId) {
+    if (!moduleId) {
       return;
     }
     saveLastOpenedCaseId(moduleId, item.id);
@@ -550,7 +440,7 @@ export function ModuleOverviewScreen() {
                         <button
                           type="button"
                           data-testid={`case-action-${caseItem.id}`}
-                          onClick={caseItem.isDraft ? undefined : () => handleOpenCase(caseItem)}
+                          onClick={() => handleOpenCase(caseItem)}
                           className={
                             primary
                               ? 'overview-card-action overview-card-action--primary'

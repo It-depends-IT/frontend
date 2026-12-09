@@ -159,6 +159,7 @@ describe('CasePracticeScreen', () => {
     expect(await screen.findByTestId('answer-feedback')).toHaveTextContent('Juist gekozen');
     expect(screen.getByTestId('submit-answer-button')).toBeDisabled();
     expect(screen.getByTestId('case-next-step-button')).toBeEnabled();
+    expect(screen.getByTestId('case-next-step-button')).toHaveTextContent('Volgende');
 
     await user.click(screen.getByTestId('case-next-step-button'));
     expect(screen.getByTestId('question-text')).toHaveTextContent(
@@ -174,7 +175,9 @@ describe('CasePracticeScreen', () => {
 
     await user.click(screen.getByTestId('option-button-opt-bel'));
     await user.click(screen.getByTestId('submit-answer-button'));
-    await user.click(await screen.findByTestId('case-next-step-button'));
+    expect(await screen.findByTestId('answer-feedback')).toHaveTextContent('Optimale handeling');
+    expect(screen.getByTestId('case-next-step-button')).toHaveTextContent('Bekijk afronding');
+    await user.click(screen.getByTestId('case-next-step-button'));
 
     expect(screen.getByTestId('case-completed-heading')).toHaveTextContent(
       'Je hebt deze casus doorlopen',

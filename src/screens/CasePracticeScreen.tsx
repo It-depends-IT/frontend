@@ -576,10 +576,16 @@ export function CasePracticeScreen() {
                 const letter = String.fromCharCode(65 + index);
                 const isSelected = selectedOptionId === option.uuid;
                 const isLocked = feedback !== null || isBusy;
+                const isKnowledgeQuestion =
+                  currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE';
                 let stateClass = '';
                 if (isSelected && feedback) {
                   stateClass =
-                    feedback.outcome === 'failed' ? 'case-option--wrong' : 'case-option--correct';
+                    feedback.outcome === 'failed'
+                      ? 'case-option--wrong'
+                      : feedback.outcome === 'completed' || isKnowledgeQuestion
+                        ? 'case-option--correct'
+                        : 'case-option--selected';
                 } else if (isSelected) {
                   stateClass = 'case-option--selected';
                 }
@@ -622,23 +628,37 @@ export function CasePracticeScreen() {
                 className={
                   feedback.outcome === 'failed'
                     ? 'case-feedback case-feedback--error'
-                    : 'case-feedback case-feedback--success'
+                    : feedback.outcome === 'completed' ||
+                        currentQuestion.type === 'TRUE_FALSE' ||
+                        currentQuestion.type === 'IMAGE'
+                      ? 'case-feedback case-feedback--success'
+                      : 'case-feedback case-feedback--warning'
                 }
               >
                 <p className="case-feedback-title">
                   {feedback.outcome === 'failed'
-                    ? 'Niet de beste keuze in deze situatie'
-                    : feedback.outcome === 'completed'
-                      ? 'Juist gekozen — casus afgerond'
-                      : 'Juist gekozen'}
+                    ? currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
+                      ? 'Onjuist antwoord'
+                      : 'Niet de beste keuze in deze situatie'
+                    : currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
+                      ? feedback.outcome === 'completed'
+                        ? 'Juist gekozen - casus afgerond'
+                        : 'Juist gekozen'
+                      : feedback.outcome === 'completed'
+                        ? 'Optimale handeling'
+                        : 'Minder optimale handeling'}
                 </p>
                 <p className="case-feedback-text">
                   {feedback.outcome === 'failed'
                     ? feedback.explanation ||
                       'Deze keuze past niet bij het juiste beleid in deze situatie. Probeer het scenario opnieuw.'
-                    : feedback.outcome === 'completed'
-                      ? 'Je hebt de laatste stap van deze casus succesvol afgerond.'
-                      : 'Je keuze past goed bij de situatie. Ga door naar de volgende stap.'}
+                    : currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
+                      ? feedback.outcome === 'completed'
+                        ? 'Je hebt de laatste stap van deze casus succesvol afgerond.'
+                        : 'Je antwoord is juist. Ga door naar de volgende stap.'
+                      : feedback.outcome === 'completed'
+                        ? 'Je hebt de casus met deze keuze succesvol afgerond.'
+                        : 'Er is nog een vervolgstap nodig in deze situatie. Bekijk het vervolg om verder te gaan.'}
                 </p>
               </div>
             ) : null}
@@ -705,7 +725,13 @@ export function CasePracticeScreen() {
                         onClick={handleAdvanceStep}
                         className="case-primary-button"
                       >
-                        {feedback?.outcome === 'completed' ? 'Bekijk afronding' : 'Volgende'}
+                        {feedback?.outcome === 'completed'
+                          ? 'Bekijk afronding'
+                          : feedback?.outcome === 'next' &&
+                              currentQuestion.type !== 'TRUE_FALSE' &&
+                              currentQuestion.type !== 'IMAGE'
+                            ? 'Bekijk vervolg'
+                            : 'Volgende'}
                       </button>
                     </div>
                   </div>

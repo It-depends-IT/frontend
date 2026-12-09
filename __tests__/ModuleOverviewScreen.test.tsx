@@ -81,7 +81,7 @@ describe('ModuleOverviewScreen', () => {
     });
   });
 
-  it('matches Figma overview with Inwerken/Verdieping filters, pagination, and Starten met banner', async () => {
+  it('renders only backend cases with filters, search, pagination, and Starten met banner', async () => {
     mockedGetModule.mockResolvedValueOnce({
       uuid: 'mod-kraam',
       department_uuid: 'dep-1',
@@ -91,10 +91,13 @@ describe('ModuleOverviewScreen', () => {
       certificate_enabled: true,
     });
     mockedListModuleCases.mockResolvedValueOnce([
-      makeCase({
-        uuid: 'case-pph',
-        name: 'Haemorrhagia postpartum',
-      }),
+      makeCase({ uuid: 'case-pph', name: 'Haemorrhagia postpartum', sort_index: 0 }),
+      makeCase({ uuid: 'case-2', name: 'Casus 2', sort_index: 1 }),
+      makeCase({ uuid: 'case-3', name: 'Casus 3', sort_index: 2 }),
+      makeCase({ uuid: 'case-4', name: 'Casus 4', sort_index: 3 }),
+      makeCase({ uuid: 'case-5', name: 'Casus 5', sort_index: 4 }),
+      makeCase({ uuid: 'case-6', name: 'Casus 6', sort_index: 5 }),
+      makeCase({ uuid: 'case-7', name: 'Casus 7', sort_index: 6 }),
       makeCase({
         uuid: 'exam-1',
         name: 'Eindtoets kraamzorg',
@@ -112,25 +115,23 @@ describe('ModuleOverviewScreen', () => {
     expect(screen.getByTestId('resume-banner')).toHaveTextContent(
       'Starten met: Haemorrhagia postpartum',
     );
-    expect(screen.getByTestId('filter-all-button')).toHaveTextContent('Alle (9)');
-    expect(screen.getByTestId('filter-inwerken-button')).toHaveTextContent('Inwerken (6)');
-    expect(screen.getByTestId('filter-verdieping-button')).toHaveTextContent('Verdieping (3)');
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 9 casussen');
+    expect(screen.getByTestId('filter-all-button')).toHaveTextContent('Alle (7)');
+    expect(screen.getByTestId('filter-inwerken-button')).toHaveTextContent('Inwerken (7)');
+    expect(screen.getByTestId('filter-verdieping-button')).toHaveTextContent('Verdieping (0)');
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 7 casussen');
     expect(screen.queryByText('Eindtoets kraamzorg')).not.toBeInTheDocument();
+    expect(screen.queryByText('Observaties bij de pasgeborene')).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId('pagination-next'));
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('3 van 9 casussen');
-    expect(screen.getByTestId('case-card-draft-case-voeden')).toBeInTheDocument();
-
-    await user.click(screen.getByTestId('case-action-draft-case-voeden'));
-    expect(screen.queryByTestId('case-practice-placeholder')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('1 van 7 casussen');
+    expect(screen.getByTestId('case-card-case-7')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('filter-verdieping-button'));
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('3 van 3 casussen');
-    expect(screen.queryByTestId('case-card-case-pph')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('0 van 0 casussen');
+    expect(screen.getByTestId('cases-empty')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('filter-inwerken-button'));
-    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 6 casussen');
+    expect(screen.getByTestId('cases-count')).toHaveTextContent('6 van 7 casussen');
     expect(screen.getByTestId('case-card-case-pph')).toBeInTheDocument();
 
     await user.type(screen.getByTestId('cases-search-input'), 'Haemorrhagia');
@@ -198,18 +199,22 @@ describe('ModuleOverviewScreen', () => {
           deadline: null,
         },
       }),
+      makeCase({
+        uuid: 'case-next',
+        name: 'Controles na een sectio',
+      }),
     ]);
 
     renderOverview();
 
     expect(await screen.findByTestId('resume-banner')).toHaveTextContent(
-      'Starten met: Observaties bij de pasgeborene',
+      'Starten met: Controles na een sectio',
     );
     expect(screen.getByTestId('resume-banner-button')).toHaveTextContent('Start casus');
     expect(screen.getByTestId('case-action-case-pph')).toHaveTextContent('Opnieuw oefenen');
   });
 
-  it('does not show kraamafdeling draft cases inside other modules like Basic Life Support', async () => {
+  it('does not add any hardcoded dummy cards when a module only has one backend case', async () => {
     mockedGetModule.mockResolvedValueOnce({
       uuid: 'mod-bls',
       department_uuid: 'dep-2',
