@@ -154,20 +154,25 @@ function renderScreen(initialEntry = '/cms/modules/mod-1') {
   );
 }
 
+// Configure mocked AuthContext with a given user and token to avoid repeating full mock objects
+function mockAuthUser(user: AuthUser, token: string) {
+  mockedUseAuth.mockReturnValue({
+    user,
+    token,
+    isLoading: false,
+    pendingChallengeToken: null,
+    signIn: vi.fn(),
+    verifyTwoFactor: vi.fn(),
+    cancelTwoFactor: vi.fn(),
+    registerAccount: vi.fn(),
+    signOut: vi.fn().mockResolvedValue(undefined),
+  });
+}
+
 describe('CmsModuleCasesScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedUseAuth.mockReturnValue({
-      user: adminUser,
-      token: 'admin-token',
-      isLoading: false,
-      pendingChallengeToken: null,
-      signIn: vi.fn(),
-      verifyTwoFactor: vi.fn(),
-      cancelTwoFactor: vi.fn(),
-      registerAccount: vi.fn(),
-      signOut: vi.fn().mockResolvedValue(undefined),
-    });
+    mockAuthUser(adminUser, 'admin-token');
   });
 
   afterEach(() => {
@@ -259,17 +264,7 @@ describe('CmsModuleCasesScreen', () => {
   });
 
   it('hides write buttons for read-only CMS users while keeping row preview links active', async () => {
-    mockedUseAuth.mockReturnValue({
-      user: readOnlyCmsUser,
-      token: 'reader-token',
-      isLoading: false,
-      pendingChallengeToken: null,
-      signIn: vi.fn(),
-      verifyTwoFactor: vi.fn(),
-      cancelTwoFactor: vi.fn(),
-      registerAccount: vi.fn(),
-      signOut: vi.fn(),
-    });
+    mockAuthUser(readOnlyCmsUser, 'reader-token');
     vi.spyOn(cmsCasesService, 'getCmsModuleContent').mockResolvedValue(sampleContent);
     const user = userEvent.setup();
 
@@ -393,17 +388,7 @@ describe('CmsModuleCasesScreen', () => {
     expect(await screen.findByTestId('cms-cases-heading')).toHaveTextContent('Casussen');
     unmount();
 
-    mockedUseAuth.mockReturnValue({
-      user: nurseUser,
-      token: 'nurse-token',
-      isLoading: false,
-      pendingChallengeToken: null,
-      signIn: vi.fn(),
-      verifyTwoFactor: vi.fn(),
-      cancelTwoFactor: vi.fn(),
-      registerAccount: vi.fn(),
-      signOut: vi.fn(),
-    });
+    mockAuthUser(nurseUser, 'nurse-token');
 
     render(
       <MemoryRouter initialEntries={['/cms/modules/mod-1']}>

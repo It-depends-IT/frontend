@@ -1,16 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { isRichTextEmpty } from '../../utils/richText';
 import {
   CLINICAL_RATING_META,
-  CLINICAL_RATING_ORDER,
-  ClinicalRating,
   createBlankOptionDraft,
   DecisionStepDraft,
   EditableOptionDraft,
 } from '../../utils/stepEditorState';
 import { useIsDesktop } from '../../utils/useMediaQuery';
-import { RichTextEditor } from '../RichTextEditor';
+import { DecisionChoiceDetail, DeleteLinkedChoiceDialog } from './DecisionChoiceDetail';
 
 type DecisionStepEditorProps = {
   draft: DecisionStepDraft;
@@ -18,72 +16,63 @@ type DecisionStepEditorProps = {
   onChange: (nextDraft: DecisionStepDraft) => void;
 };
 
-type DeleteLinkedChoiceDialogProps = {
-  choiceLetter: string;
-  linkedTargetTitle: string;
-  onCancel: () => void;
-  onConfirm: () => void;
+type DecisionChoiceRowProps = {
+  option: EditableOptionDraft;
+  index: number;
+  isSelected: boolean;
+  mode: 'desktop' | 'mobile';
+  onSelect: () => void;
 };
 
-// Accessible confirmation dialog before deleting a Beslismoment choice linked to a downstream step (spec 23)
-function DeleteLinkedChoiceDialog({
-  choiceLetter,
-  linkedTargetTitle,
-  onCancel,
-  onConfirm,
-}: DeleteLinkedChoiceDialogProps) {
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    cancelRef.current?.focus();
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onCancel();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+// Shared selectable choice row used in both the desktop master list and mobile accordion (spec 23)
+function DecisionChoiceRow({
+  option,
+  index,
+  isSelected,
+  mode,
+  onSelect,
+}: DecisionChoiceRowProps) {
+  const letter = String.fromCharCode(65 + index);
+  const meta = CLINICAL_RATING_META[option.rating];
+  const isLinked = Boolean(option.linkedTargetTitle);
+  const hasFeedback = !isRichTextEmpty(option.explanationHtml);
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cms-delete-choice-title"
-        data-testid="cms-delete-linked-choice-dialog"
-        className="modal-card cms-editor-modal-card"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 id="cms-delete-choice-title" className="modal-title">
-          Gekoppelde keuze {choiceLetter} verwijderen?
-        </h2>
-        <p className="modules-dialog-body">
-          Deze keuze is in de flowchart gekoppeld aan &ldquo;{linkedTargetTitle}&rdquo;. Als je
-          keuze {choiceLetter} verwijdert, wordt die verbinding losgemaakt en blijft &ldquo;
-          {linkedTargetTitle}&rdquo; op de flowchart staan als losgekoppelde stap.
-        </p>
-        <div className="cms-editor-modal-footer-row">
-          <button
-            ref={cancelRef}
-            type="button"
-            data-testid="cms-delete-choice-cancel"
-            className="cms-editor-btn cms-editor-btn--outline"
-            onClick={onCancel}
+    <button
+      type="button"
+      aria-pressed={mode === 'desktop' ? isSelected : undefined}
+      aria-expanded={mode === 'mobile' ? isSelected : undefined}
+      data-testid={`cms-decision-choice-row-${index}`}
+      className={`cms-step-choice-row ${meta.className} ${isSelected ? 'cms-step-choice-row--selected' : ''}`.trim()}
+      onClick={onSelect}
+    >
+      <span className="cms-step-option-letter" aria-hidden="true">
+        {letter}
+      </span>
+      <span className="cms-step-choice-row-body">
+        <span className="cms-step-choice-text">
+          {option.text.trim() || `Keuze ${letter} (nog leeg)`}
+        </span>
+        <span className="cms-step-choice-chips">
+          <span className={`cms-step-rating-pill ${meta.pillClassName}`}>
+            <span aria-hidden="true">{meta.icon}</span>
+            <span>{meta.label}</span>
+          </span>
+          <span
+            className={`cms-step-link-chip ${!isLinked ? 'cms-step-link-chip--unlinked' : ''}`.trim()}
           >
-            Annuleren
-          </button>
-          <button
-            type="button"
-            data-testid="cms-delete-choice-confirm"
-            className="cms-editor-btn cms-editor-btn--danger-solid"
-            onClick={onConfirm}
-          >
-            Keuze verwijderen
-          </button>
-        </div>
-      </div>
-    </div>
+            {isLinked ? `→ ${option.linkedTargetTitle}` : 'Nog niet gekoppeld'}
+          </span>
+          {mode === 'desktop' ? (
+            <span
+              className={`cms-step-feedback-chip ${hasFeedback ? 'cms-step-feedback-chip--filled' : ''}`.trim()}
+            >
+              {hasFeedback ? '✓ Feedback' : 'Geen feedback'}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -106,7 +95,10 @@ export function DecisionStepEditor({ draft, readOnly, onChange }: DecisionStepEd
   const optimalCount = draft.options.filter((opt) => opt.rating === 'OPTIMAL').length;
 
   // Update a single Beslismoment choice immutably
-  function updateOption(optionId: string, updater: (opt: EditableOptionDraft) => EditableOptionDraft) {
+  function updateOption(
+    optionId: string,
+    updater: (opt: EditableOptionDraft) => EditableOptionDraft,
+  ) {
     onChange({
       ...draft,
       options: draft.options.map((opt) => (opt.id === optionId ? updater(opt) : opt)),
@@ -148,113 +140,21 @@ export function DecisionStepEditor({ draft, readOnly, onChange }: DecisionStepEd
     setPendingDeleteOption(null);
   }
 
-  // Render the focused single-choice detail panel (shared by desktop right pane and mobile expanded card)
-  function renderChoiceDetail(option: EditableOptionDraft, index: number) {
-    const letter = String.fromCharCode(65 + index);
-    const meta = CLINICAL_RATING_META[option.rating];
-    const isLinked = Boolean(option.linkedTargetTitle);
-
-    return (
-      <div
-        className={`cms-step-detail-card ${meta.className}`}
-        data-testid="cms-decision-detail-panel"
-      >
-        <div className="cms-step-section-head">
-          <div className="cms-step-choice-chips">
-            <span className="cms-step-option-letter" style={{ width: 'auto' }}>
-              Keuze {letter}
-            </span>
-            <span className={`cms-step-rating-pill ${meta.pillClassName}`}>
-              <span aria-hidden="true">{meta.icon}</span>
-              <span>{meta.label}</span>
-            </span>
-            <span
-              className={`cms-step-link-chip ${!isLinked ? 'cms-step-link-chip--unlinked' : ''}`.trim()}
-            >
-              {isLinked ? `Vervolgstap: → ${option.linkedTargetTitle}` : 'Nog niet gekoppeld'}
-            </span>
-          </div>
-
-          {!readOnly && draft.options.length > 2 ? (
-            <button
-              type="button"
-              data-testid={`cms-decision-delete-choice-${index}`}
-              className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--danger"
-              onClick={() => handleRequestDeleteChoice(option, letter)}
-            >
-              Verwijder keuze
-            </button>
-          ) : null}
-        </div>
-
-        <div className="cms-step-field">
-          <label htmlFor={`cms-decision-text-${option.id}`} className="cms-step-label">
-            Antwoordtekst
-          </label>
-          <input
-            id={`cms-decision-text-${option.id}`}
-            data-testid="cms-decision-choice-text-input"
-            type="text"
-            value={option.text}
-            disabled={readOnly}
-            placeholder={`Tekst voor keuze ${letter}`}
-            className="cms-step-input"
-            onChange={(event) =>
-              updateOption(option.id, (current) => ({
-                ...current,
-                text: event.target.value,
-              }))
-            }
-          />
-        </div>
-
-        <div className="cms-step-field">
-          <label htmlFor={`cms-decision-rating-${option.id}`} className="cms-step-label">
-            Beoordeling
-          </label>
-          <select
-            id={`cms-decision-rating-${option.id}`}
-            data-testid="cms-decision-rating-select"
-            value={option.rating}
-            disabled={readOnly}
-            className="cms-step-select"
-            onChange={(event) => {
-              const nextRating = event.target.value as ClinicalRating;
-              updateOption(option.id, (current) => ({
-                ...current,
-                rating: nextRating,
-                isCorrect: CLINICAL_RATING_META[nextRating].isCorrect,
-              }));
-            }}
-          >
-            {CLINICAL_RATING_ORDER.map((ratingKey) => {
-              const item = CLINICAL_RATING_META[ratingKey];
-              return (
-                <option key={ratingKey} value={ratingKey}>
-                  {item.icon} {item.label}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
-        <RichTextEditor
-          key={`decision-feedback-${option.id}`}
-          label={`Feedback bij keuze ${letter}`}
-          hint="Getoond direct nadat de verpleegkundige deze keuze selecteert."
-          value={option.explanationHtml}
-          readOnly={readOnly}
-          testId="cms-decision-feedback-editor"
-          onChange={(nextHtml) =>
-            updateOption(option.id, (current) => ({
-              ...current,
-              explanationHtml: nextHtml,
-            }))
-          }
-        />
-      </div>
-    );
-  }
+  const choiceListHeader = (
+    <div className="cms-step-section-head">
+      <h2 className="cms-step-section-title">Keuzes</h2>
+      {!readOnly ? (
+        <button
+          type="button"
+          data-testid="cms-decision-add-choice"
+          className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
+          onClick={handleAddChoice}
+        >
+          + Keuze toevoegen
+        </button>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="cms-step-options-list" data-testid="cms-step-editor-decision">
@@ -324,119 +224,54 @@ export function DecisionStepEditor({ draft, readOnly, onChange }: DecisionStepEd
       {isDesktop ? (
         <div className="cms-step-beslis-grid" data-testid="cms-decision-master-detail">
           <div className="cms-step-choice-list">
-            <div className="cms-step-section-head">
-              <h2 className="cms-step-section-title">Keuzes</h2>
-              {!readOnly ? (
-                <button
-                  type="button"
-                  data-testid="cms-decision-add-choice"
-                  className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-                  onClick={handleAddChoice}
-                >
-                  + Keuze toevoegen
-                </button>
-              ) : null}
-            </div>
-
-            {draft.options.map((option, index) => {
-              const letter = String.fromCharCode(65 + index);
-              const meta = CLINICAL_RATING_META[option.rating];
-              const isSelected = activeOption?.id === option.id;
-              const hasFeedback = !isRichTextEmpty(option.explanationHtml);
-              const isLinked = Boolean(option.linkedTargetTitle);
-
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  data-testid={`cms-decision-choice-row-${index}`}
-                  className={`cms-step-choice-row ${meta.className} ${isSelected ? 'cms-step-choice-row--selected' : ''}`.trim()}
-                  onClick={() => setSelectedId(option.id)}
-                >
-                  <span className="cms-step-option-letter" aria-hidden="true">
-                    {letter}
-                  </span>
-                  <span className="cms-step-choice-row-body">
-                    <span className="cms-step-choice-text">
-                      {option.text.trim() || `Keuze ${letter} (nog leeg)`}
-                    </span>
-                    <span className="cms-step-choice-chips">
-                      <span className={`cms-step-rating-pill ${meta.pillClassName}`}>
-                        <span aria-hidden="true">{meta.icon}</span>
-                        <span>{meta.label}</span>
-                      </span>
-                      <span
-                        className={`cms-step-link-chip ${!isLinked ? 'cms-step-link-chip--unlinked' : ''}`.trim()}
-                      >
-                        {isLinked ? `→ ${option.linkedTargetTitle}` : 'Nog niet gekoppeld'}
-                      </span>
-                      <span
-                        className={`cms-step-feedback-chip ${hasFeedback ? 'cms-step-feedback-chip--filled' : ''}`.trim()}
-                      >
-                        {hasFeedback ? '✓ Feedback' : 'Geen feedback'}
-                      </span>
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+            {choiceListHeader}
+            {draft.options.map((option, index) => (
+              <DecisionChoiceRow
+                key={option.id}
+                option={option}
+                index={index}
+                isSelected={activeOption?.id === option.id}
+                mode="desktop"
+                onSelect={() => setSelectedId(option.id)}
+              />
+            ))}
           </div>
 
-          {activeOption && activeIndex >= 0 ? renderChoiceDetail(activeOption, activeIndex) : null}
+          {activeOption && activeIndex >= 0 ? (
+            <DecisionChoiceDetail
+              option={activeOption}
+              index={activeIndex}
+              canDelete={draft.options.length > 2}
+              readOnly={readOnly}
+              onUpdate={(updater) => updateOption(activeOption.id, updater)}
+              onRequestDelete={handleRequestDeleteChoice}
+            />
+          ) : null}
         </div>
       ) : (
         <div className="cms-step-choice-list" data-testid="cms-decision-mobile-list">
-          <div className="cms-step-section-head">
-            <h2 className="cms-step-section-title">Keuzes</h2>
-            {!readOnly ? (
-              <button
-                type="button"
-                data-testid="cms-decision-add-choice"
-                className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-                onClick={handleAddChoice}
-              >
-                + Keuze toevoegen
-              </button>
-            ) : null}
-          </div>
-
+          {choiceListHeader}
           {draft.options.map((option, index) => {
-            const letter = String.fromCharCode(65 + index);
-            const meta = CLINICAL_RATING_META[option.rating];
             const isExpanded = activeOption?.id === option.id;
-            const isLinked = Boolean(option.linkedTargetTitle);
-
             return (
               <div key={option.id} className="cms-step-mobile-choice-wrap">
-                <button
-                  type="button"
-                  aria-expanded={isExpanded}
-                  data-testid={`cms-decision-choice-row-${index}`}
-                  className={`cms-step-choice-row ${meta.className} ${isExpanded ? 'cms-step-choice-row--selected' : ''}`.trim()}
-                  onClick={() => setSelectedId(option.id)}
-                >
-                  <span className="cms-step-option-letter" aria-hidden="true">
-                    {letter}
-                  </span>
-                  <span className="cms-step-choice-row-body">
-                    <span className="cms-step-choice-text">
-                      {option.text.trim() || `Keuze ${letter} (nog leeg)`}
-                    </span>
-                    <span className="cms-step-choice-chips">
-                      <span className={`cms-step-rating-pill ${meta.pillClassName}`}>
-                        <span aria-hidden="true">{meta.icon}</span>
-                        <span>{meta.label}</span>
-                      </span>
-                      <span
-                        className={`cms-step-link-chip ${!isLinked ? 'cms-step-link-chip--unlinked' : ''}`.trim()}
-                      >
-                        {isLinked ? `→ ${option.linkedTargetTitle}` : 'Nog niet gekoppeld'}
-                      </span>
-                    </span>
-                  </span>
-                </button>
-                {isExpanded ? renderChoiceDetail(option, index) : null}
+                <DecisionChoiceRow
+                  option={option}
+                  index={index}
+                  isSelected={isExpanded}
+                  mode="mobile"
+                  onSelect={() => setSelectedId(option.id)}
+                />
+                {isExpanded ? (
+                  <DecisionChoiceDetail
+                    option={option}
+                    index={index}
+                    canDelete={draft.options.length > 2}
+                    readOnly={readOnly}
+                    onUpdate={(updater) => updateOption(option.id, updater)}
+                    onRequestDelete={handleRequestDeleteChoice}
+                  />
+                ) : null}
               </div>
             );
           })}

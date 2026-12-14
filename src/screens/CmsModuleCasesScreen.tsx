@@ -3,61 +3,28 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { CmsArchiveDialog } from '../components/CmsArchiveDialog';
+import { CmsModuleCasesToolbar } from '../components/CmsModuleCasesToolbar';
 import { CmsModuleItemRow } from '../components/CmsModuleItemRow';
 import { useAuth } from '../context/AuthContext';
 import { hasCaseWriteAccess, hasTheoryWriteAccess } from '../services/authService';
 import {
   archiveCmsItem,
+  getCmsModuleContent,
+  isNotFoundError,
+  mapCmsCasesError,
+} from '../services/cmsCasesService';
+import {
+  CMS_CASES_STATUS_OPTIONS,
+  CMS_CASES_TAB_CONFIGS,
   CmsItemStatus,
   CmsModuleItem,
   CmsModuleTab,
   filterCmsModuleItems,
-  getCmsModuleContent,
-  isNotFoundError,
-  mapCmsCasesError,
   parseStatusQueryParam,
   parseTabQueryParam,
-} from '../services/cmsCasesService';
+} from '../utils/cmsCases';
 
 type LoadState = 'loading' | 'ready' | 'not_found' | 'error';
-
-type TabConfig = {
-  key: CmsModuleTab;
-  label: string;
-  searchPlaceholder: string;
-  addButtonLabel: string;
-  emptyLabel: string;
-};
-
-const TAB_CONFIGS: TabConfig[] = [
-  {
-    key: 'casussen',
-    label: 'Casussen',
-    searchPlaceholder: 'Zoek Casus...',
-    addButtonLabel: 'Casus toevoegen',
-    emptyLabel: 'casussen',
-  },
-  {
-    key: 'theorie',
-    label: 'Theorie',
-    searchPlaceholder: 'Zoek Theorie...',
-    addButtonLabel: 'Theorie toevoegen',
-    emptyLabel: 'theorie-onderdelen',
-  },
-  {
-    key: 'eindtoets',
-    label: 'Eindtoets',
-    searchPlaceholder: 'Zoek Eindtoets...',
-    addButtonLabel: 'Eindtoets toevoegen',
-    emptyLabel: 'eindtoetsen',
-  },
-];
-
-const STATUS_OPTIONS: Array<{ key: CmsItemStatus; label: string }> = [
-  { key: 'published', label: 'Gepubliceerd' },
-  { key: 'draft', label: 'Concept' },
-  { key: 'archived', label: 'Gearchiveerd' },
-];
 
 // Return the target create route for the active tab inside a CMS module (spec 20)
 function getAddRoute(moduleId: string, tab: CmsModuleTab): string {
@@ -154,9 +121,10 @@ export function CmsModuleCasesScreen() {
     }
   }, [tabQueryParam, statusQueryParam]);
 
-  const currentTabConfig = TAB_CONFIGS.find((tab) => tab.key === activeTab) ?? TAB_CONFIGS[0];
+  const currentTabConfig =
+    CMS_CASES_TAB_CONFIGS.find((tab) => tab.key === activeTab) ?? CMS_CASES_TAB_CONFIGS[0];
   const activeStatusLabel =
-    STATUS_OPTIONS.find((option) => option.key === activeStatus)?.label.toLowerCase() ??
+    CMS_CASES_STATUS_OPTIONS.find((option) => option.key === activeStatus)?.label.toLowerCase() ??
     'gepubliceerd';
 
   const visibleItems = useMemo(
@@ -223,25 +191,22 @@ export function CmsModuleCasesScreen() {
     }
   }
 
-  // Keep the shared CMS AppHeader identical across loading, 404, error, and ready states so layout stays still
-  const headerTitle = moduleTitle ? `Module - ${moduleTitle}` : 'Module';
-  const header = (
-    <AppHeader
-      variant="cms"
-      title={headerTitle}
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
+  // Navigate to the case editor when the user clicks Bewerk on an editable case or final test
+  function handleEditItem(selected: CmsModuleItem) {
+    const editRoute = moduleId ? getCaseEditRoute(moduleId, selected) : null;
+    if (editRoute) {
+      navigate(editRoute);
+    }
+  }
 
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main className="modules-page">
+  const headerTitle = moduleTitle ? `Module - ${moduleTitle}` : 'Module';
+  const trimmedQuery = searchQuery.trim();
+
+  // Render the inner page content for loading, 404, error, or ready states inside one shared shell
+  function renderPageBody() {
+    if (loadState === 'loading') {
+      return (
+        <>
           <h1 data-testid="cms-cases-heading" className="modules-title">
             {currentTabConfig.label}
           </h1>
@@ -254,16 +219,13 @@ export function CmsModuleCasesScreen() {
             <div className="spinner" />
             <span>Gegevens laden</span>
           </div>
-        </main>
-      </div>
-    );
-  }
+        </>
+      );
+    }
 
-  if (loadState === 'not_found') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main className="modules-page">
+    if (loadState === 'not_found') {
+      return (
+        <>
           <h1 data-testid="cms-cases-heading" className="modules-title">
             {currentTabConfig.label}
           </h1>
@@ -278,16 +240,13 @@ export function CmsModuleCasesScreen() {
               Terug naar modules
             </button>
           </div>
-        </main>
-      </div>
-    );
-  }
+        </>
+      );
+    }
 
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main className="modules-page">
+    if (loadState === 'error') {
+      return (
+        <>
           <h1 data-testid="cms-cases-heading" className="modules-title">
             {currentTabConfig.label}
           </h1>
@@ -302,17 +261,12 @@ export function CmsModuleCasesScreen() {
               Opnieuw proberen
             </button>
           </div>
-        </main>
-      </div>
-    );
-  }
+        </>
+      );
+    }
 
-  const trimmedQuery = searchQuery.trim();
-
-  return (
-    <div className="modules-shell">
-      {header}
-      <main className="modules-page">
+    return (
+      <>
         <div className="modules-header-bar">
           <h1
             ref={headingRef}
@@ -336,64 +290,19 @@ export function CmsModuleCasesScreen() {
           </div>
         </div>
 
-        <div className="cms-cases-toolbar">
-          <div
-            className="cms-cases-pill-group"
-            role="tablist"
-            aria-label="Onderdelen van module"
-          >
-            {TAB_CONFIGS.map((tab) => {
-              const isSelected = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  data-testid={`cms-tab-${tab.key}`}
-                  onClick={() => handleTabChange(tab.key)}
-                  className={
-                    isSelected ? 'cms-cases-pill cms-cases-pill--active' : 'cms-cases-pill'
-                  }
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="cms-cases-pill-group" role="group" aria-label="Filter op status">
-            {STATUS_OPTIONS.map((option) => {
-              const isSelected = activeStatus === option.key;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={isSelected}
-                  data-testid={`cms-status-${option.key}`}
-                  onClick={() => handleStatusChange(option.key)}
-                  className={
-                    isSelected ? 'cms-cases-pill cms-cases-pill--active' : 'cms-cases-pill'
-                  }
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {canWriteForActiveTab && moduleId ? (
-            <button
-              type="button"
-              data-testid="cms-add-item-button"
-              className="modules-add-button"
-              onClick={() => navigate(getAddRoute(moduleId, activeTab))}
-            >
-              <span aria-hidden="true">+</span>
-              <span>{currentTabConfig.addButtonLabel}</span>
-            </button>
-          ) : null}
-        </div>
+        <CmsModuleCasesToolbar
+          activeTab={activeTab}
+          activeStatus={activeStatus}
+          addButtonLabel={currentTabConfig.addButtonLabel}
+          canAdd={Boolean(canWriteForActiveTab && moduleId)}
+          onTabChange={handleTabChange}
+          onStatusChange={handleStatusChange}
+          onAddClick={() => {
+            if (moduleId) {
+              navigate(getAddRoute(moduleId, activeTab));
+            }
+          }}
+        />
 
         {statusMessage ? (
           <div data-testid="cms-cases-status" role="status" className="alert-info">
@@ -432,19 +341,30 @@ export function CmsModuleCasesScreen() {
                   item={item}
                   moduleId={moduleId ?? ''}
                   canWrite={canWriteForActiveTab}
-                  onEdit={(selected) => {
-                    const editRoute = moduleId ? getCaseEditRoute(moduleId, selected) : null;
-                    if (editRoute) {
-                      navigate(editRoute);
-                    }
-                  }}
+                  onEdit={handleEditItem}
                   onRequestArchive={handleOpenArchive}
                 />
               ))}
             </ul>
           )}
         </section>
-      </main>
+      </>
+    );
+  }
+
+  // Keep the shared CMS AppHeader identical across loading, 404, error, and ready states so layout stays still
+  return (
+    <div className="modules-shell">
+      <AppHeader
+        variant="cms"
+        title={headerTitle}
+        activeSection="module"
+        onLogoClick={() => navigate('/cms')}
+        onModuleClick={() => navigate('/cms/modules')}
+        onAccountsClick={() => navigate('/cms/users')}
+        onSettingsClick={() => navigate('/leesinstellingen')}
+      />
+      <main className="modules-page">{renderPageBody()}</main>
 
       {itemPendingArchive ? (
         <CmsArchiveDialog

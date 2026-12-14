@@ -12,6 +12,7 @@ import {
   filterCmsModuleItems,
   formatCaseCategory,
   getCmsCaseById,
+  getCmsCaseLocalState,
   getCmsModuleContent,
   isNotFoundError,
   loadCmsCaseCreateContext,
@@ -20,6 +21,7 @@ import {
   parseStatusQueryParam,
   parseTabQueryParam,
   resolveCmsItemStatus,
+  setCmsCaseLocalState,
   updateCmsCase,
 } from '../src/services/cmsCasesService';
 
@@ -38,6 +40,7 @@ const baseUser: AuthUser = {
 describe('cmsCasesService and write permissions', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
   });
 
   it('checks case and theory write access from admin flags and role permissions', () => {
@@ -420,5 +423,70 @@ describe('cmsCasesService and write permissions', () => {
     await expect(loadCmsCaseEditContext('admin-token', 'mod-1', 'c-other')).rejects.toMatchObject({
       status: 404,
     });
+  });
+
+  it('applies local category/status fallback with server precedence, guards corrupt storage, and cleans up on archive', async () => {
+    // Reject non-object JSON arrays stored under the local state key so writes are never silently dropped
+    window.localStorage.setItem('umcg_cms_case_local_state', '[]');
+    expect(getCmsCaseLocalState('case-local')).toBeNull();
+
+    setCmsCaseLocalState('case-local', { status: 'draft', category: 'VERDIEPING' });
+    setCmsCaseLocalState('case-server', { status: 'draft', category: 'VERDIEPING' });
+    expect(getCmsCaseLocalState('case-local')).toEqual({
+      status: 'draft',
+      category: 'VERDIEPING',
+    });
+
+    const apiRequest = vi
+      .spyOn(apiClient, 'apiRequest')
+      .mockResolvedValueOnce({
+        uuid: 'mod-1',
+        department_uuid: 'dept-1',
+        title: 'Kraamzorg',
+        description: null,
+        estimated_study_time: null,
+        certificate_enabled: false,
+      })
+      .mockResolvedValueOnce([
+        {
+          uuid: 'case-local',
+          module_uuid: 'mod-1',
+          name: 'Lokaal bijgewerkt',
+          type: 'CASE',
+          sort_index: 1,
+          start_question_uuid: 'q-1',
+        },
+        {
+          uuid: 'case-server',
+          module_uuid: 'mod-1',
+          name: 'Server wint',
+          type: 'CASE',
+          sort_index: 2,
+          status: 'PUBLISHED',
+          category: 'INWERKEN',
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(undefined);
+
+    const content = await getCmsModuleContent('admin-token', 'mod-1');
+
+    expect(content.items.find((item) => item.uuid === 'case-local')).toMatchObject({
+      status: 'draft',
+      categoryLabel: 'Verdieping',
+    });
+    expect(content.items.find((item) => item.uuid === 'case-server')).toMatchObject({
+      status: 'published',
+      categoryLabel: 'Inwerken',
+    });
+
+    // Archiving a case removes its stale local overlay entry
+    await archiveCmsItem('admin-token', { uuid: 'case-local', tab: 'casussen' });
+    expect(apiRequest).toHaveBeenLastCalledWith('/api/cms/cases/case-local', {
+      method: 'DELETE',
+      token: 'admin-token',
+    });
+    expect(getCmsCaseLocalState('case-local')).toBeNull();
+    expect(getCmsCaseLocalState('case-server')).not.toBeNull();
   });
 });
