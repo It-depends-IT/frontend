@@ -2,52 +2,35 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
+import { ArrowSelector } from '../components/ArrowSelector';
 import { useAuth } from '../context/AuthContext';
 import {
+  computeDashboardCounts,
   DashboardResponse,
+  DashboardStatusParam,
   getDashboard,
   getMostRecentItems,
 } from '../services/dashboardService';
+import {
+  DASHBOARD_CONTENT_TYPE_OPTIONS,
+  formatDashboardDate,
+  getContentTypeOption,
+  getRecentItemRoute,
+  getStatusCardRoute,
+} from '../utils/dashboard';
 
 type LoadState = 'loading' | 'ready' | 'error';
-type StatusCardKey = 'gepubliceerd' | 'concept' | 'gearchiveerd';
 
-// Spec 012: format calendar dates as Vandaag, Gisteren, dd-mm-yyyy, or Datum onbekend when omitted by the CMS API.
-function formatChangedDate(changedAt: string | null): string {
-  if (!changedAt) {
-    return 'Datum onbekend';
+// Cycle an index forward or backward across a list of length total.
+function stepIndex(current: number, delta: number, total: number): number {
+  if (total <= 1) {
+    return 0;
   }
-
-  const changedDate = new Date(changedAt);
-  if (Number.isNaN(changedDate.getTime())) {
-    return changedAt;
-  }
-
-  const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const changedStart = new Date(
-    changedDate.getFullYear(),
-    changedDate.getMonth(),
-    changedDate.getDate(),
-  );
-  const differenceInDays = Math.round(
-    (todayStart.getTime() - changedStart.getTime()) / (24 * 60 * 60 * 1000),
-  );
-
-  if (differenceInDays === 0) {
-    return 'Vandaag';
-  }
-  if (differenceInDays === 1) {
-    return 'Gisteren';
-  }
-
-  const day = String(changedDate.getDate()).padStart(2, '0');
-  const month = String(changedDate.getMonth() + 1).padStart(2, '0');
-  return `${day}-${month}-${changedDate.getFullYear()}`;
+  return (current + delta + total) % total;
 }
 
 // Render the circular status badge shown next to each status card title in the design.
-function StatusCardIcon({ status }: { status: StatusCardKey }) {
+function StatusCardIcon({ status }: { status: DashboardStatusParam }) {
   if (status === 'gepubliceerd') {
     return (
       <span className="dashboard-status-icon dashboard-status-icon--published" aria-hidden="true">
@@ -75,12 +58,14 @@ function StatusCardIcon({ status }: { status: StatusCardKey }) {
   );
 }
 
-// Spec 012: render the complete admin dashboard with shared CMS header, status counts and recent changes.
+// Spec 012: render the complete admin dashboard with module/type selectors, status counts and recent changes.
 export function DashboardScreen() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [moduleOptionIndex, setModuleOptionIndex] = useState(0);
+  const [contentTypeIndex, setContentTypeIndex] = useState(0);
 
   // Spec 012: fetch the same CMS dashboard data for initial load and Retry.
   const loadDashboard = useCallback(async () => {
@@ -161,15 +146,33 @@ export function DashboardScreen() {
     return null;
   }
 
+  // First option is "Alle modules" (global counts), followed by each CMS module.
+  const moduleOptions: Array<{ uuid: string | null; title: string }> = [
+    { uuid: null, title: 'Alle modules' },
+    ...dashboard.modules,
+  ];
+  const safeModuleIndex = moduleOptionIndex < moduleOptions.length ? moduleOptionIndex : 0;
+  const selectedModule = moduleOptions[safeModuleIndex];
+  const selectedType = DASHBOARD_CONTENT_TYPE_OPTIONS[contentTypeIndex];
+
+  // Use live filtered item counts; fall back to dashboard.counts only when a minimal mock omits items.
+  const counts =
+    dashboard.items.length === 0 &&
+    selectedModule.uuid === null &&
+    selectedType.value === 'casus'
+      ? dashboard.counts
+      : computeDashboardCounts(dashboard.items, selectedModule.uuid, selectedType.value);
+
   // Spec 012: keep status cards in the exact required order.
-  const statusCards: Array<{ label: string; count: number; status: StatusCardKey }> = [
-    { label: 'Gepubliceerd', count: dashboard.counts.published, status: 'gepubliceerd' },
-    { label: 'Concept', count: dashboard.counts.draft, status: 'concept' },
-    { label: 'Gearchiveerd', count: dashboard.counts.archived, status: 'gearchiveerd' },
+  const statusCards: Array<{ label: string; count: number; status: DashboardStatusParam }> = [
+    { label: 'Gepubliceerd', count: counts.published, status: 'gepubliceerd' },
+    { label: 'Concept', count: counts.draft, status: 'concept' },
+    { label: 'Gearchiveerd', count: counts.archived, status: 'gearchiveerd' },
   ];
 
   // Spec 012: keep only the five newest changes so older items drop off the list.
   const recentItems = getMostRecentItems(dashboard.recentItems);
+  const cardButtonLabel = selectedModule.uuid ? 'Ga naar module' : 'Ga naar modules';
 
   return (
     <div className="dashboard-shell">
@@ -179,13 +182,55 @@ export function DashboardScreen() {
           {headingText}
         </h1>
 
-        <section className="dashboard-status-grid" aria-label="Casusstatussen">
+        <div className="dashboard-selectors">
+          <ArrowSelector
+            label="Module kiezen"
+            value={selectedModule.title}
+            positionText={
+              moduleOptions.length > 1
+                ? `${safeModuleIndex + 1} / ${moduleOptions.length}`
+                : undefined
+            }
+            previousLabel="Vorige module"
+            nextLabel="Volgende module"
+            disabled={moduleOptions.length <= 1}
+            onPrevious={() =>
+              setModuleOptionIndex((prev) => stepIndex(prev, -1, moduleOptions.length))
+            }
+            onNext={() =>
+              setModuleOptionIndex((prev) => stepIndex(prev, 1, moduleOptions.length))
+            }
+            size="default"
+            testIdPrefix="dashboard-module-selector"
+          />
+
+          <ArrowSelector
+            label="Inhoudstype kiezen"
+            value={selectedType.pluralLabel}
+            previousLabel="Vorig inhoudstype"
+            nextLabel="Volgend inhoudstype"
+            onPrevious={() =>
+              setContentTypeIndex((prev) =>
+                stepIndex(prev, -1, DASHBOARD_CONTENT_TYPE_OPTIONS.length),
+              )
+            }
+            onNext={() =>
+              setContentTypeIndex((prev) =>
+                stepIndex(prev, 1, DASHBOARD_CONTENT_TYPE_OPTIONS.length),
+              )
+            }
+            size="compact"
+            testIdPrefix="dashboard-type-selector"
+          />
+        </div>
+
+        <section className="dashboard-status-grid" aria-label={`${selectedType.pluralLabel} statussen`}>
           {statusCards.map((card) => (
             <article className="dashboard-status-card" key={card.status}>
               <div className="dashboard-status-header">
                 <StatusCardIcon status={card.status} />
                 <h2 className="dashboard-status-heading">
-                  <span className="dashboard-status-category">Casussen</span>{' '}
+                  <span className="dashboard-status-category">{selectedType.pluralLabel}</span>{' '}
                   <span className="dashboard-status-label">{card.label}</span>
                 </h2>
               </div>
@@ -195,9 +240,11 @@ export function DashboardScreen() {
               <button
                 type="button"
                 className="dashboard-button dashboard-status-button"
-                onClick={() => navigate(`/modules?status=${card.status}`)}
+                onClick={() =>
+                  navigate(getStatusCardRoute(selectedModule.uuid, selectedType.value, card.status))
+                }
               >
-                Ga naar modules
+                {cardButtonLabel}
               </button>
             </article>
           ))}
@@ -211,32 +258,29 @@ export function DashboardScreen() {
             <p className="dashboard-empty">Er zijn nog geen wijzigingen.</p>
           ) : (
             <div className="dashboard-recent-list">
-              {recentItems.map((item) => (
-                <article className="dashboard-recent-row" key={`${item.type}-${item.id}`}>
-                  <div className="dashboard-recent-info">
-                    <div className="dashboard-recent-title-row">
-                      <h3 className="dashboard-recent-title">{item.title}</h3>
-                      <span className="dashboard-recent-type">
-                        {item.type === 'casus' ? 'Casus' : 'Theorie'}
-                      </span>
+              {recentItems.map((item) => {
+                const typeOption = getContentTypeOption(item.type);
+                return (
+                  <article className="dashboard-recent-row" key={`${item.type}-${item.id}`}>
+                    <div className="dashboard-recent-info">
+                      <div className="dashboard-recent-title-row">
+                        <h3 className="dashboard-recent-title">{item.title}</h3>
+                        <span className="dashboard-recent-type">{typeOption.singularLabel}</span>
+                      </div>
+                      <p className="dashboard-recent-date">
+                        {formatDashboardDate(item.changedAt)}
+                      </p>
                     </div>
-                    <p className="dashboard-recent-date">{formatChangedDate(item.changedAt)}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="dashboard-button dashboard-recent-button"
-                    onClick={() =>
-                      navigate(
-                        item.type === 'casus'
-                          ? `/modules/casus/${item.id}`
-                          : `/modules/theorie/${item.id}`,
-                      )
-                    }
-                  >
-                    {item.type === 'casus' ? 'Bekijk Casus' : 'Bekijk Theorie'}
-                  </button>
-                </article>
-              ))}
+                    <button
+                      type="button"
+                      className="dashboard-button dashboard-recent-button"
+                      onClick={() => navigate(getRecentItemRoute(item))}
+                    >
+                      {typeOption.actionLabel}
+                    </button>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

@@ -120,6 +120,8 @@ describe('RBAC helpers and CmsScreen', () => {
 
   it('routes admins to /cms by default and redirects non-admin nurses away from /cms', async () => {
     vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
+      modules: [],
+      items: [],
       counts: { published: 0, draft: 0, archived: 0 },
       recentItems: [],
     });

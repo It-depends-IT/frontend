@@ -301,7 +301,7 @@ test('admin user logs in directly to CMS and can navigate CMS sections', async (
     });
   });
 
-  await page.route('**/api/cms/cases', async (route) => {
+  await page.route('**/api/cms/cases*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -309,7 +309,7 @@ test('admin user logs in directly to CMS and can navigate CMS sections', async (
     });
   });
 
-  await page.route('**/api/cms/theories', async (route) => {
+  await page.route('**/api/cms/theories*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -317,7 +317,7 @@ test('admin user logs in directly to CMS and can navigate CMS sections', async (
     });
   });
 
-  await page.route('**/api/cms/modules', async (route) => {
+  await page.route('**/api/cms/modules*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
