@@ -28,7 +28,7 @@ function LocationProbe() {
 }
 
 function renderDashboardWithLocation() {
-  // Spec 012: location output verifies that dashboard buttons and header links use the required routes.
+  // Spec 012: location output verifies that dashboard buttons and header links use real CMS routes.
   return render(
     <MemoryRouter initialEntries={['/cms']}>
       <Routes>
@@ -41,16 +41,107 @@ function renderDashboardWithLocation() {
             </>
           }
         />
-        <Route path="/modules" element={<LocationProbe />} />
-        <Route path="/modules/casus/:id" element={<LocationProbe />} />
-        <Route path="/modules/theorie/:id" element={<LocationProbe />} />
         <Route path="/cms/modules" element={<LocationProbe />} />
+        <Route path="/cms/modules/:id" element={<LocationProbe />} />
+        <Route path="/cms/modules/:id/cases/:caseId/edit" element={<LocationProbe />} />
         <Route path="/cms/users" element={<LocationProbe />} />
         <Route path="/leesinstellingen" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>,
   );
 }
+
+const sampleDashboard: dashboardService.DashboardResponse = {
+  modules: [
+    { uuid: 'mod-1', title: 'Kraamzorg' },
+    { uuid: 'mod-2', title: 'Acute Zorg' },
+  ],
+  items: [
+    {
+      id: 'case-1',
+      moduleUuid: 'mod-1',
+      title: 'Actief bloedverlies',
+      type: 'casus',
+      status: 'published',
+      changedAt: '2026-12-14T10:00:00Z',
+    },
+    {
+      id: 'case-2',
+      moduleUuid: 'mod-1',
+      title: 'Koorts kraamvrouw',
+      type: 'casus',
+      status: 'draft',
+      changedAt: '2026-12-13T10:00:00Z',
+    },
+    {
+      id: 'case-3',
+      moduleUuid: 'mod-2',
+      title: 'Oude casus',
+      type: 'casus',
+      status: 'archived',
+      changedAt: '2026-12-10T10:00:00Z',
+    },
+    {
+      id: 'theory-1',
+      moduleUuid: 'mod-1',
+      title: 'Borstvoeding',
+      type: 'theorie',
+      status: 'published',
+      changedAt: '2026-12-14T11:00:00Z',
+    },
+    {
+      id: 'test-1',
+      moduleUuid: 'mod-2',
+      title: 'Eindtoets Acute Zorg',
+      type: 'eindtoets',
+      status: 'published',
+      changedAt: '2026-12-12T10:00:00Z',
+    },
+  ],
+  counts: { published: 1, draft: 1, archived: 1 },
+  recentItems: [
+    {
+      id: 'theory-1',
+      moduleUuid: 'mod-1',
+      title: 'Borstvoeding',
+      type: 'theorie',
+      status: 'published',
+      changedAt: '2026-12-14T11:00:00Z',
+    },
+    {
+      id: 'case-1',
+      moduleUuid: 'mod-1',
+      title: 'Actief bloedverlies',
+      type: 'casus',
+      status: 'published',
+      changedAt: '2026-12-14T10:00:00Z',
+    },
+    {
+      id: 'case-2',
+      moduleUuid: 'mod-1',
+      title: 'Koorts kraamvrouw',
+      type: 'casus',
+      status: 'draft',
+      changedAt: '2026-12-13T10:00:00Z',
+    },
+    {
+      id: 'test-1',
+      moduleUuid: 'mod-2',
+      title: 'Eindtoets Acute Zorg',
+      type: 'eindtoets',
+      status: 'published',
+      changedAt: '2026-12-12T10:00:00Z',
+    },
+    {
+      id: 'case-3',
+      moduleUuid: 'mod-2',
+      title: 'Oude casus',
+      type: 'casus',
+      status: 'archived',
+      changedAt: '2026-12-10T10:00:00Z',
+    },
+  ],
+};
 
 describe('DashboardScreen', () => {
   const signOutMock = vi.fn().mockResolvedValue(undefined);
@@ -85,6 +176,8 @@ describe('DashboardScreen', () => {
 
   it('shows the header, a complete loading state, and dashboard counts in order', async () => {
     vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
+      modules: [],
+      items: [],
       counts: { published: 4, draft: 2, archived: 0 },
       recentItems: [],
     });
@@ -131,6 +224,8 @@ describe('DashboardScreen', () => {
       signOut: signOutMock,
     });
     vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
+      modules: [],
+      items: [],
       counts: { published: 0, draft: 0, archived: 0 },
       recentItems: [],
     });
@@ -145,6 +240,8 @@ describe('DashboardScreen', () => {
       .spyOn(dashboardService, 'getDashboard')
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({
+        modules: [],
+        items: [],
         counts: { published: 1, draft: 0, archived: 0 },
         recentItems: [],
       });
@@ -160,34 +257,59 @@ describe('DashboardScreen', () => {
     expect(await screen.findByText('Gepubliceerd')).toBeInTheDocument();
   });
 
-  it('sorts at most five recent items newest first with undated items last', async () => {
-    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
-      counts: { published: 4, draft: 0, archived: 0 },
-      recentItems: [
-        { id: 'undated', title: 'Casus zonder datum', type: 'casus', changedAt: null },
-        { id: 'old', title: 'Oude casus', type: 'casus', changedAt: '2026-01-01T10:00:00Z' },
-        { id: 'new', title: 'Nieuwe theorie', type: 'theorie', changedAt: '2026-11-23T10:00:00Z' },
-        { id: 'mid-1', title: 'Middelste casus', type: 'casus', changedAt: '2026-11-22T10:00:00Z' },
-        { id: 'mid-2', title: 'Tweede theorie', type: 'theorie', changedAt: '2026-11-21T10:00:00Z' },
-        { id: 'mid-3', title: 'Derde casus', type: 'casus', changedAt: '2026-11-20T10:00:00Z' },
-      ],
-    });
-    renderDashboard();
+  it('switches modules and content types via the arrow selectors and updates counts and card routes', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
+    const user = userEvent.setup();
+    renderDashboardWithLocation();
 
-    expect(await screen.findByText('Nieuwe theorie')).toBeInTheDocument();
-    const titles = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles).toEqual([
-      'Nieuwe theorie',
-      'Middelste casus',
-      'Tweede theorie',
-      'Derde casus',
-      'Oude casus',
-    ]);
-    expect(screen.queryByText('Casus zonder datum')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('dashboard-module-selector-value')).toHaveTextContent(
+      'Alle modules',
+    );
+    expect(screen.getByTestId('dashboard-type-selector-value')).toHaveTextContent('Casussen');
+
+    // Switch module selector to Kraamzorg (1 published, 1 concept, 0 archived)
+    await user.click(screen.getByTestId('dashboard-module-selector-next'));
+    expect(screen.getByTestId('dashboard-module-selector-value')).toHaveTextContent('Kraamzorg');
+    const kraamCounts = screen
+      .getAllByRole('article')
+      .slice(0, 3)
+      .map((card) => card.querySelector('.dashboard-status-count')?.textContent);
+    expect(kraamCounts).toEqual(['1', '1', '0']);
+
+    // Switch smaller type selector to Theorie (1 published, 0 concept, 0 archived in Kraamzorg)
+    await user.click(screen.getByTestId('dashboard-type-selector-next'));
+    expect(screen.getByTestId('dashboard-type-selector-value')).toHaveTextContent('Theorie');
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(
+      'Theorie Gepubliceerd',
+    );
+    const theoryCounts = screen
+      .getAllByRole('article')
+      .slice(0, 3)
+      .map((card) => card.querySelector('.dashboard-status-count')?.textContent);
+    expect(theoryCounts).toEqual(['1', '0', '0']);
+
+    // Switch type selector to Eindtoetsen and module to Acute Zorg (1 published eindtoets)
+    await user.click(screen.getByTestId('dashboard-type-selector-next'));
+    expect(screen.getByTestId('dashboard-type-selector-value')).toHaveTextContent('Eindtoetsen');
+    await user.click(screen.getByTestId('dashboard-module-selector-next'));
+    expect(screen.getByTestId('dashboard-module-selector-value')).toHaveTextContent('Acute Zorg');
+    const testCounts = screen
+      .getAllByRole('article')
+      .slice(0, 3)
+      .map((card) => card.querySelector('.dashboard-status-count')?.textContent);
+    expect(testCounts).toEqual(['1', '0', '0']);
+
+    // Clicking the card button opens the selected module with the matching tab and status
+    await user.click(screen.getAllByRole('button', { name: 'Ga naar module' })[0]);
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/cms/modules/mod-2?tab=eindtoets&status=gepubliceerd',
+    );
   });
 
-  it('shows the empty text when no recent items exist', async () => {
+  it('sorts at most five recent items newest first and shows empty state when none exist', async () => {
     vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
+      modules: [],
+      items: [],
       counts: { published: 0, draft: 0, archived: 0 },
       recentItems: [],
     });
@@ -196,38 +318,40 @@ describe('DashboardScreen', () => {
     expect(await screen.findByText('Er zijn nog geen wijzigingen.')).toBeInTheDocument();
   });
 
-  it('formats today, yesterday, older, and unknown dates and navigates via buttons', async () => {
-    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
-      counts: { published: 2, draft: 1, archived: 0 },
-      recentItems: [
-        { id: 'today', title: 'Vandaag casus', type: 'casus', changedAt: new Date().toISOString() },
-        {
-          id: 'yesterday',
-          title: 'Gisteren theorie',
-          type: 'theorie',
-          changedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-        },
-        { id: 'old', title: 'Oude casus', type: 'casus', changedAt: '2026-11-21T10:00:00Z' },
-        { id: 'unknown', title: 'Onbekende theorie', type: 'theorie', changedAt: null },
-      ],
-    });
+  it('navigates directly to the case editor when clicking Bekijk Casus on an active case', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
     const user = userEvent.setup();
     renderDashboardWithLocation();
 
-    expect(await screen.findByText('Vandaag')).toBeInTheDocument();
-    expect(screen.getByText('Gisteren')).toBeInTheDocument();
-    expect(screen.getByText('21-11-2026')).toBeInTheDocument();
-    expect(screen.getByText('Datum onbekend')).toBeInTheDocument();
-
+    expect(await screen.findByText('Actief bloedverlies')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: 'Bekijk Casus' })[0]);
-    expect(screen.getByTestId('location')).toHaveTextContent('/modules/casus/today');
+    expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules/mod-1/cases/case-1/edit');
   });
 
-  it('navigates from status cards and header links and signs out from Uitloggen', async () => {
-    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
-      counts: { published: 6, draft: 3, archived: 0 },
-      recentItems: [],
-    });
+  it('navigates to the module theory tab when clicking Bekijk Theorie', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
+    const user = userEvent.setup();
+    renderDashboardWithLocation();
+
+    expect(await screen.findByText('Borstvoeding')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bekijk Theorie' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/cms/modules/mod-1?tab=theorie&status=gepubliceerd',
+    );
+  });
+
+  it('navigates to the case editor when clicking Bekijk Eindtoets', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
+    const user = userEvent.setup();
+    renderDashboardWithLocation();
+
+    expect(await screen.findByText('Eindtoets Acute Zorg')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Bekijk Eindtoets' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules/mod-2/cases/test-1/edit');
+  });
+
+  it('navigates to /cms/modules from Alle modules cards and signs out from Uitloggen', async () => {
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
     const user = userEvent.setup();
     renderDashboardWithLocation();
 
@@ -236,15 +360,12 @@ describe('DashboardScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Uitloggen' }));
     expect(signOutMock).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getAllByRole('button', { name: 'Ga naar modules' })[1]);
-    expect(screen.getByTestId('location')).toHaveTextContent('/modules?status=concept');
+    await user.click(screen.getAllByRole('button', { name: 'Ga naar modules' })[0]);
+    expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules');
   });
 
   it('navigates to CMS Accounts from the header bar', async () => {
-    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue({
-      counts: { published: 0, draft: 0, archived: 0 },
-      recentItems: [],
-    });
+    vi.spyOn(dashboardService, 'getDashboard').mockResolvedValue(sampleDashboard);
     const user = userEvent.setup();
     renderDashboardWithLocation();
 

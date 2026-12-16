@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
@@ -18,6 +18,7 @@ import {
   mapModuleFormError,
   updateModule,
 } from '../services/moduleService';
+import { useUnsavedFormGuard } from '../utils/useUnsavedFormGuard';
 import {
   hasErrors,
   ModuleFormErrors,
@@ -77,8 +78,7 @@ function mergeModuleDepartment(
   if (alreadyPresent) {
     return departments;
   }
-  const fallback = extractDepartmentsFromModules([moduleData]);
-  return [...fallback, ...departments];
+  return [...extractDepartmentsFromModules([moduleData]), ...departments];
 }
 
 // Load departments for create mode, falling back to departments embedded in GET /api/cms/modules on 403 (spec 22)
@@ -108,9 +108,6 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
   const [fieldErrors, setFieldErrors] = useState<ModuleFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
-
-  const leaveTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Load initial departments (and module data in edit mode) for mount and manual retry (spec 22)
   const loadFormData = useCallback(async () => {
@@ -190,30 +187,11 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
     }
   }
 
-  // Navigate back immediately when untouched, or ask for confirmation when unsaved edits exist (spec 22)
-  function handleRequestLeave(triggerButton: HTMLButtonElement) {
-    if (isSubmitting) {
-      return;
-    }
-    if (isModuleFormDirty(values, initialValues)) {
-      leaveTriggerRef.current = triggerButton;
-      setShowUnsavedDialog(true);
-      return;
-    }
-    navigate('/cms/modules');
-  }
-
-  // Close the unsaved-changes dialog and restore focus to the button that opened it (spec 22)
-  function handleStayOnForm() {
-    setShowUnsavedDialog(false);
-    leaveTriggerRef.current?.focus();
-  }
-
-  // Discard unsaved edits and return to /cms/modules (spec 22)
-  function handleDiscardChanges() {
-    setShowUnsavedDialog(false);
-    navigate('/cms/modules');
-  }
+  const { showUnsavedDialog, requestLeave, stayOnForm, discardChanges } = useUnsavedFormGuard({
+    isDirty: isModuleFormDirty(values, initialValues),
+    isSubmitting,
+    onLeave: () => navigate('/cms/modules'),
+  });
 
   // Validate and submit POST /api/cms/modules or PUT /api/cms/modules/{id} (spec 22)
   async function handleSubmit(event: FormEvent) {
@@ -271,122 +249,103 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
 
   const heading = mode === 'edit' ? 'Module bewerken' : 'Module toevoegen';
 
-  // Keep shared CMS AppHeader identical across loading, 404, error, and ready states (spec 22)
-  const header = (
-    <AppHeader
-      variant="cms"
-      title="Modules"
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
+  // Render the inner form state body inside one shared CMS page shell
+  function renderPageBody() {
+    if (loadState === 'loading') {
+      return (
+        <div
+          data-testid="module-form-loading"
+          className="modules-loading"
+          role="status"
+          aria-label="Gegevens laden"
+        >
+          <div className="spinner" />
+          <span>Gegevens laden</span>
+        </div>
+      );
+    }
 
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="module-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div
-            data-testid="module-form-loading"
-            className="modules-loading"
-            role="status"
-            aria-label="Gegevens laden"
+    if (loadState === 'not_found') {
+      return (
+        <div data-testid="module-form-not-found" className="modules-error" role="alert">
+          <p>{loadError || 'Deze module kon niet worden gevonden.'}</p>
+          <button
+            type="button"
+            data-testid="module-form-back-button"
+            className="modules-action-button modules-action-button--primary"
+            onClick={() => navigate('/cms/modules')}
           >
-            <div className="spinner" />
-            <span>Gegevens laden</span>
-          </div>
-        </main>
-      </div>
-    );
-  }
+            Terug naar modules
+          </button>
+        </div>
+      );
+    }
 
-  if (loadState === 'not_found') {
+    if (loadState === 'error') {
+      return (
+        <div data-testid="module-form-load-error" className="modules-error" role="alert">
+          <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
+          <button
+            type="button"
+            data-testid="module-form-retry-button"
+            className="modules-action-button modules-action-button--primary"
+            onClick={() => void loadFormData()}
+          >
+            Opnieuw proberen
+          </button>
+        </div>
+      );
+    }
+
     return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="module-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div data-testid="module-form-not-found" className="modules-error" role="alert">
-            <p>{loadError || 'Deze module kon niet worden gevonden.'}</p>
-            <button
-              type="button"
-              data-testid="module-form-back-button"
-              className="modules-action-button modules-action-button--primary"
-              onClick={() => navigate('/cms/modules')}
-            >
-              Terug naar modules
-            </button>
-          </div>
-        </main>
-      </div>
+      <CmsModuleForm
+        mode={mode}
+        values={values}
+        errors={fieldErrors}
+        departments={departments}
+        isSubmitting={isSubmitting}
+        submitError={submitError}
+        onChange={handleFieldChange}
+        onCancel={requestLeave}
+        onSubmit={(event) => void handleSubmit(event)}
+      />
     );
   }
 
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="module-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div data-testid="module-form-load-error" className="modules-error" role="alert">
-            <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
-            <button
-              type="button"
-              data-testid="module-form-retry-button"
-              className="modules-action-button modules-action-button--primary"
-              onClick={() => void loadFormData()}
-            >
-              Opnieuw proberen
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
+  // Keep shared CMS AppHeader identical across loading, 404, error, and ready states (spec 22)
   return (
     <div className="modules-shell">
-      {header}
-      <main id="main-content" tabIndex={-1} className="cms-form-page">
-        <button
-          type="button"
-          data-testid="module-form-back-button"
-          className="cms-form-back-link"
-          onClick={(event) => handleRequestLeave(event.currentTarget)}
-        >
-          <span aria-hidden="true">←</span>
-          <span>Terug naar modules</span>
-        </button>
+      <AppHeader
+        variant="cms"
+        title="Modules"
+        activeSection="module"
+        onLogoClick={() => navigate('/cms')}
+        onModuleClick={() => navigate('/cms/modules')}
+        onAccountsClick={() => navigate('/cms/users')}
+        onSettingsClick={() => navigate('/leesinstellingen')}
+      />
+      <main className="cms-form-page">
+        {loadState === 'ready' ? (
+          <button
+            type="button"
+            data-testid="module-form-back-button"
+            className="cms-form-back-link"
+            onClick={(event) => requestLeave(event.currentTarget)}
+          >
+            <span aria-hidden="true">←</span>
+            <span>Terug naar modules</span>
+          </button>
+        ) : null}
 
         <h1 data-testid="module-form-heading" className="modules-title">
           {heading}
         </h1>
 
-        <CmsModuleForm
-          mode={mode}
-          values={values}
-          errors={fieldErrors}
-          departments={departments}
-          isSubmitting={isSubmitting}
-          submitError={submitError}
-          onChange={handleFieldChange}
-          onCancel={handleRequestLeave}
-          onSubmit={(event) => void handleSubmit(event)}
-        />
+        {renderPageBody()}
       </main>
 
       {showUnsavedDialog ? (
-        <UnsavedChangesDialog onStay={handleStayOnForm} onDiscard={handleDiscardChanges} />
+        <UnsavedChangesDialog onStay={stayOnForm} onDiscard={discardChanges} />
       ) : null}
     </div>
   );

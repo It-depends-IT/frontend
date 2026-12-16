@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import structuurBewerkenIcon from '../assets/icons/structuur-bewerken.svg';
 import { AppHeader } from '../components/AppHeader';
-import {
-  ClonePublishedCaseDialog,
-  DeleteStepDialog,
-  ReattachStepDialog,
-  RenameStepDialog,
-  SwapStepDialog,
-  UnlinkEdgeDialog,
-  UnsavedGraphDialog,
-} from '../components/CaseEditorActionDialogs';
-import { CaseEditorDetailsModal } from '../components/CaseEditorDetailsModal';
 import { CaseEditorFlowCanvas } from '../components/CaseEditorFlowCanvas';
+import { CaseEditorHeaderToolbar } from '../components/CaseEditorHeaderToolbar';
 import { CaseEditorMobileList } from '../components/CaseEditorMobileList';
-import { CaseEditorStepModal, StepModalContext } from '../components/CaseEditorStepModal';
+import { ActiveEditorDialog, CaseEditorModals } from '../components/CaseEditorModals';
 import { CaseStepIcon } from '../components/CaseStepIcon';
 import { useAuth } from '../context/AuthContext';
 import { hasCaseWriteAccess } from '../services/authService';
@@ -30,11 +20,7 @@ import {
   saveCmsCaseDetails,
   saveCmsCaseStructure,
 } from '../services/cmsCaseEditorService';
-import {
-  CmsItemStatus,
-  isNotFoundError,
-  setCmsCaseLocalState,
-} from '../services/cmsCasesService';
+import { isNotFoundError } from '../services/cmsCasesService';
 import {
   clearCaseEditorDraft,
   loadCaseEditorDraft,
@@ -43,24 +29,14 @@ import {
 } from '../utils/caseEditorDraftStorage';
 import {
   addBranchOrNextStep,
-  AddBranchPayload,
-  AddableStepKey,
   CaseEditorGraph,
-  deleteStep,
-  EditorNode,
   evaluatePublishReadiness,
-  getReachableNodeIds,
-  GroupedEdge,
-  hasOutgoingConnection,
-  insertStepOnEdge,
   INTRO_STEP_ID,
-  isTerminalStepKind,
-  reattachOrphanStep,
-  renameStep,
+  PublishReadiness,
   swapNonStartSteps,
-  unlinkEdge,
-  wouldCreateCycle,
 } from '../utils/caseGraph';
+import { setCmsCaseLocalState } from '../utils/caseLocalStateStorage';
+import { CmsItemStatus } from '../utils/cmsCases';
 import { useIsDesktop } from '../utils/useMediaQuery';
 
 type LoadState = 'loading' | 'ready' | 'not_found' | 'error';
@@ -71,28 +47,13 @@ type EditorLocationState = {
   notice?: string;
 } | null;
 
-// Return the Dutch badge label and modifier class for a case's publication status (spec 21)
-function getStatusBadgeConfig(status: CmsItemStatus): { label: string; className: string } {
-  if (status === 'published') {
-    return { label: 'Gepubliceerd', className: 'cms-editor-badge cms-editor-badge--published' };
-  }
-  if (status === 'archived') {
-    return { label: 'Gearchiveerd', className: 'cms-editor-badge cms-editor-badge--archived' };
-  }
-  return { label: 'Concept', className: 'cms-editor-badge cms-editor-badge--draft' };
-}
-
-// Normalize a raw API category string into INWERKEN / VERDIEPING / null for the details modal
-function normalizeCategoryCode(raw?: string | null): 'INWERKEN' | 'VERDIEPING' | null {
-  const upper = raw?.trim().toUpperCase();
-  if (upper === 'INWERKEN') {
-    return 'INWERKEN';
-  }
-  if (upper === 'VERDIEPING') {
-    return 'VERDIEPING';
-  }
-  return null;
-}
+const EMPTY_READINESS: PublishReadiness = {
+  ready: false,
+  orphanNodeIds: [],
+  unlinkedOptionCount: 0,
+  hasReachableFinish: false,
+  reasons: [],
+};
 
 // Check whether two graphs differ so unsaved-changes guards and local draft backups stay accurate
 function areGraphsDifferent(left: CaseEditorGraph | null, right: CaseEditorGraph | null): boolean {
@@ -100,6 +61,21 @@ function areGraphsDifferent(left: CaseEditorGraph | null, right: CaseEditorGraph
     return false;
   }
   return JSON.stringify(left) !== JSON.stringify(right);
+}
+
+// Build the compact read-only metadata parts shown below the case title (omitting missing fields)
+function buildMetadataParts(
+  categoryLabel: string | null,
+  estimatedStudyTime?: number | null,
+): string[] {
+  const parts: string[] = [];
+  if (categoryLabel) {
+    parts.push(categoryLabel);
+  }
+  if (typeof estimatedStudyTime === 'number' && Number.isFinite(estimatedStudyTime)) {
+    parts.push(`Geschatte tijd: ${estimatedStudyTime} min`);
+  }
+  return parts;
 }
 
 // Modular CMS case editor screen at /cms/modules/:id/cases/:caseId/edit (spec 21)
@@ -134,33 +110,15 @@ export function CmsCaseEditorScreen() {
   const [isSavingStructure, setIsSavingStructure] = useState(false);
   const [recoverableDraft, setRecoverableDraft] = useState<StoredCaseEditorDraft | null>(null);
 
-  // Modal states
-  const [stepModalCtx, setStepModalCtx] = useState<StepModalContext | null>(null);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [activeDialog, setActiveDialog] = useState<ActiveEditorDialog | null>(null);
   const [isSavingDetails, setIsSavingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [renameTarget, setRenameTarget] = useState<EditorNode | null>(null);
-  const [swapTarget, setSwapTarget] = useState<EditorNode | null>(null);
-  const [reattachTarget, setReattachTarget] = useState<EditorNode | null>(null);
-  const [unlinkTarget, setUnlinkTarget] = useState<GroupedEdge | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<EditorNode | null>(null);
-  const [showCloneDialog, setShowCloneDialog] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [cloneError, setCloneError] = useState<string | null>(null);
-  const [pendingLeaveAction, setPendingLeaveAction] = useState<'cancel' | 'back' | null>(null);
 
   const isDirty = useMemo(() => areGraphsDifferent(graph, savedGraph), [graph, savedGraph]);
   const readiness = useMemo(
-    () =>
-      graph
-        ? evaluatePublishReadiness(graph)
-        : {
-            ready: false,
-            orphanNodeIds: [],
-            unlinkedOptionCount: 0,
-            hasReachableFinish: false,
-            reasons: [],
-          },
+    () => (graph ? evaluatePublishReadiness(graph) : EMPTY_READINESS),
     [graph],
   );
 
@@ -266,21 +224,9 @@ export function CmsCaseEditorScreen() {
     setStatusNotice('Laatste wijziging ongedaan gemaakt.');
   }, [undoStack]);
 
-  const anyModalOpen = Boolean(
-    stepModalCtx ||
-      showDetailsModal ||
-      renameTarget ||
-      swapTarget ||
-      reattachTarget ||
-      unlinkTarget ||
-      deleteTarget ||
-      showCloneDialog ||
-      pendingLeaveAction,
-  );
-
   // Bind Ctrl+Z / Cmd+Z to undo while in structure edit mode with no dialog open (spec 21)
   useEffect(() => {
-    if (!isEditMode || anyModalOpen) {
+    if (!isEditMode || activeDialog !== null) {
       return;
     }
     function handleKeyDown(event: KeyboardEvent) {
@@ -291,7 +237,9 @@ export function CmsCaseEditorScreen() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anyModalOpen, handleUndo, isEditMode]);
+  }, [activeDialog, handleUndo, isEditMode]);
+
+  const backToOverviewPath = moduleId ? `/cms/modules/${moduleId}` : '/cms/modules';
 
   // Persist structure edits to the CMS API and return to view mode on success (spec 21)
   async function handleSaveStructure(navigateBackAfter = false) {
@@ -320,18 +268,18 @@ export function CmsCaseEditorScreen() {
       setSelectedNodeId(null);
       setSelectedEdgeKey(null);
       setIsEditMode(false);
-      setPendingLeaveAction(null);
+      setActiveDialog(null);
       if (caseId) {
         clearCaseEditorDraft(caseId);
       }
 
       if (navigateBackAfter) {
-        navigate(moduleId ? `/cms/modules/${moduleId}` : '/cms/modules');
+        navigate(backToOverviewPath);
       } else {
         setStatusNotice('Structuur opgeslagen.');
       }
     } catch (err) {
-      setPendingLeaveAction(null);
+      setActiveDialog(null);
       setSaveError(mapCaseEditorError(err));
     } finally {
       setIsSavingStructure(false);
@@ -348,13 +296,13 @@ export function CmsCaseEditorScreen() {
     setSelectedEdgeKey(null);
     setSaveError(null);
     setIsEditMode(false);
-    setPendingLeaveAction(null);
+    setActiveDialog(null);
     if (caseId) {
       clearCaseEditorDraft(caseId);
     }
 
     if (navigateBackAfter) {
-      navigate(moduleId ? `/cms/modules/${moduleId}` : '/cms/modules');
+      navigate(backToOverviewPath);
     } else {
       setStatusNotice('Wijzigingen verworpen.');
     }
@@ -378,7 +326,7 @@ export function CmsCaseEditorScreen() {
         nextSortIndex,
       });
 
-      setShowCloneDialog(false);
+      setActiveDialog(null);
       navigate(`/cms/modules/${moduleId}/cases/${cloned.newCase.uuid}/edit`, {
         replace: true,
         state: {
@@ -409,7 +357,7 @@ export function CmsCaseEditorScreen() {
       setCaseData(result.caseData);
       setCaseStatus(result.caseStatus);
       setCaseCategoryLabel(result.caseCategoryLabel);
-      setShowDetailsModal(false);
+      setActiveDialog(null);
       setStatusNotice(
         justPublished
           ? `"${details.name}" is opgeslagen en gepubliceerd.`
@@ -430,365 +378,126 @@ export function CmsCaseEditorScreen() {
     if (caseStatus === 'draft') {
       setCmsCaseLocalState(caseId, { status: 'draft', version: caseVersion });
     }
-    navigate(`/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(targetStepId)}`);
+    navigate(
+      `/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(targetStepId)}`,
+    );
   }
 
-  // Keep shared CMS AppHeader identical across loading, 404, error, and ready states (spec 21)
   const headerTitle = moduleTitle ? `Module - ${moduleTitle}` : 'Module';
-  const header = (
-    <AppHeader
-      variant="cms"
-      title={headerTitle}
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
+  const displayCaseTitle = caseData?.name?.trim() || 'Naamloze casus';
 
-  const backToOverviewPath = moduleId ? `/cms/modules/${moduleId}` : '/cms/modules';
+  // Render the inner page content for loading, error, 404, or ready states inside one shared shell
+  function renderMainContent() {
+    if (loadState === 'loading') {
+      return (
+        <div
+          data-testid="cms-editor-loading"
+          className="modules-loading"
+          role="status"
+          aria-label="Casus laden"
+        >
+          <div className="spinner" />
+          <span>Casus laden</span>
+        </div>
+      );
+    }
 
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-editor-page">
-          <div
-            data-testid="cms-editor-loading"
-            className="modules-loading"
-            role="status"
-            aria-label="Casus laden"
-          >
-            <div className="spinner" />
-            <span>Casus laden</span>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-editor-page">
-          <div data-testid="cms-editor-error" className="modules-error" role="alert">
-            <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
-            <button
-              type="button"
-              data-testid="cms-editor-retry-button"
-              className="cms-editor-btn cms-editor-btn--primary"
-              onClick={() => void loadEditorData()}
-            >
-              Opnieuw proberen
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loadState === 'not_found' || !caseData || !graph) {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-editor-page">
-          <div data-testid="cms-editor-not-found" className="modules-error" role="alert">
-            <p>{loadError || 'Deze casus kon niet worden gevonden.'}</p>
-            <button
-              type="button"
-              data-testid="cms-editor-not-found-back"
-              className="cms-editor-btn cms-editor-btn--primary"
-              onClick={() => navigate(backToOverviewPath)}
-            >
-              Terug naar overzicht
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  const displayCaseTitle = caseData.name?.trim() || 'Naamloze casus';
-  const statusBadge = getStatusBadgeConfig(caseStatus);
-  const metadataParts: string[] = [];
-  if (caseCategoryLabel) {
-    metadataParts.push(caseCategoryLabel);
-  }
-  if (
-    typeof caseData.estimated_study_time === 'number' &&
-    Number.isFinite(caseData.estimated_study_time)
-  ) {
-    metadataParts.push(`Geschatte tijd: ${caseData.estimated_study_time} min`);
-  }
-
-  // Compute eligible parent candidates for ReattachStepDialog (reachable, non-terminal, cycle-free)
-  const reachableIds = getReachableNodeIds(graph);
-  const reattachCandidates = reattachTarget
-    ? graph.nodes.filter((candidate) => {
-        if (
-          candidate.id === reattachTarget.id ||
-          !reachableIds.has(candidate.id) ||
-          isTerminalStepKind(candidate.kind)
-        ) {
-          return false;
-        }
-        if (candidate.isStart && isTerminalStepKind(reattachTarget.kind)) {
-          return false;
-        }
-        if (!candidate.isBranching && hasOutgoingConnection(graph, candidate.id)) {
-          return false;
-        }
-        return !wouldCreateCycle(graph, candidate.id, reattachTarget.id);
-      })
-    : [];
-
-  const swapCandidates = swapTarget
-    ? graph.nodes.filter((candidate) => !candidate.isStart && candidate.id !== swapTarget.id)
-    : [];
-
-  const unlinkFromNode = unlinkTarget
-    ? graph.nodes.find((node) => node.id === unlinkTarget.fromId)
-    : undefined;
-  const unlinkToNode = unlinkTarget
-    ? graph.nodes.find((node) => node.id === unlinkTarget.toId)
-    : undefined;
-
-  return (
-    <div className="modules-shell">
-      {header}
-      <main id="main-content" tabIndex={-1} className="cms-editor-page">
-        <div className="cms-editor-top-row">
-          <div className="cms-editor-title-block">
-            <div className="cms-editor-title-line">
-              <h1 data-testid="cms-editor-title" className="cms-editor-title">
-                {displayCaseTitle}
-              </h1>
-              <span data-testid="cms-editor-status-badge" className={statusBadge.className}>
-                {statusBadge.label}
-              </span>
-              {caseVersion > 1 ? (
-                <span
-                  data-testid="cms-editor-version-badge"
-                  className="cms-editor-badge cms-editor-badge--version"
-                >
-                  v{caseVersion}
-                </span>
-              ) : null}
-            </div>
-            {metadataParts.length > 0 ? (
-              <p data-testid="cms-editor-meta-line" className="cms-editor-meta-line">
-                {metadataParts.join(' · ')}
-              </p>
-            ) : null}
-          </div>
-
+    if (loadState === 'error') {
+      return (
+        <div data-testid="cms-editor-error" className="modules-error" role="alert">
+          <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
           <button
             type="button"
-            data-testid="cms-editor-back-button"
-            className="cms-editor-back-button"
-            onClick={() => {
-              if (isEditMode && isDirty) {
-                setPendingLeaveAction('back');
-              } else {
-                navigate(backToOverviewPath);
-              }
-            }}
+            data-testid="cms-editor-retry-button"
+            className="cms-editor-btn cms-editor-btn--primary"
+            onClick={() => void loadEditorData()}
           >
-            Ga terug
+            Opnieuw proberen
           </button>
         </div>
+      );
+    }
 
-        {caseStatus === 'archived' ? (
-          <div
-            data-testid="cms-editor-archived-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--archived"
+    if (loadState === 'not_found' || !caseData || !graph) {
+      return (
+        <div data-testid="cms-editor-not-found" className="modules-error" role="alert">
+          <p>{loadError || 'Deze casus kon niet worden gevonden.'}</p>
+          <button
+            type="button"
+            data-testid="cms-editor-not-found-back"
+            className="cms-editor-btn cms-editor-btn--primary"
+            onClick={() => navigate(backToOverviewPath)}
           >
-            Deze casus is gearchiveerd en kan niet worden bewerkt.
-          </div>
-        ) : canWriteCases ? (
-          <div className="cms-editor-toolbar" data-testid="cms-editor-toolbar">
-            <div className="cms-editor-toolbar-group">
-              {!isEditMode ? (
-                <>
-                  <button
-                    type="button"
-                    data-testid="cms-editor-edit-structure-button"
-                    className="cms-editor-btn cms-editor-btn--outline"
-                    onClick={() => {
-                      if (caseStatus === 'published') {
-                        setCloneError(null);
-                        setShowCloneDialog(true);
-                      } else {
-                        setStatusNotice(null);
-                        setSaveError(null);
-                        setIsEditMode(true);
-                      }
-                    }}
-                  >
-                    <img
-                      src={structuurBewerkenIcon}
-                      alt=""
-                      aria-hidden="true"
-                      className="cms-editor-btn-icon"
-                    />
-                    <span>Structuur bewerken</span>
-                  </button>
+            Terug naar overzicht
+          </button>
+        </div>
+      );
+    }
 
-                  <button
-                    type="button"
-                    data-testid="cms-editor-edit-details-button"
-                    className="cms-editor-btn cms-editor-btn--outline"
-                    onClick={() => {
-                      setDetailsError(null);
-                      setShowDetailsModal(true);
-                    }}
-                  >
-                    Gegevens bewerken
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    data-testid="cms-editor-save-button"
-                    disabled={isSavingStructure}
-                    className="cms-editor-btn cms-editor-btn--primary"
-                    onClick={() => void handleSaveStructure(false)}
-                  >
-                    {isSavingStructure ? 'Opslaan...' : 'Wijzigingen opslaan'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="cms-editor-cancel-button"
-                    disabled={isSavingStructure}
-                    className="cms-editor-btn cms-editor-btn--outline"
-                    onClick={() => {
-                      if (isDirty) {
-                        setPendingLeaveAction('cancel');
-                      } else {
-                        setIsEditMode(false);
-                        setSelectedNodeId(null);
-                        setSelectedEdgeKey(null);
-                      }
-                    }}
-                  >
-                    Annuleren
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="cms-editor-undo-button"
-                    disabled={undoStack.length === 0 || isSavingStructure}
-                    className="cms-editor-btn cms-editor-btn--outline"
-                    onClick={handleUndo}
-                  >
-                    Ongedaan maken
-                  </button>
-                </>
-              )}
-            </div>
-
-            {isEditMode ? (
-              <div className="cms-editor-toolbar-group">
-                <span
-                  data-testid="cms-editor-readiness-pill"
-                  className={`cms-editor-readiness ${readiness.ready ? 'cms-editor-readiness--ready' : 'cms-editor-readiness--incomplete'}`}
-                >
-                  {readiness.ready
-                    ? 'Structuur compleet'
-                    : `Voor publicatie nodig: ${readiness.reasons.join(', ')}`}
-                </span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {recoverableDraft ? (
-          <div
-            data-testid="cms-editor-draft-recovery-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--warning"
-          >
-            <span>Er is een niet-opgeslagen lokaal concept gevonden voor deze casus.</span>
-            <div className="cms-editor-banner-actions">
-              <button
-                type="button"
-                data-testid="cms-editor-restore-draft-button"
-                className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--primary"
-                onClick={() => {
-                  setGraph(recoverableDraft.graph);
-                  setIsEditMode(true);
-                  setRecoverableDraft(null);
-                  setStatusNotice('Lokaal concept hersteld.');
-                }}
-              >
-                Herstellen
-              </button>
-              <button
-                type="button"
-                data-testid="cms-editor-discard-draft-button"
-                className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-                onClick={() => {
-                  if (caseId) {
-                    clearCaseEditorDraft(caseId);
-                  }
-                  setRecoverableDraft(null);
-                }}
-              >
-                Verwerpen
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {saveError ? (
-          <div data-testid="cms-editor-save-error" role="alert" className="alert-error">
-            {saveError}
-          </div>
-        ) : null}
-
-        {readiness.orphanNodeIds.length > 0 || readiness.unlinkedOptionCount > 0 ? (
-          <div
-            data-testid="cms-editor-orphan-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--warning"
-          >
-            <span>
-              Nog niet compleet:{' '}
-              {[
-                readiness.orphanNodeIds.length > 0
-                  ? `${readiness.orphanNodeIds.length} losgekoppelde ${readiness.orphanNodeIds.length === 1 ? 'stap' : 'stappen'}`
-                  : null,
-                readiness.unlinkedOptionCount > 0
-                  ? `${readiness.unlinkedOptionCount} niet-gekoppelde ${readiness.unlinkedOptionCount === 1 ? 'antwoordoptie' : 'antwoordopties'}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' en ')}
-              .
-            </span>
-          </div>
-        ) : null}
-
-        {statusNotice ? (
-          <div
-            data-testid="cms-editor-status-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--info"
-          >
-            <span>{statusNotice}</span>
-            <button
-              type="button"
-              data-testid="cms-editor-dismiss-status"
-              className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-              onClick={() => setStatusNotice(null)}
-            >
-              Sluiten
-            </button>
-          </div>
-        ) : null}
+    return (
+      <>
+        <CaseEditorHeaderToolbar
+          displayCaseTitle={displayCaseTitle}
+          caseStatus={caseStatus}
+          caseVersion={caseVersion}
+          metadataParts={buildMetadataParts(caseCategoryLabel, caseData.estimated_study_time)}
+          canWriteCases={canWriteCases}
+          isEditMode={isEditMode}
+          isSavingStructure={isSavingStructure}
+          canUndo={undoStack.length > 0}
+          readiness={readiness}
+          recoverableDraft={recoverableDraft}
+          saveError={saveError}
+          statusNotice={statusNotice}
+          onBackClick={() => {
+            if (isEditMode && isDirty) {
+              setActiveDialog({ kind: 'unsaved', action: 'back' });
+            } else {
+              navigate(backToOverviewPath);
+            }
+          }}
+          onStartEditStructure={() => {
+            if (caseStatus === 'published') {
+              setCloneError(null);
+              setActiveDialog({ kind: 'clone' });
+            } else {
+              setStatusNotice(null);
+              setSaveError(null);
+              setIsEditMode(true);
+            }
+          }}
+          onOpenDetails={() => {
+            setDetailsError(null);
+            setActiveDialog({ kind: 'details' });
+          }}
+          onSaveStructure={() => void handleSaveStructure(false)}
+          onCancelEdit={() => {
+            if (isDirty) {
+              setActiveDialog({ kind: 'unsaved', action: 'cancel' });
+            } else {
+              setIsEditMode(false);
+              setSelectedNodeId(null);
+              setSelectedEdgeKey(null);
+            }
+          }}
+          onUndo={handleUndo}
+          onRestoreDraft={() => {
+            if (!recoverableDraft) {
+              return;
+            }
+            setGraph(recoverableDraft.graph);
+            setIsEditMode(true);
+            setRecoverableDraft(null);
+            setStatusNotice('Lokaal concept hersteld.');
+          }}
+          onDiscardDraft={() => {
+            if (caseId) {
+              clearCaseEditorDraft(caseId);
+            }
+            setRecoverableDraft(null);
+          }}
+          onDismissStatus={() => setStatusNotice(null)}
+        />
 
         {/* Spec 21 / 23: Fixed Introductie card alone; clicking in view mode opens the Introductie content editor */}
         <div className="cms-editor-intro-row">
@@ -830,16 +539,21 @@ export function CmsCaseEditorScreen() {
               commitGraphMutation(swapped, 'Stappen van plaats gewisseld.');
               setSelectedNodeId(idA);
             }}
-            onRequestReattach={setReattachTarget}
-            onRequestRename={setRenameTarget}
-            onRequestSwap={setSwapTarget}
-            onRequestAddBranch={(node) => setStepModalCtx({ kind: 'branch', fromId: node.id })}
-            onRequestDelete={setDeleteTarget}
+            onRequestReattach={(node) => setActiveDialog({ kind: 'reattach', node })}
+            onRequestRename={(node) => setActiveDialog({ kind: 'rename', node })}
+            onRequestSwap={(node) => setActiveDialog({ kind: 'swap', node })}
+            onRequestAddBranch={(node) =>
+              setActiveDialog({ kind: 'step', context: { kind: 'branch', fromId: node.id } })
+            }
+            onRequestDelete={(node) => setActiveDialog({ kind: 'delete', node })}
             onRequestInsertOnEdge={(edge) => {
               setSelectedEdgeKey(null);
-              setStepModalCtx({ kind: 'edge', fromId: edge.fromId, toId: edge.toId });
+              setActiveDialog({
+                kind: 'step',
+                context: { kind: 'edge', fromId: edge.fromId, toId: edge.toId },
+              });
             }}
-            onRequestUnlinkEdge={setUnlinkTarget}
+            onRequestUnlinkEdge={(edge) => setActiveDialog({ kind: 'unlink', edge })}
             onAlignNotice={() => setStatusNotice('Stappen automatisch uitgelijnd.')}
           />
         ) : (
@@ -849,169 +563,62 @@ export function CmsCaseEditorScreen() {
             selectedNodeId={selectedNodeId}
             onSelectNode={setSelectedNodeId}
             onViewNodeClick={(node) => openStepEditor(node.id)}
-            onRequestReattach={setReattachTarget}
-            onRequestRename={setRenameTarget}
-            onRequestSwap={setSwapTarget}
-            onRequestAddBranch={(node) => setStepModalCtx({ kind: 'branch', fromId: node.id })}
-            onRequestDelete={setDeleteTarget}
-            onRequestInsertOnEdge={(edge) =>
-              setStepModalCtx({ kind: 'edge', fromId: edge.fromId, toId: edge.toId })
+            onRequestReattach={(node) => setActiveDialog({ kind: 'reattach', node })}
+            onRequestRename={(node) => setActiveDialog({ kind: 'rename', node })}
+            onRequestSwap={(node) => setActiveDialog({ kind: 'swap', node })}
+            onRequestAddBranch={(node) =>
+              setActiveDialog({ kind: 'step', context: { kind: 'branch', fromId: node.id } })
             }
-            onRequestUnlinkEdge={setUnlinkTarget}
+            onRequestDelete={(node) => setActiveDialog({ kind: 'delete', node })}
+            onRequestInsertOnEdge={(edge) =>
+              setActiveDialog({
+                kind: 'step',
+                context: { kind: 'edge', fromId: edge.fromId, toId: edge.toId },
+              })
+            }
+            onRequestUnlinkEdge={(edge) => setActiveDialog({ kind: 'unlink', edge })}
           />
         )}
-      </main>
+      </>
+    );
+  }
 
-      {stepModalCtx ? (
-        <CaseEditorStepModal
-          context={stepModalCtx}
+  // Keep shared CMS AppHeader identical across loading, 404, error, and ready states (spec 21)
+  return (
+    <div className="modules-shell">
+      <AppHeader
+        variant="cms"
+        title={headerTitle}
+        activeSection="module"
+        onLogoClick={() => navigate('/cms')}
+        onModuleClick={() => navigate('/cms/modules')}
+        onAccountsClick={() => navigate('/cms/users')}
+        onSettingsClick={() => navigate('/leesinstellingen')}
+      />
+      <main className="cms-editor-page">{renderMainContent()}</main>
+
+      {loadState === 'ready' && caseData && graph ? (
+        <CaseEditorModals
+          activeDialog={activeDialog}
           graph={graph}
-          onCancel={() => setStepModalCtx(null)}
-          onConfirmInsert={(stepKey: Exclude<AddableStepKey, 'FINISH' | 'RETRY'>) => {
-            if (stepModalCtx.kind !== 'edge') {
-              return;
-            }
-            const res = insertStepOnEdge(graph, stepModalCtx.fromId, stepModalCtx.toId, stepKey);
-            commitGraphMutation(res.graph, 'Stap tussengevoegd.');
-            setSelectedNodeId(res.createdNodeId);
-            setStepModalCtx(null);
-          }}
-          onConfirmBranch={(payload: AddBranchPayload) => {
-            if (stepModalCtx.kind !== 'branch') {
-              return;
-            }
-            const res = addBranchOrNextStep(graph, stepModalCtx.fromId, payload);
-            if (res.targetNodeId) {
-              commitGraphMutation(
-                res.graph,
-                payload.mode === 'new' ? 'Stap toegevoegd.' : 'Koppeling toegevoegd.',
-              );
-              setSelectedNodeId(res.targetNodeId);
-            }
-            setStepModalCtx(null);
-          }}
-        />
-      ) : null}
-
-      {showDetailsModal ? (
-        <CaseEditorDetailsModal
-          initialName={displayCaseTitle}
-          initialCategory={normalizeCategoryCode(caseData.category)}
-          initialEstimatedStudyTime={
-            typeof caseData.estimated_study_time === 'number'
-              ? caseData.estimated_study_time
-              : null
-          }
+          caseData={caseData}
+          displayCaseTitle={displayCaseTitle}
           caseStatus={caseStatus}
+          caseVersion={caseVersion}
           readiness={readiness}
-          isSaving={isSavingDetails}
-          errorMessage={detailsError}
-          onCancel={() => setShowDetailsModal(false)}
-          onSave={(details) => void handleSaveDetails(details)}
-        />
-      ) : null}
-
-      {renameTarget ? (
-        <RenameStepDialog
-          node={renameTarget}
-          onCancel={() => setRenameTarget(null)}
-          onConfirm={(nextTitle) => {
-            commitGraphMutation(
-              renameStep(graph, renameTarget.id, nextTitle),
-              `Stap hernoemd naar "${nextTitle}".`,
-            );
-            setRenameTarget(null);
-          }}
-        />
-      ) : null}
-
-      {swapTarget ? (
-        <SwapStepDialog
-          sourceNode={swapTarget}
-          candidates={swapCandidates}
-          onCancel={() => setSwapTarget(null)}
-          onConfirm={(targetId) => {
-            commitGraphMutation(
-              swapNonStartSteps(graph, swapTarget.id, targetId),
-              'Stappen van plaats gewisseld.',
-            );
-            setSwapTarget(null);
-          }}
-        />
-      ) : null}
-
-      {reattachTarget ? (
-        <ReattachStepDialog
-          orphanNode={reattachTarget}
-          candidates={reattachCandidates}
-          onCancel={() => setReattachTarget(null)}
-          onConfirm={(parentId) => {
-            commitGraphMutation(
-              reattachOrphanStep(graph, reattachTarget.id, parentId),
-              'Stap opnieuw gekoppeld.',
-            );
-            setReattachTarget(null);
-          }}
-        />
-      ) : null}
-
-      {unlinkTarget && unlinkFromNode && unlinkToNode ? (
-        <UnlinkEdgeDialog
-          edge={unlinkTarget}
-          fromNode={unlinkFromNode}
-          toNode={unlinkToNode}
-          onCancel={() => setUnlinkTarget(null)}
-          onConfirm={(optionIdOrAll) => {
-            commitGraphMutation(
-              unlinkEdge(graph, unlinkTarget.fromId, unlinkTarget.toId, optionIdOrAll),
-              unlinkFromNode.isBranching
-                ? 'Verbinding losgemaakt. De geschreven antwoordtekst is bewaard gebleven.'
-                : 'Verbinding verwijderd.',
-            );
-            setSelectedEdgeKey(null);
-            setUnlinkTarget(null);
-          }}
-        />
-      ) : null}
-
-      {deleteTarget ? (
-        <DeleteStepDialog
-          node={deleteTarget}
-          hasSingleOutgoing={
-            !deleteTarget.isBranching && hasOutgoingConnection(graph, deleteTarget.id)
-          }
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={() => {
-            commitGraphMutation(
-              deleteStep(graph, deleteTarget.id),
-              deleteTarget.isBranching
-                ? `"${deleteTarget.title}" verwijderd. Vervolgstappen zijn losgekoppeld en blijven beschikbaar.`
-                : `"${deleteTarget.title}" verwijderd.`,
-            );
-            setSelectedNodeId(null);
-            setSelectedEdgeKey(null);
-            setDeleteTarget(null);
-          }}
-        />
-      ) : null}
-
-      {showCloneDialog ? (
-        <ClonePublishedCaseDialog
-          caseTitle={displayCaseTitle}
-          nextVersion={caseVersion + 1}
+          isSavingStructure={isSavingStructure}
+          isSavingDetails={isSavingDetails}
+          detailsError={detailsError}
           isCloning={isCloning}
-          errorMessage={cloneError}
-          onCancel={() => setShowCloneDialog(false)}
-          onConfirm={() => void handleConfirmClone()}
-        />
-      ) : null}
-
-      {pendingLeaveAction ? (
-        <UnsavedGraphDialog
-          isSaving={isSavingStructure}
-          onStay={() => setPendingLeaveAction(null)}
-          onDiscard={() => handleDiscardChanges(pendingLeaveAction === 'back')}
-          onSave={() => void handleSaveStructure(pendingLeaveAction === 'back')}
+          cloneError={cloneError}
+          onClose={() => setActiveDialog(null)}
+          onCommitMutation={commitGraphMutation}
+          onSelectNode={setSelectedNodeId}
+          onSelectEdge={setSelectedEdgeKey}
+          onSaveDetails={(details) => void handleSaveDetails(details)}
+          onConfirmClone={() => void handleConfirmClone()}
+          onDiscardChanges={handleDiscardChanges}
+          onSaveStructure={(navigateBackAfter) => void handleSaveStructure(navigateBackAfter)}
         />
       ) : null}
     </div>

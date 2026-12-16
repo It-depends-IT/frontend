@@ -1,19 +1,31 @@
+import {
+  computeDashboardCounts,
+  DashboardCounts,
+  DashboardItem,
+  DashboardModuleSummary,
+  DashboardRecentItem,
+  DashboardStatusBucket,
+  getMostRecentItems,
+  MAX_RECENT_ITEMS,
+  sortRecentItems,
+} from '../utils/dashboard';
 import { apiRequest } from './apiClient';
+import { CmsModuleDto, getModuleDisplayTitle } from './moduleService';
 
-export type DashboardCounts = {
-  published: number;
-  draft: number;
-  archived: number;
-};
-
-export type DashboardRecentItem = {
-  id: string;
-  title: string;
-  type: 'casus' | 'theorie';
-  changedAt: string | null;
-};
+export type {
+  DashboardContentType,
+  DashboardCounts,
+  DashboardItem,
+  DashboardModuleSummary,
+  DashboardRecentItem,
+  DashboardStatusBucket,
+  DashboardStatusParam,
+} from '../utils/dashboard';
+export { computeDashboardCounts, getMostRecentItems, MAX_RECENT_ITEMS, sortRecentItems };
 
 export type DashboardResponse = {
+  modules: DashboardModuleSummary[];
+  items: DashboardItem[];
   counts: DashboardCounts;
   recentItems: DashboardRecentItem[];
 };
@@ -27,9 +39,9 @@ export type CmsCaseDto = {
   description?: string | null;
   type?: CmsCaseType;
   sort_index?: number;
-  // Optional fields for future backend support once publication status and timestamps are added.
   status?: string | null;
   publish_status?: string | null;
+  created_at?: string | null;
   updated_at?: string | null;
   changed_at?: string | null;
 };
@@ -40,28 +52,44 @@ export type CmsTheoryDto = {
   name?: string | null;
   description?: string | null;
   sort_index?: number;
-  // Optional fields for future backend support once modification timestamps are added.
+  status?: string | null;
+  publish_status?: string | null;
+  created_at?: string | null;
   updated_at?: string | null;
   changed_at?: string | null;
 };
 
-// Map optional publication status values from the CMS API to dashboard buckets.
-// Current CMS CaseDto has no publication status field yet, so undated/statusless cases count as published.
-function resolveCaseStatusBucket(item: CmsCaseDto): keyof DashboardCounts {
-  const rawStatus = (item.publish_status ?? item.status ?? '').trim().toUpperCase();
-
-  if (rawStatus === 'DRAFT' || rawStatus === 'CONCEPT') {
-    return 'draft';
-  }
-  if (rawStatus === 'ARCHIVED' || rawStatus === 'GEARCHIVEERD') {
-    return 'archived';
-  }
-  return 'published';
+// Normalize Go nullable JSON slices (null for empty lists) into a safe array.
+function toArray<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
 }
 
-// Read the first non-empty modification timestamp if the backend supplies one.
-function extractChangedAt(item: { updated_at?: string | null; changed_at?: string | null }): string | null {
-  const rawDate = item.updated_at ?? item.changed_at;
+// Map CMS publication status strings (PUBLISHED, CONCEPT, ARCHIVED) to dashboard buckets.
+function resolveStatusBucket(
+  item: { status?: string | null; publish_status?: string | null },
+  fallback: DashboardStatusBucket = 'published',
+): DashboardStatusBucket {
+  const rawStatus = (item.publish_status ?? item.status ?? '').trim().toUpperCase();
+
+  if (rawStatus === 'CONCEPT' || rawStatus === 'DRAFT') {
+    return 'draft';
+  }
+  if (rawStatus === 'ARCHIVED' || rawStatus === 'GEARCHIVEERD' || rawStatus === 'DELETED') {
+    return 'archived';
+  }
+  if (rawStatus === 'PUBLISHED' || rawStatus === 'GEPUBLICEERD') {
+    return 'published';
+  }
+  return fallback;
+}
+
+// Read the most relevant backend timestamp (updated_at, changed_at, or created_at fallback).
+function extractChangedAt(item: {
+  updated_at?: string | null;
+  changed_at?: string | null;
+  created_at?: string | null;
+}): string | null {
+  const rawDate = item.updated_at ?? item.changed_at ?? item.created_at;
   if (!rawDate) {
     return null;
   }
@@ -69,93 +97,92 @@ function extractChangedAt(item: { updated_at?: string | null; changed_at?: strin
   return trimmed.length > 0 ? trimmed : null;
 }
 
-// Parse an ISO timestamp for sorting, returning null when the date is missing or invalid.
-function parseTimestamp(changedAt: string | null): number | null {
-  if (!changedAt) {
-    return null;
+// Merge active and archived DTO lists by UUID so items are never double-counted.
+function mergeUniqueByUuid<T extends { uuid: string; status?: string | null }>(
+  activeItems: T[],
+  archivedItems: T[],
+): T[] {
+  const byUuid = new Map<string, T>();
+
+  for (const item of activeItems) {
+    byUuid.set(item.uuid, item);
   }
-  const value = new Date(changedAt).getTime();
-  return Number.isNaN(value) ? null : value;
+  for (const item of archivedItems) {
+    if (!byUuid.has(item.uuid)) {
+      byUuid.set(item.uuid, { ...item, status: item.status ?? 'ARCHIVED' });
+    }
+  }
+
+  return Array.from(byUuid.values());
 }
 
-export const MAX_RECENT_ITEMS = 5;
-
-// Spec 012: sort newest dated items first and place undated items after them in stable order.
-export function sortRecentItems(items: DashboardRecentItem[]): DashboardRecentItem[] {
-  return [...items].sort((left, right) => {
-    const leftTime = parseTimestamp(left.changedAt);
-    const rightTime = parseTimestamp(right.changedAt);
-
-    if (leftTime !== null && rightTime !== null) {
-      return rightTime - leftTime;
-    }
-    if (leftTime !== null) {
-      return -1;
-    }
-    if (rightTime !== null) {
-      return 1;
-    }
-    return 0;
-  });
-}
-
-// Keep only the newest items up to the limit so any newer change drops the oldest item from the list.
-export function getMostRecentItems(
-  items: DashboardRecentItem[],
-  limit = MAX_RECENT_ITEMS,
-): DashboardRecentItem[] {
-  return sortRecentItems(items).slice(0, limit);
-}
-
-// Fetch cases and theories from the CMS API and build one dashboard payload so loading stays unified.
+// Fetch modules, active/archived cases (and final tests), and active/archived theories in parallel.
 export async function getDashboard(token?: string): Promise<DashboardResponse> {
-  const [cmsCases, cmsTheories] = await Promise.all([
-    apiRequest<CmsCaseDto[]>('/api/cms/cases', {
+  const [
+    rawModules,
+    rawActiveCases,
+    rawArchivedCases,
+    rawActiveTheories,
+    rawArchivedTheories,
+  ] = await Promise.all([
+    apiRequest<CmsModuleDto[] | null>('/api/cms/modules', {
       method: 'GET',
       token,
     }),
-    apiRequest<CmsTheoryDto[]>('/api/cms/theories', {
+    apiRequest<CmsCaseDto[] | null>('/api/cms/cases', {
+      method: 'GET',
+      token,
+    }),
+    apiRequest<CmsCaseDto[] | null>('/api/cms/cases?status=ARCHIVED', {
+      method: 'GET',
+      token,
+    }),
+    apiRequest<CmsTheoryDto[] | null>('/api/cms/theories', {
+      method: 'GET',
+      token,
+    }),
+    apiRequest<CmsTheoryDto[] | null>('/api/cms/theories?status=ARCHIVED', {
       method: 'GET',
       token,
     }),
   ]);
 
-  // Spec 012: counts and recent case rows include Casussen only, excluding TEST (Eindtoets) entries.
-  const onlyCases = cmsCases.filter((item) => !item.type || item.type === 'CASE');
+  const modules: DashboardModuleSummary[] = toArray(rawModules).map((module) => ({
+    uuid: module.uuid,
+    title: getModuleDisplayTitle(module),
+  }));
 
-  const counts: DashboardCounts = {
-    published: 0,
-    draft: 0,
-    archived: 0,
-  };
+  const allCases = mergeUniqueByUuid(toArray(rawActiveCases), toArray(rawArchivedCases));
+  const allTheories = mergeUniqueByUuid(toArray(rawActiveTheories), toArray(rawArchivedTheories));
 
-  for (const item of onlyCases) {
-    const bucket = resolveCaseStatusBucket(item);
-    counts[bucket] += 1;
-  }
-
-  const caseRecentItems: DashboardRecentItem[] = onlyCases.map((item) => {
-    const title = item.name?.trim() || 'Naamloze casus';
+  const caseItems: DashboardItem[] = allCases.map((item) => {
+    const isFinalTest = item.type === 'TEST';
+    const fallbackTitle = isFinalTest ? 'Naamloze eindtoets' : 'Naamloze casus';
     return {
       id: item.uuid,
-      title,
-      type: 'casus',
+      moduleUuid: item.module_uuid,
+      title: item.name?.trim() || fallbackTitle,
+      type: isFinalTest ? 'eindtoets' : 'casus',
+      status: resolveStatusBucket(item),
       changedAt: extractChangedAt(item),
     };
   });
 
-  const theoryRecentItems: DashboardRecentItem[] = cmsTheories.map((item) => {
-    const title = item.name?.trim() || 'Naamloze theorie';
-    return {
-      id: item.uuid,
-      title,
-      type: 'theorie',
-      changedAt: extractChangedAt(item),
-    };
-  });
+  const theoryItems: DashboardItem[] = allTheories.map((item) => ({
+    id: item.uuid,
+    moduleUuid: item.module_uuid,
+    title: item.name?.trim() || 'Naamloze theorie',
+    type: 'theorie',
+    status: resolveStatusBucket(item),
+    changedAt: extractChangedAt(item),
+  }));
+
+  const items = [...caseItems, ...theoryItems];
 
   return {
-    counts,
-    recentItems: getMostRecentItems([...caseRecentItems, ...theoryRecentItems]),
+    modules,
+    items,
+    counts: computeDashboardCounts(items, null, 'casus'),
+    recentItems: getMostRecentItems(items),
   };
 }

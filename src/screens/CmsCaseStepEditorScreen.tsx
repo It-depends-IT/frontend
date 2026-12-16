@@ -6,7 +6,10 @@ import {
   ClonePublishedCaseDialog,
   UnsavedGraphDialog,
 } from '../components/CaseEditorActionDialogs';
-import { CaseStepIcon } from '../components/CaseStepIcon';
+import {
+  StepEditorBanners,
+  StepEditorStickyBar,
+} from '../components/StepEditorHeaderBanners';
 import { DecisionStepEditor } from '../components/stepEditors/DecisionStepEditor';
 import { MultipleChoiceStepEditor } from '../components/stepEditors/MultipleChoiceStepEditor';
 import { NarrativeStepEditor } from '../components/stepEditors/NarrativeStepEditor';
@@ -21,7 +24,7 @@ import {
   remapStepIdAfterClone,
   saveCmsStepContent,
 } from '../services/cmsCaseEditorService';
-import { CmsItemStatus, isNotFoundError } from '../services/cmsCasesService';
+import { isNotFoundError } from '../services/cmsCasesService';
 import { buildOrderedStepSequence } from '../utils/caseGraph';
 import {
   clearStepDraft,
@@ -33,8 +36,6 @@ import {
 import {
   areStepDraftsEqual,
   buildStepEditorDraft,
-  getStepEditorEyebrow,
-  getStepEditorHeading,
   StepEditorDraft,
 } from '../utils/stepEditorState';
 
@@ -45,15 +46,9 @@ type StepEditorLocationState = {
   notice?: string;
 } | null;
 
-// Return the Dutch badge label and modifier class for a case's publication status (spec 23)
-function getStatusBadgeConfig(status: CmsItemStatus): { label: string; className: string } {
-  if (status === 'published') {
-    return { label: 'Gepubliceerd', className: 'cms-editor-badge cms-editor-badge--published' };
-  }
-  if (status === 'archived') {
-    return { label: 'Gearchiveerd', className: 'cms-editor-badge cms-editor-badge--archived' };
-  }
-  return { label: 'Concept', className: 'cms-editor-badge cms-editor-badge--draft' };
+// Build the canonical CMS step editor route path for a module, case, and step ID
+function buildStepRoute(moduleId: string, caseId: string, stepId: string): string {
+  return `/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(stepId)}`;
 }
 
 // Full-page per-step WYSIWYG editor screen at /cms/modules/:id/cases/:caseId/edit/steps/:stepId (spec 23)
@@ -187,6 +182,12 @@ export function CmsCaseStepEditorScreen() {
   const backToFlowchartPath =
     moduleId && caseId ? `/cms/modules/${moduleId}/cases/${caseId}/edit` : '/cms/modules';
 
+  // Apply draft edits from any tailored step editor and clear stale save errors
+  function handleDraftChange(nextDraft: StepEditorDraft) {
+    setDraft(nextDraft);
+    setSaveError(null);
+  }
+
   // Navigate directly when clean, or open the unsaved-changes confirmation dialog when dirty
   function requestNavigate(targetPath: string) {
     if (isDirty) {
@@ -281,16 +282,13 @@ export function CmsCaseStepEditorScreen() {
 
       const mappedStepId = remapStepIdAfterClone(decodedStepId, cloned.questionIdMap);
       setShowCloneDialog(false);
-      navigate(
-        `/cms/modules/${moduleId}/cases/${cloned.newCase.uuid}/edit/steps/${encodeURIComponent(mappedStepId)}`,
-        {
-          replace: true,
-          state: {
-            cmsVersion: cloned.nextVersion,
-            notice: `Conceptversie v${cloned.nextVersion} aangemaakt. Je kunt deze stap nu bewerken.`,
-          },
+      navigate(buildStepRoute(moduleId, cloned.newCase.uuid, mappedStepId), {
+        replace: true,
+        state: {
+          cmsVersion: cloned.nextVersion,
+          notice: `Conceptversie v${cloned.nextVersion} aangemaakt. Je kunt deze stap nu bewerken.`,
         },
-      );
+      });
     } catch (err) {
       setCloneError(mapCaseEditorError(err));
     } finally {
@@ -299,278 +297,137 @@ export function CmsCaseStepEditorScreen() {
   }
 
   const headerTitle = editorData?.moduleTitle ? `Module - ${editorData.moduleTitle}` : 'Module';
-  const header = (
-    <AppHeader
-      variant="cms"
-      title={headerTitle}
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
-
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-step-page">
-          <div
-            data-testid="cms-step-loading"
-            className="modules-loading"
-            role="status"
-            aria-label="Stap laden"
-          >
-            <div className="spinner" />
-            <span>Stap laden</span>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-step-page">
-          <div data-testid="cms-step-error" className="modules-error" role="alert">
-            <p>{loadError || 'De stap kon niet worden geladen.'}</p>
-            <button
-              type="button"
-              data-testid="cms-step-retry-button"
-              className="cms-editor-btn cms-editor-btn--primary"
-              onClick={() => void loadStepData()}
-            >
-              Opnieuw proberen
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (loadState === 'not_found' || !editorData || !draft) {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-step-page">
-          <div data-testid="cms-step-not-found" className="modules-error" role="alert">
-            <p>{loadError || 'Deze stap kon niet worden gevonden.'}</p>
-            <button
-              type="button"
-              data-testid="cms-step-not-found-back"
-              className="cms-editor-btn cms-editor-btn--primary"
-              onClick={() => navigate(backToFlowchartPath)}
-            >
-              Terug naar overzicht
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  const caseTitle = editorData.caseData.name?.trim() || 'Naamloze casus';
-  const statusBadge = getStatusBadgeConfig(editorData.caseStatus);
+  const isReady = loadState === 'ready' && Boolean(editorData && draft);
+  const caseTitle = editorData?.caseData.name?.trim() || 'Naamloze casus';
   const readOnly = !isEditable;
   const pageClass =
-    draft.kind === 'DECISION' ? 'cms-step-page cms-step-page--wide' : 'cms-step-page';
+    isReady && draft?.kind === 'DECISION' ? 'cms-step-page cms-step-page--wide' : 'cms-step-page';
 
-  return (
-    <div className="modules-shell">
-      {header}
+  // Render the tailored WYSIWYG editor matching the current step kind
+  function renderStepEditor(activeDraft: StepEditorDraft) {
+    if (
+      activeDraft.kind === 'INTRO' ||
+      activeDraft.kind === 'SITUATION' ||
+      activeDraft.kind === 'FINISH' ||
+      activeDraft.kind === 'RETRY'
+    ) {
+      return (
+        <NarrativeStepEditor
+          token={token ?? ''}
+          caseTitle={caseTitle}
+          draft={activeDraft}
+          readOnly={readOnly}
+          onChange={handleDraftChange}
+        />
+      );
+    }
+    if (activeDraft.kind === 'QUESTION') {
+      return (
+        <QuestionStepEditor
+          token={token ?? ''}
+          draft={activeDraft}
+          readOnly={readOnly}
+          onChange={handleDraftChange}
+        />
+      );
+    }
+    if (activeDraft.kind === 'DECISION') {
+      return (
+        <DecisionStepEditor
+          draft={activeDraft}
+          readOnly={readOnly}
+          onChange={handleDraftChange}
+        />
+      );
+    }
+    return (
+      <MultipleChoiceStepEditor
+        draft={activeDraft}
+        readOnly={readOnly}
+        onChange={handleDraftChange}
+      />
+    );
+  }
 
-      <div className="cms-step-sticky-bar" data-testid="cms-step-sticky-bar">
-        <div className="cms-step-sticky-inner">
-          <div className="cms-step-sticky-meta">
-            <CaseStepIcon kind={draft.kind} size="md" />
-            <div className="cms-step-sticky-titles">
-              <div className="cms-step-eyebrow-row">
-                <span className="cms-step-eyebrow">{getStepEditorEyebrow(draft.kind)}</span>
-                <span data-testid="cms-step-status-badge" className={statusBadge.className}>
-                  {statusBadge.label}
-                </span>
-                {caseVersion > 1 ? (
-                  <span
-                    data-testid="cms-step-version-badge"
-                    className="cms-editor-badge cms-editor-badge--version"
-                  >
-                    v{caseVersion}
-                  </span>
-                ) : null}
-              </div>
-              <h1 data-testid="cms-step-heading" className="cms-step-heading">
-                {getStepEditorHeading(draft, caseTitle)}
-              </h1>
-            </div>
-          </div>
-
-          <div className="cms-step-sticky-actions">
-            <button
-              type="button"
-              data-testid="cms-step-back-button"
-              className="cms-editor-btn cms-editor-btn--outline"
-              onClick={() => requestNavigate(backToFlowchartPath)}
-            >
-              Ga terug
-            </button>
-
-            {isEditable ? (
-              <button
-                type="button"
-                data-testid="cms-step-save-button"
-                disabled={!isDirty || isSaving}
-                className="cms-editor-btn cms-editor-btn--primary"
-                onClick={() => void handleSaveStep(null)}
-              >
-                {isSaving ? 'Opslaan...' : 'Opslaan'}
-              </button>
-            ) : null}
-          </div>
+  // Render the inner body for loading, error, 404, or ready states inside one shared shell
+  function renderMainBody() {
+    if (loadState === 'loading') {
+      return (
+        <div
+          data-testid="cms-step-loading"
+          className="modules-loading"
+          role="status"
+          aria-label="Stap laden"
+        >
+          <div className="spinner" />
+          <span>Stap laden</span>
         </div>
-      </div>
+      );
+    }
 
-      <main id="main-content" tabIndex={-1} className={pageClass}>
-        {editorData.caseStatus === 'published' && canWriteCases ? (
-          <div
-            data-testid="cms-step-published-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--warning"
+    if (loadState === 'error') {
+      return (
+        <div data-testid="cms-step-error" className="modules-error" role="alert">
+          <p>{loadError || 'De stap kon niet worden geladen.'}</p>
+          <button
+            type="button"
+            data-testid="cms-step-retry-button"
+            className="cms-editor-btn cms-editor-btn--primary"
+            onClick={() => void loadStepData()}
           >
-            <span>
-              Deze casus is gepubliceerd en staat online voor verpleegkundigen. Maak een nieuwe
-              conceptversie aan om de inhoud te bewerken.
-            </span>
-            <button
-              type="button"
-              data-testid="cms-step-clone-button"
-              className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--primary"
-              onClick={() => {
-                setCloneError(null);
-                setShowCloneDialog(true);
-              }}
-            >
-              Nieuwe conceptversie (v{caseVersion + 1}) aanmaken
-            </button>
-          </div>
-        ) : null}
+            Opnieuw proberen
+          </button>
+        </div>
+      );
+    }
 
-        {editorData.caseStatus === 'archived' ? (
-          <div
-            data-testid="cms-step-archived-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--archived"
+    if (loadState === 'not_found' || !editorData || !draft) {
+      return (
+        <div data-testid="cms-step-not-found" className="modules-error" role="alert">
+          <p>{loadError || 'Deze stap kon niet worden gevonden.'}</p>
+          <button
+            type="button"
+            data-testid="cms-step-not-found-back"
+            className="cms-editor-btn cms-editor-btn--primary"
+            onClick={() => navigate(backToFlowchartPath)}
           >
-            Deze casus is gearchiveerd en kan alleen worden bekeken.
-          </div>
-        ) : null}
+            Terug naar overzicht
+          </button>
+        </div>
+      );
+    }
 
-        {recoverableDraft ? (
-          <div
-            data-testid="cms-step-draft-recovery-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--warning"
-          >
-            <span>Er is een niet-opgeslagen lokaal concept gevonden voor deze stap.</span>
-            <div className="cms-editor-banner-actions">
-              <button
-                type="button"
-                data-testid="cms-step-restore-draft-button"
-                className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--primary"
-                onClick={() => {
-                  setDraft(recoverableDraft.draft);
-                  setRecoverableDraft(null);
-                  setStatusNotice('Lokaal concept hersteld.');
-                }}
-              >
-                Herstellen
-              </button>
-              <button
-                type="button"
-                data-testid="cms-step-discard-draft-button"
-                className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-                onClick={() => {
-                  if (caseId && decodedStepId) {
-                    clearStepDraft(caseId, decodedStepId);
-                  }
-                  setRecoverableDraft(null);
-                }}
-              >
-                Verwerpen
-              </button>
-            </div>
-          </div>
-        ) : null}
+    return (
+      <>
+        <StepEditorBanners
+          caseStatus={editorData.caseStatus}
+          canWriteCases={canWriteCases}
+          caseVersion={caseVersion}
+          recoverableDraft={recoverableDraft}
+          saveError={saveError}
+          statusNotice={statusNotice}
+          onRequestClone={() => {
+            setCloneError(null);
+            setShowCloneDialog(true);
+          }}
+          onRestoreDraft={() => {
+            if (!recoverableDraft) {
+              return;
+            }
+            setDraft(recoverableDraft.draft);
+            setRecoverableDraft(null);
+            setStatusNotice('Lokaal concept hersteld.');
+          }}
+          onDiscardDraft={() => {
+            if (caseId && decodedStepId) {
+              clearStepDraft(caseId, decodedStepId);
+            }
+            setRecoverableDraft(null);
+          }}
+          onDismissStatus={() => setStatusNotice(null)}
+        />
 
-        {saveError ? (
-          <div data-testid="cms-step-save-error" role="alert" className="alert-error">
-            {saveError}
-          </div>
-        ) : null}
-
-        {statusNotice ? (
-          <div
-            data-testid="cms-step-status-banner"
-            role="status"
-            className="cms-editor-banner cms-editor-banner--info"
-          >
-            <span>{statusNotice}</span>
-            <button
-              type="button"
-              data-testid="cms-step-dismiss-status"
-              className="cms-editor-btn cms-editor-btn--sm cms-editor-btn--outline"
-              onClick={() => setStatusNotice(null)}
-            >
-              Sluiten
-            </button>
-          </div>
-        ) : null}
-
-        {draft.kind === 'INTRO' ||
-        draft.kind === 'SITUATION' ||
-        draft.kind === 'FINISH' ||
-        draft.kind === 'RETRY' ? (
-          <NarrativeStepEditor
-            token={token ?? ''}
-            caseTitle={caseTitle}
-            draft={draft}
-            readOnly={readOnly}
-            onChange={(nextDraft) => {
-              setDraft(nextDraft);
-              setSaveError(null);
-            }}
-          />
-        ) : draft.kind === 'QUESTION' ? (
-          <QuestionStepEditor
-            token={token ?? ''}
-            draft={draft}
-            readOnly={readOnly}
-            onChange={(nextDraft) => {
-              setDraft(nextDraft);
-              setSaveError(null);
-            }}
-          />
-        ) : draft.kind === 'DECISION' ? (
-          <DecisionStepEditor
-            draft={draft}
-            readOnly={readOnly}
-            onChange={(nextDraft) => {
-              setDraft(nextDraft);
-              setSaveError(null);
-            }}
-          />
-        ) : (
-          <MultipleChoiceStepEditor
-            draft={draft}
-            readOnly={readOnly}
-            onChange={(nextDraft) => {
-              setDraft(nextDraft);
-              setSaveError(null);
-            }}
-          />
-        )}
+        {renderStepEditor(draft)}
 
         <nav
           aria-label="Stappennavigatie"
@@ -586,9 +443,7 @@ export function CmsCaseStepEditorScreen() {
               prevStep &&
               moduleId &&
               caseId &&
-              requestNavigate(
-                `/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(prevStep.stepId)}`,
-              )
+              requestNavigate(buildStepRoute(moduleId, caseId, prevStep.stepId))
             }
           >
             Vorige stap
@@ -607,15 +462,43 @@ export function CmsCaseStepEditorScreen() {
               nextStep &&
               moduleId &&
               caseId &&
-              requestNavigate(
-                `/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(nextStep.stepId)}`,
-              )
+              requestNavigate(buildStepRoute(moduleId, caseId, nextStep.stepId))
             }
           >
             Volgende stap
           </button>
         </nav>
-      </main>
+      </>
+    );
+  }
+
+  return (
+    <div className="modules-shell">
+      <AppHeader
+        variant="cms"
+        title={headerTitle}
+        activeSection="module"
+        onLogoClick={() => navigate('/cms')}
+        onModuleClick={() => navigate('/cms/modules')}
+        onAccountsClick={() => navigate('/cms/users')}
+        onSettingsClick={() => navigate('/leesinstellingen')}
+      />
+
+      {isReady && editorData && draft ? (
+        <StepEditorStickyBar
+          draft={draft}
+          caseTitle={caseTitle}
+          caseStatus={editorData.caseStatus}
+          caseVersion={caseVersion}
+          isEditable={isEditable}
+          isDirty={isDirty}
+          isSaving={isSaving}
+          onBackClick={() => requestNavigate(backToFlowchartPath)}
+          onSaveClick={() => void handleSaveStep(null)}
+        />
+      ) : null}
+
+      <main className={pageClass}>{renderMainBody()}</main>
 
       {showCloneDialog ? (
         <ClonePublishedCaseDialog

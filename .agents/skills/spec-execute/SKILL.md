@@ -59,6 +59,7 @@ Rules:
 - Match the checkbox style already in that file (`- [x] `).
 - If a remaining item would still force guessing (missing path, API, behavior), stop. Ask, or tell the user to run **spec-plan**. Do not improvise.
 - If a task contradicts `AGENTS.md` or the spec, ask before choosing a side.
+- Follow `AGENTS.md` code conventions while implementing: keep layers separate, keep functions and components focused on one job, reuse existing helpers/endpoints/types instead of duplicating them across sibling files, and avoid hidden side effects in pure helpers (such as reading storage inside per-item loops). If following `task.md` literally would introduce clear duplication or break `AGENTS.md` conventions, stop and ask.
 - Edit existing files with targeted changes. Never regenerate a whole file.
 - Code should be clear and readable, but also make it easy to understand, it doesn't have to be super compact or optimized. For example, you could just have a variable with clear name, instead of having an entire function in a parameter. If one extra line is needed to make the code easier to understand, use that. Make the code as understandable as possible, even if it is a bit longer. If you are unsure, ask.
 
@@ -83,7 +84,13 @@ If a task would clearly break one of these (layout jump, silent data loss, surpr
 
 ## Verify
 
-Run every remaining **Verify** item as written (commands, checks, confirmations). Also check that every function you added or changed has a comment (see **Code comments**). Do not treat the skill as done until those items are checked off. If a check cannot be run here (for example it needs a browser), say so plainly and leave it unchecked with a one-line "how to check by hand".
+Run every remaining **Verify** item as written (commands, checks, confirmations). Also review your diff against:
+
+- **Code comments:** every function you added or changed has a short, clear comment (see **Code comments**).
+- **`AGENTS.md` code conventions:** layers stay separate, no duplicated endpoints/helpers/status logic across sibling files, no unnecessary re-fetches or hidden side effects, and tests clean up any shared state (such as `localStorage` or mocks).
+- **`AGENTS.md` required checks:** run the repo's required verification commands (e.g. lint, typecheck, tests, build) if not already covered by `task.md`.
+
+Do not treat the skill as done until those items are checked off. If a check cannot be run here (for example it needs a browser), say so plainly and leave it unchecked with a one-line "how to check by hand".
 
 ## Afterward
 

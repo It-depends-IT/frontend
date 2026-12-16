@@ -2090,6 +2090,110 @@ main[tabindex='-1']:focus {
   color: var(--color-text-primary);
 }
 
+.dashboard-selectors {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.arrow-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  padding: 4px;
+  max-width: 100%;
+}
+
+.arrow-selector--default {
+  min-width: 300px;
+}
+
+.arrow-selector--compact {
+  min-width: 210px;
+}
+
+.arrow-selector-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.arrow-selector--compact .arrow-selector-button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.arrow-selector-button:hover:not(:disabled) {
+  background-color: var(--color-brand-hero);
+}
+
+.arrow-selector-button:disabled {
+  color: var(--color-text-placeholder);
+  cursor: not-allowed;
+}
+
+.arrow-selector-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.arrow-selector-value-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 8px;
+}
+
+.arrow-selector--default .arrow-selector-value-wrap {
+  min-width: 184px;
+}
+
+.arrow-selector--compact .arrow-selector-value-wrap {
+  min-width: 112px;
+}
+
+.arrow-selector-value {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.arrow-selector--default .arrow-selector-value {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.arrow-selector--compact .arrow-selector-value {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.arrow-selector-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
 .dashboard-loading {
   min-height: 280px;
   display: flex;
@@ -2316,6 +2420,21 @@ main[tabindex='-1']:focus {
 @media (max-width: 700px) {
   .dashboard-page {
     padding: 28px 16px;
+  }
+
+  .dashboard-selectors {
+    align-items: stretch;
+  }
+
+  .arrow-selector--default,
+  .arrow-selector--compact {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .arrow-selector--default .arrow-selector-value-wrap,
+  .arrow-selector--compact .arrow-selector-value-wrap {
+    min-width: 0;
   }
 
   .dashboard-status-grid {

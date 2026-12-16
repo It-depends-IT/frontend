@@ -79,6 +79,15 @@ Carry the spec's `ADHD/autism check` and the matching `AGENTS.md` principles int
 - In implementation details, pin the choices that affect them: where focus goes after an action, whether anything auto-navigates, whether anything animates, what the empty/error text says (literal wording in the UI language from `AGENTS.md`), minimum click-target size.
 - Prefer the approach with fewer steps, fewer choices, and less visual movement when two approaches are otherwise equal.
 
+## Code structure & reuse (AGENTS.md)
+
+Follow the architecture, layer separation, and code conventions in `AGENTS.md` when designing the plan:
+
+- **Reuse first:** Before planning new API calls, types, error mappers, or helpers, check existing modules (e.g. services, utils, components, context) and reuse or extend them instead of duplicating logic across sibling files.
+- **Keep layers separate:** Place each concern in its proper layer (e.g. keep pure logic, filtering, validation, query-param parsing, and storage wrappers out of HTTP service files; keep API calls out of UI components).
+- **Single responsibility & size:** Plan a split or shared helper when an existing file or component would otherwise take on unrelated jobs or grow hard to maintain.
+- **Stay consistent:** Match sibling modules on parameter order, DTO shapes, error handling, and naming. If a new spec relies on temporary client-side fallbacks or shared status rules, keep them in one shared place so screens stay in sync.
+
 ## Writing plan.md
 
 Match `specs/001-component-structure/plan.md` if it exists (specificity and heading style); otherwise match the other plans in `specs/`:
@@ -103,5 +112,6 @@ Always write `task.md` in the same folder. Match `specs/1-component-structure/ta
 - Leave checkboxes unchecked
 - Repeat hard constraints that prevent wrong work (e.g. "do not mount X on a page")
 - In **Verify**, add one checkable item per applicable ADHD/autism rule from the spec (e.g. "Switching views does not shift the page layout", "No new animation or sound", "All new labels are literal and in the UI language", "Click targets are at least 40px")
+- In **Verify**, include the repo verification commands from `AGENTS.md` (such as lint, typecheck, tests, build) and a check that new/changed code follows `AGENTS.md` conventions (layer separation, reuse without duplication, single responsibility)
 
 Derive tasks from the plan. Do not invent work that is not in the spec or plan.

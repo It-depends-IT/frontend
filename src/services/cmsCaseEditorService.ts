@@ -28,6 +28,7 @@ import {
   SourceOptionRecord,
   SourceQuestionRecord,
 } from '../utils/caseGraph';
+import { normalizeCaseCategoryCode } from '../utils/cmsCases';
 import { sanitizeRichTextHtml } from '../utils/richText';
 import {
   loadCaseStepMetadata,
@@ -116,22 +117,23 @@ export function resolveCmsCaseVersion(
     : 1;
 }
 
-// Fetch all CMS questions, safely normalizing a null API response to an empty array
-export async function listCmsQuestions(token: string): Promise<CmsQuestionDto[]> {
-  const response = await apiRequest<CmsQuestionDto[] | null>('/api/cms/questions', {
+// Fetch a CMS list endpoint and normalize a null API response to an empty array
+async function listCmsEditorCollection<T>(path: string, token: string): Promise<T[]> {
+  const response = await apiRequest<T[] | null>(path, {
     method: 'GET',
     token,
   });
   return Array.isArray(response) ? response : [];
 }
 
+// Fetch all CMS questions, safely normalizing a null API response to an empty array
+export async function listCmsQuestions(token: string): Promise<CmsQuestionDto[]> {
+  return listCmsEditorCollection<CmsQuestionDto>('/api/cms/questions', token);
+}
+
 // Fetch all CMS options, safely normalizing a null API response to an empty array
 export async function listCmsOptions(token: string): Promise<CmsOptionDto[]> {
-  const response = await apiRequest<CmsOptionDto[] | null>('/api/cms/options', {
-    method: 'GET',
-    token,
-  });
-  return Array.isArray(response) ? response : [];
+  return listCmsEditorCollection<CmsOptionDto>('/api/cms/options', token);
 }
 
 // Create a single CMS question using OpenAPI-strict QuestionInput fields (spec 21)
@@ -283,40 +285,21 @@ function isQuestionNode(node: EditorNode): boolean {
   return !node.isStart && !isTerminalStepKind(node.kind);
 }
 
-// Diff and persist structural graph edits against live /questions, /options, and /cases/{id} endpoints (spec 21)
-export async function saveCmsCaseStructure(
+// Create new questions and update modified ones, returning temp/existing ID -> server UUID mapping (spec 21)
+async function syncCaseQuestions(
   token: string,
-  params: {
-    caseData: CmsEditorCaseDto;
-    caseStatus: CmsItemStatus;
-    nextGraph: CaseEditorGraph;
-    originalQuestions: CmsQuestionDto[];
-    originalOptions: CmsOptionDto[];
-  },
-): Promise<SaveCaseStructureResult> {
-  if (params.caseStatus !== 'draft') {
-    throw new ApiError(
-      409,
-      'Conflict',
-      'Alleen conceptcasussen kunnen direct structureel worden bewerkt.',
-    );
-  }
-
-  const originalQuestionMap = new Map(params.originalQuestions.map((q) => [q.uuid, q]));
-  const originalOptionMap = new Map(params.originalOptions.map((opt) => [opt.uuid, opt]));
-  const questionNodes = params.nextGraph.nodes.filter(isQuestionNode);
-  const terminalIds = new Set(
-    params.nextGraph.nodes.filter((n) => isTerminalStepKind(n.kind)).map((n) => n.id),
-  );
-
-  // Step 1: Create newly added questions first so real server UUIDs are available for option pointers
+  caseUuid: string,
+  questionNodes: EditorNode[],
+  originalQuestions: CmsQuestionDto[],
+): Promise<{ idMap: Map<string, string>; savedQuestions: CmsQuestionDto[] }> {
+  const originalQuestionMap = new Map(originalQuestions.map((q) => [q.uuid, q]));
   const idMap = new Map<string, string>();
   const savedQuestions: CmsQuestionDto[] = [];
 
   for (const node of questionNodes) {
     const existing = originalQuestionMap.get(node.id);
     const input: CmsQuestionInput = {
-      case_uuid: params.caseData.uuid,
+      case_uuid: caseUuid,
       description: node.description ?? existing?.description ?? null,
       type: node.apiQuestionType ?? existing?.type ?? 'TRUE_FALSE',
       option_sort_type: node.optionSortType ?? existing?.option_sort_type ?? 'INDEX',
@@ -325,29 +308,31 @@ export async function saveCmsCaseStructure(
     if (!existing) {
       const created = await createCmsQuestion(token, input);
       idMap.set(node.id, created.uuid);
-      savedQuestions.push({
-        ...created,
-        title: node.title,
-        is_branching: node.isBranching,
-      });
-    } else {
-      idMap.set(node.id, existing.uuid);
-      const needsUpdate =
-        existing.type !== input.type ||
-        existing.option_sort_type !== input.option_sort_type ||
-        existing.description !== input.description;
-      const persisted = needsUpdate
-        ? await updateCmsQuestion(token, existing.uuid, input)
-        : existing;
-      savedQuestions.push({
-        ...persisted,
-        title: node.title,
-        is_branching: node.isBranching,
-      });
+      savedQuestions.push({ ...created, title: node.title, is_branching: node.isBranching });
+      continue;
     }
+
+    idMap.set(node.id, existing.uuid);
+    const needsUpdate =
+      existing.type !== input.type ||
+      existing.option_sort_type !== input.option_sort_type ||
+      existing.description !== input.description;
+    const persisted = needsUpdate ? await updateCmsQuestion(token, existing.uuid, input) : existing;
+    savedQuestions.push({ ...persisted, title: node.title, is_branching: node.isBranching });
   }
 
-  // Step 2: Create or update options using resolved server question UUIDs
+  return { idMap, savedQuestions };
+}
+
+// Create or update answer options using resolved server question UUIDs (spec 21)
+async function syncCaseOptions(
+  token: string,
+  questionNodes: EditorNode[],
+  terminalIds: Set<string>,
+  idMap: Map<string, string>,
+  originalOptions: CmsOptionDto[],
+): Promise<{ keptOptionIds: Set<string>; savedOptions: CmsOptionDto[] }> {
+  const originalOptionMap = new Map(originalOptions.map((opt) => [opt.uuid, opt]));
   const keptOptionIds = new Set<string>();
   const savedOptions: CmsOptionDto[] = [];
 
@@ -372,23 +357,81 @@ export async function saveCmsCaseStructure(
       };
 
       const existingOption = originalOptionMap.get(opt.id);
-      if (!existingOption) {
-        const createdOption = await createCmsOption(token, input);
-        keptOptionIds.add(createdOption.uuid);
-        savedOptions.push(createdOption);
-      } else {
-        const updatedOption = await updateCmsOption(token, existingOption.uuid, input);
-        keptOptionIds.add(updatedOption.uuid);
-        savedOptions.push(updatedOption);
-      }
+      const persisted = existingOption
+        ? await updateCmsOption(token, existingOption.uuid, input)
+        : await createCmsOption(token, input);
+      keptOptionIds.add(persisted.uuid);
+      savedOptions.push(persisted);
     }
   }
 
-  // Step 3: Update Case.start_question_uuid if it changed
+  return { keptOptionIds, savedOptions };
+}
+
+// Delete removed options first and then removed questions so foreign-key references stay valid (spec 21)
+async function deleteRemovedGraphRecords(
+  token: string,
+  originalOptions: CmsOptionDto[],
+  keptOptionIds: Set<string>,
+  originalQuestions: CmsQuestionDto[],
+  keptQuestionIds: Set<string>,
+): Promise<void> {
+  for (const originalOption of originalOptions) {
+    if (!keptOptionIds.has(originalOption.uuid)) {
+      await deleteCmsOption(token, originalOption.uuid);
+    }
+  }
+
+  for (const originalQuestion of originalQuestions) {
+    if (!keptQuestionIds.has(originalQuestion.uuid)) {
+      await deleteCmsQuestion(token, originalQuestion.uuid);
+    }
+  }
+}
+
+// Diff and persist structural graph edits against live /questions, /options, and /cases/{id} endpoints (spec 21)
+export async function saveCmsCaseStructure(
+  token: string,
+  params: {
+    caseData: CmsEditorCaseDto;
+    caseStatus: CmsItemStatus;
+    nextGraph: CaseEditorGraph;
+    originalQuestions: CmsQuestionDto[];
+    originalOptions: CmsOptionDto[];
+  },
+): Promise<SaveCaseStructureResult> {
+  if (params.caseStatus !== 'draft') {
+    throw new ApiError(
+      409,
+      'Conflict',
+      'Alleen conceptcasussen kunnen direct structureel worden bewerkt.',
+    );
+  }
+
+  const questionNodes = params.nextGraph.nodes.filter(isQuestionNode);
+  const terminalIds = new Set(
+    params.nextGraph.nodes.filter((n) => isTerminalStepKind(n.kind)).map((n) => n.id),
+  );
+
+  // Step 1 & 2: Sync questions first so server UUIDs exist before wiring option pointers
+  const { idMap, savedQuestions } = await syncCaseQuestions(
+    token,
+    params.caseData.uuid,
+    questionNodes,
+    params.originalQuestions,
+  );
+  const { keptOptionIds, savedOptions } = await syncCaseOptions(
+    token,
+    questionNodes,
+    terminalIds,
+    idMap,
+    params.originalOptions,
+  );
+
+  // Step 3: Update Case.start_question_uuid only when it changed
   const resolvedStartQuestionUuid = params.nextGraph.startQuestionId
     ? (idMap.get(params.nextGraph.startQuestionId) ?? null)
     : null;
-
   let updatedCase: CmsEditorCaseDto = params.caseData;
   if ((params.caseData.start_question_uuid ?? null) !== resolvedStartQuestionUuid) {
     updatedCase = (await updateCmsCase(
@@ -398,39 +441,77 @@ export async function saveCmsCaseStructure(
     )) as CmsEditorCaseDto;
   }
 
-  // Step 4: Delete removed options first, then removed questions so FK references stay valid
-  for (const originalOption of params.originalOptions) {
-    if (!keptOptionIds.has(originalOption.uuid)) {
-      await deleteCmsOption(token, originalOption.uuid);
-    }
-  }
-
-  const keptQuestionIds = new Set(idMap.values());
-  for (const originalQuestion of params.originalQuestions) {
-    if (!keptQuestionIds.has(originalQuestion.uuid)) {
-      await deleteCmsQuestion(token, originalQuestion.uuid);
-    }
-  }
+  // Step 4: Delete removed options before removed questions
+  await deleteRemovedGraphRecords(
+    token,
+    params.originalOptions,
+    keptOptionIds,
+    params.originalQuestions,
+    new Set(idMap.values()),
+  );
 
   // Keep Concept status recorded locally even after start_question_uuid becomes non-null
-  setCmsCaseLocalState(params.caseData.uuid, {
-    status: 'draft',
-    version: resolveCmsCaseVersion(params.caseData),
-  });
-
-  const rebuiltGraph = buildCaseGraph(resolvedStartQuestionUuid, savedQuestions, savedOptions);
+  const version = resolveCmsCaseVersion(params.caseData);
+  setCmsCaseLocalState(params.caseData.uuid, { status: 'draft', version });
 
   return {
     caseData: {
       ...updatedCase,
       status: params.caseData.status ?? 'DRAFT',
       category: params.caseData.category ?? null,
-      version: resolveCmsCaseVersion(params.caseData),
+      version,
     },
-    graph: rebuiltGraph,
+    graph: buildCaseGraph(resolvedStartQuestionUuid, savedQuestions, savedOptions),
     questions: savedQuestions,
     options: savedOptions,
   };
+}
+
+// Clone every source question onto a newly created draft case and return oldUuid -> newUuid mapping (spec 21)
+async function cloneCaseQuestions(
+  token: string,
+  targetCaseUuid: string,
+  sourceQuestions: CmsQuestionDto[],
+): Promise<Map<string, string>> {
+  const questionIdMap = new Map<string, string>();
+  for (const question of sourceQuestions) {
+    const clonedQuestion = await createCmsQuestion(token, {
+      case_uuid: targetCaseUuid,
+      description: question.description ?? null,
+      type: question.type,
+      option_sort_type: question.option_sort_type,
+    });
+    questionIdMap.set(question.uuid, clonedQuestion.uuid);
+  }
+  return questionIdMap;
+}
+
+// Clone every source option with remapped question_uuid and next_question_uuid pointers (spec 21)
+async function cloneCaseOptions(
+  token: string,
+  sourceOptions: CmsOptionDto[],
+  questionIdMap: Map<string, string>,
+): Promise<void> {
+  for (const option of sourceOptions) {
+    const mappedQuestionId = questionIdMap.get(option.question_uuid);
+    if (!mappedQuestionId) {
+      continue;
+    }
+    const mappedNextQuestionId = option.next_question_uuid
+      ? (questionIdMap.get(option.next_question_uuid) ?? null)
+      : null;
+
+    await createCmsOption(token, {
+      question_uuid: mappedQuestionId,
+      text: option.text ?? null,
+      image_uuid: option.image_uuid ?? null,
+      is_correct: option.is_correct,
+      ends_case: option.ends_case,
+      next_question_uuid: mappedNextQuestionId,
+      explanation: option.explanation ?? null,
+      sort_index: option.sort_index,
+    });
+  }
 }
 
 // Deep-clone a published case and all of its questions/options into a new Concept copy without modifying v1 (spec 21)
@@ -454,66 +535,28 @@ export async function clonePublishedCaseToDraft(
     }),
   )) as CmsEditorCaseDto;
 
-  // Clone every question and record oldUuid -> newUuid
-  const questionIdMap = new Map<string, string>();
-  for (const question of params.sourceQuestions) {
-    const clonedQuestion = await createCmsQuestion(token, {
-      case_uuid: createdCase.uuid,
-      description: question.description ?? null,
-      type: question.type,
-      option_sort_type: question.option_sort_type,
-    });
-    questionIdMap.set(question.uuid, clonedQuestion.uuid);
-  }
+  const questionIdMap = await cloneCaseQuestions(token, createdCase.uuid, params.sourceQuestions);
+  await cloneCaseOptions(token, params.sourceOptions, questionIdMap);
 
-  // Clone every option with remapped question_uuid and next_question_uuid
-  for (const option of params.sourceOptions) {
-    const mappedQuestionId = questionIdMap.get(option.question_uuid);
-    if (!mappedQuestionId) {
-      continue;
-    }
-    const mappedNextQuestionId = option.next_question_uuid
-      ? (questionIdMap.get(option.next_question_uuid) ?? null)
-      : null;
-
-    await createCmsOption(token, {
-      question_uuid: mappedQuestionId,
-      text: option.text ?? null,
-      image_uuid: option.image_uuid ?? null,
-      is_correct: option.is_correct,
-      ends_case: option.ends_case,
-      next_question_uuid: mappedNextQuestionId,
-      explanation: option.explanation ?? null,
-      sort_index: option.sort_index,
-    });
-  }
-
-  // Wire start_question_uuid on the newly cloned draft when the source case had a start question
   const mappedStartQuestionId = params.sourceCase.start_question_uuid
     ? (questionIdMap.get(params.sourceCase.start_question_uuid) ?? null)
     : null;
 
-  let finalCase = createdCase;
-  if (mappedStartQuestionId) {
-    finalCase = (await updateCmsCase(
-      token,
-      createdCase.uuid,
-      buildCaseInput(createdCase, { start_question_uuid: mappedStartQuestionId }),
-    )) as CmsEditorCaseDto;
-  }
+  const finalCase = mappedStartQuestionId
+    ? ((await updateCmsCase(
+        token,
+        createdCase.uuid,
+        buildCaseInput(createdCase, { start_question_uuid: mappedStartQuestionId }),
+      )) as CmsEditorCaseDto)
+    : createdCase;
 
   const nextVersion = resolveCmsCaseVersion(params.sourceCase) + 1;
-  const serializedQuestionIdMap = Object.fromEntries(questionIdMap.entries());
-  const normalizedCategory =
-    params.sourceCase.category === 'INWERKEN' || params.sourceCase.category === 'VERDIEPING'
-      ? params.sourceCase.category
-      : null;
 
   // Record v2 clone as Concept locally so navigating into the flowchart or any step keeps it editable until published
   setCmsCaseLocalState(createdCase.uuid, {
     status: 'draft',
     version: nextVersion,
-    category: normalizedCategory,
+    category: normalizeCaseCategoryCode(params.sourceCase.category),
   });
 
   return {
@@ -525,7 +568,7 @@ export async function clonePublishedCaseToDraft(
       parent_case_uuid: params.sourceCase.uuid,
     },
     nextVersion,
-    questionIdMap: serializedQuestionIdMap,
+    questionIdMap: Object.fromEntries(questionIdMap.entries()),
   };
 }
 
@@ -569,6 +612,154 @@ function findLinearTransitionOwnerIndex(options: EditableOptionDraft[]): number 
   return firstCorrectIndex >= 0 ? firstCorrectIndex : 0;
 }
 
+type QuestionStepDraftVariant = Extract<
+  StepEditorDraft,
+  { kind: 'QUESTION' | 'DECISION' | 'MULTIPLE_CHOICE' }
+>;
+
+// Build one OpenAPI-strict OptionInput payload for Vraag, Meerkeuzevraag, or Beslismoment (spec 23)
+function buildStepOptionInput(params: {
+  draft: QuestionStepDraftVariant;
+  option: EditableOptionDraft;
+  index: number;
+  existing?: CmsOptionDto;
+  linearTransition: { nextQuestionUuid: string | null; endsCase: boolean } | null;
+  linearOwnerIndex: number;
+  sanitizedCorrectFeedback: string;
+  sanitizedIncorrectFeedback: string;
+}): { payload: CmsOptionInput; resolvedImageUuid: string | null } {
+  const {
+    draft,
+    option,
+    index,
+    existing,
+    linearTransition,
+    linearOwnerIndex,
+    sanitizedCorrectFeedback,
+    sanitizedIncorrectFeedback,
+  } = params;
+
+  const isDecision = draft.kind === 'DECISION';
+  const isCorrect = isDecision ? CLINICAL_RATING_META[option.rating].isCorrect : option.isCorrect;
+
+  // Spec 23: mirror general feedback onto matching options for Vraag/Meerkeuzevraag; use per-choice feedback on Beslismoment
+  const rawExplanation = isDecision
+    ? sanitizeRichTextHtml(option.explanationHtml)
+    : isCorrect
+      ? sanitizedCorrectFeedback
+      : sanitizedIncorrectFeedback;
+
+  const carriesLinearTransition =
+    !isDecision && index === linearOwnerIndex && linearTransition !== null;
+  const nextQuestionUuid = isDecision
+    ? (existing?.next_question_uuid ?? null)
+    : carriesLinearTransition
+      ? linearTransition.nextQuestionUuid
+      : null;
+  const endsCase = isDecision
+    ? (existing?.ends_case ?? option.endsCase)
+    : carriesLinearTransition
+      ? linearTransition.endsCase
+      : false;
+
+  // Spec 23: only persist image_uuid on Vraag when images toggle is enabled
+  const resolvedImageUuid = draft.kind === 'QUESTION' && draft.useImages ? option.imageUuid : null;
+
+  return {
+    resolvedImageUuid,
+    payload: {
+      question_uuid: draft.stepId,
+      text: option.text.trim().length > 0 ? option.text : null,
+      image_uuid: resolvedImageUuid,
+      is_correct: isCorrect,
+      ends_case: endsCase,
+      next_question_uuid: nextQuestionUuid,
+      explanation: rawExplanation.length > 0 ? rawExplanation : null,
+      sort_index: index,
+    },
+  };
+}
+
+// Persist question metadata, diffed options, and client metadata overlay for Vraag / Meerkeuzevraag / Beslismoment (spec 23)
+async function saveQuestionStepContent(
+  token: string,
+  caseUuid: string,
+  draft: QuestionStepDraftVariant,
+  originalOptions: CmsOptionDto[],
+  metadata: ReturnType<typeof loadCaseStepMetadata>,
+): Promise<void> {
+  const questionId = draft.stepId;
+  const questionType: ApiQuestionType =
+    draft.kind === 'QUESTION'
+      ? draft.useImages
+        ? 'IMAGE'
+        : 'TRUE_FALSE'
+      : 'MULTIPLE_CHOICE';
+
+  await updateCmsQuestion(token, questionId, {
+    case_uuid: caseUuid,
+    description: draft.questionText.trim().length > 0 ? draft.questionText : null,
+    type: questionType,
+    option_sort_type: draft.optionSortType,
+  });
+
+  const existingQuestionOptions = originalOptions.filter((opt) => opt.question_uuid === questionId);
+  const existingById = new Map(existingQuestionOptions.map((opt) => [opt.uuid, opt]));
+  const keptOptionIds = new Set<string>();
+
+  const linearTransition =
+    draft.kind === 'DECISION' ? null : resolveLinearTransition(existingQuestionOptions);
+  const linearOwnerIndex =
+    draft.kind === 'DECISION' ? -1 : findLinearTransitionOwnerIndex(draft.options);
+  const sanitizedCorrectFeedback =
+    draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackCorrectHtml);
+  const sanitizedIncorrectFeedback =
+    draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackIncorrectHtml);
+
+  for (let index = 0; index < draft.options.length; index += 1) {
+    const option = draft.options[index];
+    const existing = existingById.get(option.id);
+    const { payload, resolvedImageUuid } = buildStepOptionInput({
+      draft,
+      option,
+      index,
+      existing,
+      linearTransition,
+      linearOwnerIndex,
+      sanitizedCorrectFeedback,
+      sanitizedIncorrectFeedback,
+    });
+
+    const persisted = existing
+      ? await updateCmsOption(token, existing.uuid, payload)
+      : await createCmsOption(token, payload);
+    keptOptionIds.add(persisted.uuid);
+
+    if (draft.kind === 'DECISION') {
+      metadata.optionAssessments[persisted.uuid] = option.rating;
+    }
+    if (resolvedImageUuid && (option.imageUrl || option.imageFilename)) {
+      metadata.optionImages[resolvedImageUuid] = {
+        uuid: resolvedImageUuid,
+        url: option.imageUrl,
+        filename: option.imageFilename,
+      };
+    }
+  }
+
+  for (const existing of existingQuestionOptions) {
+    if (!keptOptionIds.has(existing.uuid)) {
+      await deleteCmsOption(token, existing.uuid);
+      delete metadata.optionAssessments[existing.uuid];
+    }
+  }
+
+  const trimmedStepTitle = draft.stepTitle.trim();
+  metadata.questionTitles[questionId] =
+    trimmedStepTitle.length > 0 ? trimmedStepTitle : draft.defaultTitle;
+  metadata.questionInstructions[questionId] = draft.instruction.trim();
+}
+
 // Persist content edits for any of the 7 step editors cleanly against live CMS OpenAPI endpoints (spec 23)
 export async function saveCmsStepContent(
   token: string,
@@ -602,7 +793,6 @@ export async function saveCmsStepContent(
       }),
     );
     metadata.introSubtitle = draft.subtitle.trim();
-    saveCaseStepMetadata(params.caseData.uuid, metadata);
   } else if (draft.kind === 'SITUATION') {
     const cleanHtml = sanitizeRichTextHtml(draft.bodyHtml);
     await updateCmsCase(
@@ -620,7 +810,6 @@ export async function saveCmsStepContent(
           filename: draft.imageFilename,
         }
       : null;
-    saveCaseStepMetadata(params.caseData.uuid, metadata);
   } else if (draft.kind === 'FINISH' || draft.kind === 'RETRY') {
     // Spec 23: keep terminal closing screens strictly separate from incoming Beslismoment option explanations
     metadata.terminalScreens[draft.stepId] = {
@@ -628,114 +817,17 @@ export async function saveCmsStepContent(
       subtitle: draft.subtitle.trim(),
       bodyHtml: sanitizeRichTextHtml(draft.bodyHtml),
     };
-    saveCaseStepMetadata(params.caseData.uuid, metadata);
   } else {
-    const questionId = draft.stepId;
-    const questionType: ApiQuestionType =
-      draft.kind === 'QUESTION'
-        ? draft.useImages
-          ? 'IMAGE'
-          : 'TRUE_FALSE'
-        : 'MULTIPLE_CHOICE';
-
-    await updateCmsQuestion(token, questionId, {
-      case_uuid: params.caseData.uuid,
-      description: draft.questionText.trim().length > 0 ? draft.questionText : null,
-      type: questionType,
-      option_sort_type: draft.optionSortType,
-    });
-
-    const existingQuestionOptions = params.originalOptions.filter(
-      (opt) => opt.question_uuid === questionId,
+    await saveQuestionStepContent(
+      token,
+      params.caseData.uuid,
+      draft,
+      params.originalOptions,
+      metadata,
     );
-    const existingById = new Map(existingQuestionOptions.map((opt) => [opt.uuid, opt]));
-    const keptOptionIds = new Set<string>();
-
-    const linearTransition =
-      draft.kind === 'DECISION' ? null : resolveLinearTransition(existingQuestionOptions);
-    const linearOwnerIndex =
-      draft.kind === 'DECISION' ? -1 : findLinearTransitionOwnerIndex(draft.options);
-
-    const sanitizedCorrectFeedback =
-      draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackCorrectHtml);
-    const sanitizedIncorrectFeedback =
-      draft.kind === 'DECISION' ? '' : sanitizeRichTextHtml(draft.feedbackIncorrectHtml);
-
-    for (let index = 0; index < draft.options.length; index += 1) {
-      const opt = draft.options[index];
-      const existing = existingById.get(opt.id);
-      const isCorrect =
-        draft.kind === 'DECISION' ? CLINICAL_RATING_META[opt.rating].isCorrect : opt.isCorrect;
-
-      // Spec 23: mirror general feedback onto matching options for Vraag/Meerkeuzevraag; use per-choice feedback on Beslismoment
-      const rawExplanation =
-        draft.kind === 'DECISION'
-          ? sanitizeRichTextHtml(opt.explanationHtml)
-          : isCorrect
-            ? sanitizedCorrectFeedback
-            : sanitizedIncorrectFeedback;
-
-      const carriesLinearTransition =
-        draft.kind !== 'DECISION' && index === linearOwnerIndex && linearTransition !== null;
-      const nextQuestionUuid =
-        draft.kind === 'DECISION'
-          ? (existing?.next_question_uuid ?? null)
-          : carriesLinearTransition
-            ? linearTransition.nextQuestionUuid
-            : null;
-      const endsCase =
-        draft.kind === 'DECISION'
-          ? (existing?.ends_case ?? opt.endsCase)
-          : carriesLinearTransition
-            ? linearTransition.endsCase
-            : false;
-
-      // Spec 23: only persist image_uuid on Vraag when images toggle is enabled
-      const resolvedImageUuid =
-        draft.kind === 'QUESTION' && draft.useImages ? opt.imageUuid : null;
-
-      const payload: CmsOptionInput = {
-        question_uuid: questionId,
-        text: opt.text.trim().length > 0 ? opt.text : null,
-        image_uuid: resolvedImageUuid,
-        is_correct: isCorrect,
-        ends_case: endsCase,
-        next_question_uuid: nextQuestionUuid,
-        explanation: rawExplanation.length > 0 ? rawExplanation : null,
-        sort_index: index,
-      };
-
-      const persisted = existing
-        ? await updateCmsOption(token, existing.uuid, payload)
-        : await createCmsOption(token, payload);
-      keptOptionIds.add(persisted.uuid);
-
-      if (draft.kind === 'DECISION') {
-        metadata.optionAssessments[persisted.uuid] = opt.rating;
-      }
-      if (resolvedImageUuid && (opt.imageUrl || opt.imageFilename)) {
-        metadata.optionImages[resolvedImageUuid] = {
-          uuid: resolvedImageUuid,
-          url: opt.imageUrl,
-          filename: opt.imageFilename,
-        };
-      }
-    }
-
-    for (const existing of existingQuestionOptions) {
-      if (!keptOptionIds.has(existing.uuid)) {
-        await deleteCmsOption(token, existing.uuid);
-        delete metadata.optionAssessments[existing.uuid];
-      }
-    }
-
-    const trimmedStepTitle = draft.stepTitle.trim();
-    metadata.questionTitles[questionId] =
-      trimmedStepTitle.length > 0 ? trimmedStepTitle : draft.defaultTitle;
-    metadata.questionInstructions[questionId] = draft.instruction.trim();
-    saveCaseStepMetadata(params.caseData.uuid, metadata);
   }
 
+  saveCaseStepMetadata(params.caseData.uuid, metadata);
   return loadCmsCaseEditorData(token, params.moduleId, params.caseData.uuid);
 }
 
@@ -760,13 +852,12 @@ export async function saveCmsCaseDetails(
 
   const nextCategory = details.category ?? caseData.category ?? null;
   const nextStatusString = details.status === 'published' ? 'PUBLISHED' : 'DRAFT';
-  const normalizedLocalCategory =
-    nextCategory === 'INWERKEN' || nextCategory === 'VERDIEPING' ? nextCategory : null;
+  const version = resolveCmsCaseVersion(caseData);
 
   setCmsCaseLocalState(caseData.uuid, {
     status: details.status,
-    version: resolveCmsCaseVersion(caseData),
-    category: normalizedLocalCategory,
+    version,
+    category: normalizeCaseCategoryCode(nextCategory),
   });
 
   return {
@@ -774,7 +865,7 @@ export async function saveCmsCaseDetails(
       ...updated,
       category: nextCategory,
       status: nextStatusString,
-      version: resolveCmsCaseVersion(caseData),
+      version,
     },
     caseStatus: details.status,
     caseCategoryLabel: formatCaseCategory(nextCategory),

@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
@@ -16,6 +16,7 @@ import {
   mapCmsCasesError,
   updateCmsCase,
 } from '../services/cmsCasesService';
+import { useUnsavedFormGuard } from '../utils/useUnsavedFormGuard';
 import {
   CaseFormErrors,
   CaseFormValues,
@@ -33,6 +34,17 @@ type CmsCaseFormScreenProps = {
 // Parse optional ?type= query param into CASE or TEST, defaulting to CASE (spec 22)
 function parseCaseTypeParam(value: string | null): CmsCaseType {
   return value?.trim().toUpperCase() === 'TEST' ? 'TEST' : 'CASE';
+}
+
+// Create a blank CaseFormValues snapshot with the given default case type
+function createEmptyCaseForm(type: CmsCaseType): CaseFormValues {
+  return {
+    name: '',
+    type,
+    description: '',
+    backgroundText: '',
+    estimatedStudyTime: '',
+  };
 }
 
 // Build the /cms/modules/:id return URL with optional tab and status query params (spec 22)
@@ -93,36 +105,26 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
   const [loadedCase, setLoadedCase] = useState<CmsModuleCaseDto | null>(null);
   const [loadedCaseStatus, setLoadedCaseStatus] = useState<CmsItemStatus>('draft');
 
-  const [values, setValues] = useState<CaseFormValues>({
-    name: '',
-    type: initialQueryType,
-    description: '',
-    backgroundText: '',
-    estimatedStudyTime: '',
-  });
-  const [initialValues, setInitialValues] = useState<CaseFormValues>({
-    name: '',
-    type: initialQueryType,
-    description: '',
-    backgroundText: '',
-    estimatedStudyTime: '',
-  });
+  const [values, setValues] = useState<CaseFormValues>(() =>
+    createEmptyCaseForm(initialQueryType),
+  );
+  const [initialValues, setInitialValues] = useState<CaseFormValues>(() =>
+    createEmptyCaseForm(initialQueryType),
+  );
   const [fieldErrors, setFieldErrors] = useState<CaseFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
 
-  const leaveTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const notFoundMessage =
+    mode === 'edit'
+      ? 'Deze casus kon niet worden gevonden.'
+      : 'Deze module kon niet worden gevonden.';
 
   // Load module context (and case details in edit mode) for initial mount and retry (spec 22)
   const loadFormData = useCallback(async () => {
     if (!token || !moduleId) {
       setLoadState('not_found');
-      setLoadError(
-        mode === 'edit'
-          ? 'Deze casus kon niet worden gevonden.'
-          : 'Deze module kon niet worden gevonden.',
-      );
+      setLoadError(notFoundMessage);
       return;
     }
 
@@ -134,13 +136,7 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
     try {
       if (mode === 'create') {
         const context = await loadCmsCaseCreateContext(token, moduleId);
-        const createInitial: CaseFormValues = {
-          name: '',
-          type: initialQueryType,
-          description: '',
-          backgroundText: '',
-          estimatedStudyTime: '',
-        };
+        const createInitial = createEmptyCaseForm(initialQueryType);
         setModuleTitle(context.moduleTitle);
         setNextSortIndex(context.nextSortIndex);
         setLoadedCase(null);
@@ -176,17 +172,13 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
     } catch (err) {
       if (isNotFoundError(err)) {
         setLoadState('not_found');
-        setLoadError(
-          mode === 'edit'
-            ? 'Deze casus kon niet worden gevonden.'
-            : 'Deze module kon niet worden gevonden.',
-        );
+        setLoadError(notFoundMessage);
         return;
       }
       setLoadState('error');
       setLoadError(mapCmsCasesError(err));
     }
-  }, [token, moduleId, caseId, mode, initialQueryType]);
+  }, [token, moduleId, caseId, mode, initialQueryType, notFoundMessage]);
 
   useEffect(() => {
     void loadFormData();
@@ -214,30 +206,11 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
       )
     : '/cms/modules';
 
-  // Return immediately when untouched, or open UnsavedChangesDialog when edits exist (spec 22)
-  function handleRequestLeave(triggerButton: HTMLButtonElement) {
-    if (isSubmitting) {
-      return;
-    }
-    if (isCaseFormDirty(values, initialValues)) {
-      leaveTriggerRef.current = triggerButton;
-      setShowUnsavedDialog(true);
-      return;
-    }
-    navigate(cancelTargetPath);
-  }
-
-  // Close the unsaved-changes dialog and return focus to the triggering button (spec 22)
-  function handleStayOnForm() {
-    setShowUnsavedDialog(false);
-    leaveTriggerRef.current?.focus();
-  }
-
-  // Discard unsaved edits and return to the module overview (spec 22)
-  function handleDiscardChanges() {
-    setShowUnsavedDialog(false);
-    navigate(cancelTargetPath);
-  }
+  const { showUnsavedDialog, requestLeave, stayOnForm, discardChanges } = useUnsavedFormGuard({
+    isDirty: isCaseFormDirty(values, initialValues),
+    isSubmitting,
+    onLeave: () => navigate(cancelTargetPath),
+  });
 
   // Validate and submit POST (create or published copy-as-concept) or PUT (concept update) (spec 22)
   async function handleSubmit(event: FormEvent) {
@@ -258,38 +231,36 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
       return;
     }
 
-    const trimmedName = values.name.trim();
     const trimmedDescription = values.description.trim();
     const trimmedBackground = values.backgroundText.trim();
+    const sharedPayload = {
+      module_uuid: moduleId,
+      type: values.type,
+      name: values.name.trim(),
+      description: trimmedDescription.length > 0 ? trimmedDescription : null,
+      background_text: trimmedBackground.length > 0 ? trimmedBackground : null,
+      estimated_study_time: studyTimeResult.value,
+    };
 
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
       if (mode === 'edit' && loadedCase && loadedCaseStatus === 'draft') {
+        const sortIndex =
+          typeof loadedCase.sort_index === 'number' && Number.isFinite(loadedCase.sort_index)
+            ? loadedCase.sort_index
+            : nextSortIndex;
         await updateCmsCase(token, loadedCase.uuid, {
-          module_uuid: moduleId,
-          type: values.type,
-          sort_index:
-            typeof loadedCase.sort_index === 'number' && Number.isFinite(loadedCase.sort_index)
-              ? loadedCase.sort_index
-              : nextSortIndex,
-          name: trimmedName,
-          description: trimmedDescription.length > 0 ? trimmedDescription : null,
-          background_text: trimmedBackground.length > 0 ? trimmedBackground : null,
-          estimated_study_time: studyTimeResult.value,
+          ...sharedPayload,
+          sort_index: sortIndex,
           start_question_uuid: loadedCase.start_question_uuid ?? null,
         });
       } else {
         // Spec 22: both creating a new case and editing a published case create a new Concept via POST.
         await createCmsCase(token, {
-          module_uuid: moduleId,
-          type: values.type,
+          ...sharedPayload,
           sort_index: nextSortIndex,
-          name: trimmedName,
-          description: trimmedDescription.length > 0 ? trimmedDescription : null,
-          background_text: trimmedBackground.length > 0 ? trimmedBackground : null,
-          estimated_study_time: studyTimeResult.value,
           start_question_uuid: null,
         });
       }
@@ -313,158 +284,127 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
         : 'Casus toevoegen';
   const headerTitle = moduleTitle ? `Module - ${moduleTitle}` : 'Module';
 
-  const header = (
-    <AppHeader
-      variant="cms"
-      title={headerTitle}
-      activeSection="module"
-      onLogoClick={() => navigate('/cms')}
-      onModuleClick={() => navigate('/cms/modules')}
-      onAccountsClick={() => navigate('/cms/users')}
-      onSettingsClick={() => navigate('/leesinstellingen')}
-    />
-  );
+  // Render the inner form state body inside one shared CMS page shell
+  function renderPageBody() {
+    if (loadState === 'loading') {
+      return (
+        <div
+          data-testid="case-form-loading"
+          className="modules-loading"
+          role="status"
+          aria-label="Gegevens laden"
+        >
+          <div className="spinner" />
+          <span>Gegevens laden</span>
+        </div>
+      );
+    }
 
-  if (loadState === 'loading') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="case-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div
-            data-testid="case-form-loading"
-            className="modules-loading"
-            role="status"
-            aria-label="Gegevens laden"
+    if (loadState === 'not_found') {
+      const backPath = mode === 'edit' && moduleId ? `/cms/modules/${moduleId}` : '/cms/modules';
+      const backLabel = mode === 'edit' && moduleId ? 'Terug naar module' : 'Terug naar modules';
+      return (
+        <div data-testid="case-form-not-found" className="modules-error" role="alert">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            data-testid="case-form-back-button"
+            className="modules-action-button modules-action-button--primary"
+            onClick={() => navigate(backPath)}
           >
-            <div className="spinner" />
-            <span>Gegevens laden</span>
-          </div>
-        </main>
-      </div>
-    );
-  }
+            {backLabel}
+          </button>
+        </div>
+      );
+    }
 
-  if (loadState === 'not_found') {
-    const backPath = mode === 'edit' && moduleId ? `/cms/modules/${moduleId}` : '/cms/modules';
-    const backLabel = mode === 'edit' && moduleId ? 'Terug naar module' : 'Terug naar modules';
-
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="case-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div data-testid="case-form-not-found" className="modules-error" role="alert">
-            <p>{loadError}</p>
+    if (loadState === 'archived') {
+      const archivedReturnPath = moduleId
+        ? `/cms/modules/${moduleId}?status=gearchiveerd`
+        : '/cms/modules';
+      return (
+        <div data-testid="case-form-archived-notice" className="cms-form-card" role="status">
+          <p className="modules-dialog-body">
+            Gearchiveerde casussen kunnen niet worden bewerkt.
+          </p>
+          <div className="cms-form-actions">
             <button
               type="button"
               data-testid="case-form-back-button"
               className="modules-action-button modules-action-button--primary"
-              onClick={() => navigate(backPath)}
+              onClick={() => navigate(archivedReturnPath)}
             >
-              {backLabel}
+              Terug naar module
             </button>
           </div>
-        </main>
-      </div>
-    );
-  }
+        </div>
+      );
+    }
 
-  if (loadState === 'archived') {
-    const archivedReturnPath = moduleId
-      ? `/cms/modules/${moduleId}?status=gearchiveerd`
-      : '/cms/modules';
+    if (loadState === 'error') {
+      return (
+        <div data-testid="case-form-load-error" className="modules-error" role="alert">
+          <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
+          <button
+            type="button"
+            data-testid="case-form-retry-button"
+            className="modules-action-button modules-action-button--primary"
+            onClick={() => void loadFormData()}
+          >
+            Opnieuw proberen
+          </button>
+        </div>
+      );
+    }
 
     return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="case-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div data-testid="case-form-archived-notice" className="cms-form-card" role="status">
-            <p className="modules-dialog-body">
-              Gearchiveerde casussen kunnen niet worden bewerkt.
-            </p>
-            <div className="cms-form-actions">
-              <button
-                type="button"
-                data-testid="case-form-back-button"
-                className="modules-action-button modules-action-button--primary"
-                onClick={() => navigate(archivedReturnPath)}
-              >
-                Terug naar module
-              </button>
-            </div>
-          </div>
-        </main>
-      </div>
+      <CmsCaseForm
+        mode={mode}
+        isPublishedCopy={mode === 'edit' && loadedCaseStatus === 'published'}
+        values={values}
+        errors={fieldErrors}
+        isSubmitting={isSubmitting}
+        submitError={submitError}
+        onChange={handleFieldChange}
+        onCancel={requestLeave}
+        onSubmit={(event) => void handleSubmit(event)}
+      />
     );
   }
-
-  if (loadState === 'error') {
-    return (
-      <div className="modules-shell">
-        {header}
-        <main id="main-content" tabIndex={-1} className="cms-form-page">
-          <h1 data-testid="case-form-heading" className="modules-title">
-            {heading}
-          </h1>
-          <div data-testid="case-form-load-error" className="modules-error" role="alert">
-            <p>{loadError || 'De gegevens kunnen niet worden geladen.'}</p>
-            <button
-              type="button"
-              data-testid="case-form-retry-button"
-              className="modules-action-button modules-action-button--primary"
-              onClick={() => void loadFormData()}
-            >
-              Opnieuw proberen
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  const isPublishedCopy = mode === 'edit' && loadedCaseStatus === 'published';
 
   return (
     <div className="modules-shell">
-      {header}
-      <main id="main-content" tabIndex={-1} className="cms-form-page">
-        <button
-          type="button"
-          data-testid="case-form-back-button"
-          className="cms-form-back-link"
-          onClick={(event) => handleRequestLeave(event.currentTarget)}
-        >
-          <span aria-hidden="true">←</span>
-          <span>Terug naar module</span>
-        </button>
+      <AppHeader
+        variant="cms"
+        title={headerTitle}
+        activeSection="module"
+        onLogoClick={() => navigate('/cms')}
+        onModuleClick={() => navigate('/cms/modules')}
+        onAccountsClick={() => navigate('/cms/users')}
+        onSettingsClick={() => navigate('/leesinstellingen')}
+      />
+      <main className="cms-form-page">
+        {loadState === 'ready' ? (
+          <button
+            type="button"
+            data-testid="case-form-back-button"
+            className="cms-form-back-link"
+            onClick={(event) => requestLeave(event.currentTarget)}
+          >
+            <span aria-hidden="true">←</span>
+            <span>Terug naar module</span>
+          </button>
+        ) : null}
 
         <h1 data-testid="case-form-heading" className="modules-title">
           {heading}
         </h1>
 
-        <CmsCaseForm
-          mode={mode}
-          isPublishedCopy={isPublishedCopy}
-          values={values}
-          errors={fieldErrors}
-          isSubmitting={isSubmitting}
-          submitError={submitError}
-          onChange={handleFieldChange}
-          onCancel={handleRequestLeave}
-          onSubmit={(event) => void handleSubmit(event)}
-        />
+        {renderPageBody()}
       </main>
 
       {showUnsavedDialog ? (
-        <UnsavedChangesDialog onStay={handleStayOnForm} onDiscard={handleDiscardChanges} />
+        <UnsavedChangesDialog onStay={stayOnForm} onDiscard={discardChanges} />
       ) : null}
     </div>
   );

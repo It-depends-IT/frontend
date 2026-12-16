@@ -766,6 +766,40 @@ export function unlinkEdge(
   return pruneUnreferencedTerminalNodes(next);
 }
 
+// Check whether adding a directed connection from sourceId to targetId satisfies strict-DAG and outgoing-edge rules (spec 21)
+export function canConnectNodes(
+  graph: CaseEditorGraph,
+  sourceId: string,
+  targetId: string,
+): boolean {
+  if (sourceId === targetId) {
+    return false;
+  }
+  const sourceNode = graph.nodes.find((item) => item.id === sourceId);
+  const targetNode = graph.nodes.find((item) => item.id === targetId);
+  if (!sourceNode || !targetNode || targetNode.isStart || isTerminalStepKind(sourceNode.kind)) {
+    return false;
+  }
+  if (sourceNode.isStart && isTerminalStepKind(targetNode.kind)) {
+    return false;
+  }
+  if (!sourceNode.isBranching && hasOutgoingConnection(graph, sourceNode.id)) {
+    return false;
+  }
+  return !wouldCreateCycle(graph, sourceNode.id, targetNode.id);
+}
+
+// Return reachable nodes that can adopt a disconnected (Losgekoppeld) step without creating a cycle (spec 21)
+export function getReattachCandidates(
+  graph: CaseEditorGraph,
+  orphanNode: EditorNode,
+): EditorNode[] {
+  const reachableIds = getReachableNodeIds(graph);
+  return graph.nodes.filter(
+    (candidate) => reachableIds.has(candidate.id) && canConnectNodes(graph, candidate.id, orphanNode.id),
+  );
+}
+
 // Reattach a disconnected (Losgekoppeld) step to an eligible reachable parent without creating a cycle (spec 21)
 export function reattachOrphanStep(
   graph: CaseEditorGraph,

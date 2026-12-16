@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -57,6 +58,24 @@ function AppRoutes() {
   const canWriteCases = hasCaseWriteAccess(user);
   const defaultRoute = getDefaultRouteForUser(user);
 
+  // Guard CMS routes with shared auth, 2FA, CMS role, and optional write-permission checks
+  function requireCms(
+    element: ReactNode,
+    canWrite = true,
+    writeFallbackPath = '/cms/modules',
+  ): ReactNode {
+    if (!user) {
+      return <Navigate to={pendingChallengeToken ? '/login/2fa' : '/login'} replace />;
+    }
+    if (!canAccessCms) {
+      return <Navigate to="/menu" replace />;
+    }
+    if (!canWrite) {
+      return <Navigate to={writeFallbackPath} replace />;
+    }
+    return element;
+  }
+
   return (
     <Routes>
       <Route
@@ -95,158 +114,35 @@ function AppRoutes() {
           )
         }
       />
-      <Route
-        path="/cms"
-        element={
-          user ? (
-            canAccessCms ? (
-              <DashboardScreen />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/cms" element={requireCms(<DashboardScreen />)} />
       <Route path="/cms/dashboard" element={<Navigate to="/cms" replace />} />
-      <Route
-        path="/cms/modules"
-        element={
-          user ? (
-            canAccessCms ? (
-              <CmsModulesScreen />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/cms/modules" element={requireCms(<CmsModulesScreen />)} />
       <Route
         path="/cms/modules/nieuw"
-        element={
-          user ? (
-            canAccessCms ? (
-              canWriteModules ? (
-                <CmsModuleFormScreen mode="create" />
-              ) : (
-                <Navigate to="/cms/modules" replace />
-              )
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(<CmsModuleFormScreen mode="create" />, canWriteModules)}
       />
       <Route
         path="/cms/modules/:id/bewerken"
-        element={
-          user ? (
-            canAccessCms ? (
-              canWriteModules ? (
-                <CmsModuleFormScreen mode="edit" />
-              ) : (
-                <Navigate to="/cms/modules" replace />
-              )
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(<CmsModuleFormScreen mode="edit" />, canWriteModules)}
       />
       <Route
         path="/cms/modules/:id/cases/new"
-        element={
-          user ? (
-            canAccessCms ? (
-              <GuardedCmsCaseFormRoute mode="create" canWriteCases={canWriteCases} />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(<GuardedCmsCaseFormRoute mode="create" canWriteCases={canWriteCases} />)}
       />
       <Route
         path="/cms/modules/:id/cases/:caseId/edit/steps/:stepId"
-        element={
-          user ? (
-            canAccessCms ? (
-              <CmsCaseStepEditorScreen />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(<CmsCaseStepEditorScreen />)}
       />
       <Route
         path="/cms/modules/:id/cases/:caseId/edit"
-        element={
-          user ? (
-            canAccessCms ? (
-              <CmsCaseEditorScreen />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(<CmsCaseEditorScreen />)}
       />
-      <Route
-        path="/cms/modules/:id"
-        element={
-          user ? (
-            canAccessCms ? (
-              <CmsModuleCasesScreen />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/cms/modules/:id" element={requireCms(<CmsModuleCasesScreen />)} />
       <Route
         path="/cms/users"
-        element={
-          user ? (
-            canAccessCms ? (
-              <CmsScreen user={user} displayName={displayName} section="accounts" />
-            ) : (
-              <Navigate to="/menu" replace />
-            )
-          ) : pendingChallengeToken ? (
-            <Navigate to="/login/2fa" replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={requireCms(
+          user ? <CmsScreen user={user} displayName={displayName} section="accounts" /> : null,
+        )}
       />
       <Route
         path="/menu"
