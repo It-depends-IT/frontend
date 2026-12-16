@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthProvider } from '../src/context/AuthContext';
 import { LoginScreen } from '../src/screens/LoginScreen';
+import * as accountSecurityService from '../src/services/accountSecurityService';
 import { ApiError } from '../src/services/apiClient';
 import * as authService from '../src/services/authService';
 import * as tokenStorage from '../src/services/tokenStorage';
 import { TurnstileRenderOptions } from '../src/services/turnstile';
+import * as webauthn from '../src/utils/webauthn';
 
 function installMockTurnstile(token = 'mock-turnstile-token') {
   let options: TurnstileRenderOptions | undefined;
@@ -106,5 +108,38 @@ describe('LoginScreen', () => {
 
     expect(onForgotPassword).toHaveBeenCalledTimes(1);
     expect(onNavigateToRegister).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs in with a passkey when WebAuthn is supported', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(webauthn, 'isWebAuthnSupported').mockReturnValue(true);
+    vi.spyOn(accountSecurityService, 'beginPasskeyLogin').mockResolvedValue({
+      challenge_token: 'pk-ch-1',
+      options: { publicKey: { challenge: 'abc' } },
+    });
+    vi.spyOn(webauthn, 'getPasskeyAssertion').mockResolvedValue({ id: 'cred-1' });
+    const completeSpy = vi.spyOn(accountSecurityService, 'completePasskeyLogin').mockResolvedValue({
+      two_factor_required: false,
+      token: 'jwt-passkey-1',
+      user: {
+        uuid: 'u-1',
+        name_first: 'Emma',
+        name_last: 'de Vries',
+        email: 'emma@umcg.nl',
+        status: 'ACTIVE',
+        company_uuid: 'c-1',
+        created: '2026-12-01T10:00:00Z',
+        totp_enabled: true,
+      },
+    });
+
+    renderLoginScreen();
+
+    await user.click(screen.getByTestId('passkey-login-button'));
+
+    await waitFor(() => {
+      expect(completeSpy).toHaveBeenCalledWith('pk-ch-1', { id: 'cred-1' });
+    });
+    expect(await tokenStorage.getStoredToken()).toBe('jwt-passkey-1');
   });
 });

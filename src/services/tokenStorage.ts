@@ -15,14 +15,16 @@ function getSessionStorage(): Storage | null {
 
 export async function getStoredToken(): Promise<string | null> {
   const storage = getSessionStorage();
-  if (storage) {
-    try {
-      return storage.getItem(TOKEN_STORAGE_KEY);
-    } catch {
-      return memoryToken;
-    }
+
+  if (!storage) {
+    return memoryToken;
   }
-  return memoryToken;
+
+  try {
+    return storage.getItem(TOKEN_STORAGE_KEY) ?? memoryToken;
+  } catch {
+    return memoryToken;
+  }
 }
 
 export async function setStoredToken(token: string): Promise<void> {

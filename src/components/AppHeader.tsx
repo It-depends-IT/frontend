@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import umcgLogo from '../assets/images/umcg-logo.png';
@@ -71,6 +71,46 @@ export function AppHeader(props: AppHeaderProps) {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const settingsWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isSettingsOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        settingsWrapRef.current &&
+        event.target instanceof Node &&
+        !settingsWrapRef.current.contains(event.target)
+      ) {
+        setIsSettingsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsSettingsOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSettingsOpen]);
+
+  function handleOpenAccountSecurity() {
+    setIsSettingsOpen(false);
+    if (props.onSettingsClick) {
+      props.onSettingsClick();
+      return;
+    }
+    navigate('/instellingen');
+  }
 
   const isCms = props.variant === 'cms';
   const headerClassName = isCms ? 'app-header app-header--cms' : 'app-header';
@@ -142,14 +182,141 @@ export function AppHeader(props: AppHeaderProps) {
             Help
           </button>
         ) : null}
-        <button
-          type="button"
-          data-testid="settings-button"
-          onClick={props.onSettingsClick}
-          className="app-header-link"
-        >
-          Instellingen
-        </button>
+        <div ref={settingsWrapRef} className="app-header-settings-wrap">
+          <button
+            type="button"
+            data-testid="settings-button"
+            aria-haspopup="menu"
+            aria-expanded={isSettingsOpen}
+            onClick={() => setIsSettingsOpen((prev) => !prev)}
+            className="app-header-link"
+          >
+            Instellingen
+          </button>
+
+          {isSettingsOpen ? (
+            <div
+              data-testid="settings-dropdown"
+              role="menu"
+              aria-label="Instellingen"
+              className="settings-dropdown"
+            >
+              <div className="settings-dropdown-section">
+                <p className="settings-dropdown-label">Lettermodus</p>
+                <div className="settings-dropdown-option settings-dropdown-option--selected">
+                  <span>Standaard</span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="settings-dropdown-check"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </div>
+                <div className="settings-dropdown-option">
+                  <span>Extra goed leesbaar</span>
+                </div>
+              </div>
+
+              <div className="settings-dropdown-divider" role="separator" />
+
+              <div className="settings-dropdown-section">
+                <p className="settings-dropdown-label">Kleurmodus</p>
+                <div className="settings-dropdown-mode-row">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2" />
+                    <path d="M12 20v2" />
+                    <path d="m4.93 4.93 1.41 1.41" />
+                    <path d="m17.66 17.66 1.41 1.41" />
+                    <path d="M2 12h2" />
+                    <path d="M20 12h2" />
+                    <path d="m6.34 17.66-1.41 1.41" />
+                    <path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                  <span className="settings-dropdown-switch" aria-hidden="true">
+                    <span className="settings-dropdown-switch-knob" />
+                  </span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                  <span className="settings-dropdown-mode-label">Lichte modus</span>
+                </div>
+              </div>
+
+              <div className="settings-dropdown-divider" role="separator" />
+
+              <div className="settings-dropdown-section">
+                <p className="settings-dropdown-label">Taal</p>
+                <div className="settings-dropdown-option settings-dropdown-option--selected">
+                  <span>Nederlands</span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="settings-dropdown-check"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </div>
+                <div className="settings-dropdown-option">
+                  <span>English</span>
+                </div>
+              </div>
+
+              <div className="settings-dropdown-divider" role="separator" />
+
+              <div className="settings-dropdown-section">
+                <p className="settings-dropdown-label">Account</p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="settings-security-option"
+                  onClick={handleOpenAccountSecurity}
+                  className="settings-dropdown-item"
+                >
+                  <span className="settings-dropdown-item-title">Account &amp; beveiliging</span>
+                  <span className="settings-dropdown-chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
         <button
           type="button"
           data-testid="logout-button"

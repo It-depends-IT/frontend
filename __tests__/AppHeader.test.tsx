@@ -70,6 +70,8 @@ describe('AppHeader', () => {
 
     await user.click(screen.getByTestId('help-button'));
     await user.click(screen.getByTestId('settings-button'));
+    expect(screen.getByTestId('settings-dropdown')).toBeInTheDocument();
+    await user.click(screen.getByTestId('settings-security-option'));
 
     expect(onHelpClick).toHaveBeenCalledTimes(1);
     expect(onSettingsClick).toHaveBeenCalledTimes(1);
@@ -155,6 +157,8 @@ describe('AppHeader', () => {
     await user.click(moduleButton);
     await user.click(accountsButton);
     await user.click(screen.getByTestId('settings-button'));
+    expect(screen.getByTestId('settings-dropdown')).toBeInTheDocument();
+    await user.click(screen.getByTestId('settings-security-option'));
 
     expect(onLogoClick).toHaveBeenCalledTimes(1);
     expect(onModuleClick).toHaveBeenCalledTimes(1);

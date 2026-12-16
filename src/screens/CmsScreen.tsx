@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { AppHeader, CmsHeaderSection } from '../components/AppHeader';
@@ -22,13 +21,12 @@ function getRoleLabel(user: AuthUser): string {
 
 export function CmsScreen({ user, displayName, section }: Props) {
   const navigate = useNavigate();
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const greetingName = displayName && displayName.trim() !== '' ? displayName.trim() : user.email;
   const pageTitle = section === 'module' ? 'Module' : section === 'accounts' ? 'Accounts' : 'CMS';
 
   function handleSettingsClick() {
-    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
+    navigate('/instellingen');
   }
 
   return (
@@ -63,12 +61,6 @@ export function CmsScreen({ user, displayName, section }: Props) {
                 : 'Je bent ingelogd in de CMS-beheeromgeving.'}
           </p>
         </div>
-
-        {infoMessage ? (
-          <div data-testid="cms-info" role="status" className="alert-info cms-alert">
-            {infoMessage}
-          </div>
-        ) : null}
 
         <section data-testid="cms-placeholder-card" className="cms-card">
           <h2 className="cms-card-heading">CMS-omgeving gekoppeld</h2>

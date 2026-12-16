@@ -6,9 +6,11 @@ import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
+import { mapSecurityError } from '../services/accountSecurityService';
 import { mapAuthError } from '../services/authService';
 import { TurnstileError } from '../services/turnstile';
 import { hasErrors, LoginFieldErrors, validateLoginFields } from '../utils/validation';
+import { isWebAuthnSupported } from '../utils/webauthn';
 
 type LoginScreenProps = {
   onNavigateToRegister?: () => void;
@@ -21,14 +23,16 @@ export function LoginScreen({
   onForgotPassword,
   onTwoFactorRequired,
 }: LoginScreenProps) {
-  const { signIn } = useAuth();
+  const { signIn, signInWithPasskey } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const turnstileRef = useRef<TurnstileHandle | null>(null);
+  const passkeyAvailable = isWebAuthnSupported() && Boolean(signInWithPasskey);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -70,6 +74,22 @@ export function LoginScreen({
   function handleRegisterPress() {
     setSubmitError(null);
     onNavigateToRegister?.();
+  }
+
+  async function handlePasskeySignIn() {
+    if (!signInWithPasskey || isSubmitting || isPasskeyLoading) {
+      return;
+    }
+    setSubmitError(null);
+    setFieldErrors({});
+    setIsPasskeyLoading(true);
+    try {
+      await signInWithPasskey();
+    } catch (err) {
+      setSubmitError(mapSecurityError(err));
+    } finally {
+      setIsPasskeyLoading(false);
+    }
   }
 
   return (
@@ -142,6 +162,7 @@ export function LoginScreen({
             type="submit"
             label="Inloggen"
             loading={isSubmitting}
+            disabled={isPasskeyLoading}
           />
 
           <button
@@ -153,6 +174,18 @@ export function LoginScreen({
             <span>Nog geen account?</span>
             <span className="footer-link-bold">Registreren</span>
           </button>
+
+          {passkeyAvailable ? (
+            <button
+              type="button"
+              data-testid="passkey-login-button"
+              disabled={isSubmitting || isPasskeyLoading}
+              onClick={() => void handlePasskeySignIn()}
+              className="link-button passkey-login-link"
+            >
+              {isPasskeyLoading ? 'Verifiëren met passkey…' : 'Inloggen met een passkey'}
+            </button>
+          ) : null}
         </div>
       </form>
 

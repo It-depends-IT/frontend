@@ -15,6 +15,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { ModuleOverviewScreen } from './screens/ModuleOverviewScreen';
 import { ModulesScreen } from './screens/ModulesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
 import {
   getDefaultRouteForUser,
@@ -292,6 +293,30 @@ function AppRoutes() {
         element={
           user ? (
             <CasePracticeScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/instellingen"
+        element={
+          user ? (
+            <SettingsScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/leesinstellingen"
+        element={
+          user ? (
+            <SettingsScreen />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (

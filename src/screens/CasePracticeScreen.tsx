@@ -342,7 +342,7 @@ export function CasePracticeScreen() {
   }
 
   function handleSettingsClick() {
-    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
+    navigate('/instellingen');
   }
 
   const backToOverviewPath = moduleId ? `/modules/${moduleId}` : '/modules';

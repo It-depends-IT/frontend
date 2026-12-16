@@ -1,6 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import {
+  beginPasskeyLogin,
+  completePasskeyLogin,
+} from '../services/accountSecurityService';
+import {
   AuthUser,
   getCurrentUser,
   login,
@@ -12,6 +16,7 @@ import {
 } from '../services/authService';
 import { clearCourseClientState } from '../services/coursesService';
 import { clearStoredToken, getStoredToken, setStoredToken } from '../services/tokenStorage';
+import { getPasskeyAssertion } from '../utils/webauthn';
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -29,6 +34,8 @@ type AuthContextValue = {
     payload: RegisterPayload,
     getTurnstileToken?: () => Promise<string>,
   ) => Promise<{ twoFactorRequired: boolean }>;
+  signInWithPasskey?: () => Promise<void>;
+  refreshUser?: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -128,6 +135,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyLoginResponse],
   );
 
+  const signInWithPasskey = useCallback(async () => {
+    const begin = await beginPasskeyLogin();
+    const credential = await getPasskeyAssertion(begin.options);
+    const response = await completePasskeyLogin(begin.challenge_token, credential);
+    await applyLoginResponse(response);
+  }, [applyLoginResponse]);
+
+  const refreshUser = useCallback(async () => {
+    if (!token) {
+      return;
+    }
+    const updatedUser = await getCurrentUser(token);
+    setUser(updatedUser);
+  }, [token]);
+
   const signOut = useCallback(async () => {
     try {
       if (token) {
@@ -158,6 +180,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       verifyTwoFactor,
       cancelTwoFactor,
       registerAccount,
+      signInWithPasskey,
+      refreshUser,
       signOut,
     }),
     [
@@ -169,6 +193,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       verifyTwoFactor,
       cancelTwoFactor,
       registerAccount,
+      signInWithPasskey,
+      refreshUser,
       signOut,
     ],
   );

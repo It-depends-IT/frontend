@@ -249,6 +249,7 @@ describe('CmsModulesScreen', () => {
     const settingsView = renderCmsModulesScreen();
     await screen.findByTestId('module-link-mod-1');
     await user.click(screen.getByTestId('settings-button'));
+    await user.click(screen.getByTestId('settings-security-option'));
     expect(screen.getByTestId('location')).toHaveTextContent('/leesinstellingen');
     settingsView.unmount();
   });

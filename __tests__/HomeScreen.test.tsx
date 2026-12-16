@@ -51,15 +51,33 @@ describe('HomeScreen', () => {
       'Hulp en uitleg worden in een volgende sprint toegevoegd.',
     );
 
-    await user.click(screen.getByTestId('settings-button'));
-    expect(screen.getByTestId('menu-info')).toHaveTextContent(
-      'Leesinstellingen worden in een volgende sprint toegevoegd.',
-    );
-
     await user.click(screen.getByTestId('logout-button'));
     await waitFor(() => {
       expect(signOut).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('navigates to /instellingen when clicking Instellingen', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/menu']}>
+        <Routes>
+          <Route
+            path="/menu"
+            element={<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />}
+          />
+          <Route
+            path="/instellingen"
+            element={<div data-testid="settings-screen">Instellingen scherm</div>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByTestId('settings-button'));
+    expect(screen.getByTestId('settings-dropdown')).toBeInTheDocument();
+    await user.click(screen.getByTestId('settings-security-option'));
+    expect(screen.getByTestId('settings-screen')).toBeInTheDocument();
   });
 
   it('navigates to /modules when clicking Oefenen met een casus', async () => {

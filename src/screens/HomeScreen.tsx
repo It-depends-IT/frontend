@@ -24,7 +24,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
 
   // Show placeholder notice until the Reading Settings screen is built in a later sprint
   function handleSettingsClick() {
-    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
+    navigate('/instellingen');
   }
 
   return (

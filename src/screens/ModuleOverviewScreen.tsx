@@ -257,7 +257,7 @@ export function ModuleOverviewScreen() {
   }
 
   function handleSettingsClick() {
-    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
+    navigate('/instellingen');
   }
 
   const headerTitle = moduleData?.title?.trim() || 'Mijn casussen';

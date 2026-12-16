@@ -58,7 +58,7 @@ export function ModulesScreen() {
   }
 
   function handleSettingsClick() {
-    setInfoMessage('Leesinstellingen worden in een volgende sprint toegevoegd.');
+    navigate('/instellingen');
   }
 
   const draftCount = Math.max(0, TARGET_MODULE_COUNT - modules.length);
