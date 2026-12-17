@@ -117,103 +117,77 @@ export function resolveCmsCaseVersion(
     : 1;
 }
 
-// Fetch a CMS list endpoint and normalize a null API response to an empty array
-async function listCmsEditorCollection<T>(path: string, token: string): Promise<T[]> {
+async function listCmsEditorCollection<T>(path: string): Promise<T[]> {
   const response = await apiRequest<T[] | null>(path, {
     method: 'GET',
-    token,
   });
   return Array.isArray(response) ? response : [];
 }
 
-// Fetch all CMS questions, safely normalizing a null API response to an empty array
-export async function listCmsQuestions(token: string): Promise<CmsQuestionDto[]> {
-  return listCmsEditorCollection<CmsQuestionDto>('/api/cms/questions', token);
+export async function listCmsQuestions(): Promise<CmsQuestionDto[]> {
+  return listCmsEditorCollection<CmsQuestionDto>('/api/cms/questions');
 }
 
-// Fetch all CMS options, safely normalizing a null API response to an empty array
-export async function listCmsOptions(token: string): Promise<CmsOptionDto[]> {
-  return listCmsEditorCollection<CmsOptionDto>('/api/cms/options', token);
+export async function listCmsOptions(): Promise<CmsOptionDto[]> {
+  return listCmsEditorCollection<CmsOptionDto>('/api/cms/options');
 }
 
-// Create a single CMS question using OpenAPI-strict QuestionInput fields (spec 21)
-export async function createCmsQuestion(
-  token: string,
-  input: CmsQuestionInput,
-): Promise<CmsQuestionDto> {
+export async function createCmsQuestion(input: CmsQuestionInput): Promise<CmsQuestionDto> {
   return apiRequest<CmsQuestionDto>('/api/cms/questions', {
     method: 'POST',
-    token,
     body: input,
   });
 }
 
-// Update a single CMS question using OpenAPI-strict QuestionInput fields (spec 21)
 export async function updateCmsQuestion(
-  token: string,
   questionId: string,
   input: CmsQuestionInput,
 ): Promise<CmsQuestionDto> {
   return apiRequest<CmsQuestionDto>(`/api/cms/questions/${encodeURIComponent(questionId)}`, {
     method: 'PUT',
-    token,
     body: input,
   });
 }
 
-// Delete a single CMS question by UUID
-export async function deleteCmsQuestion(token: string, questionId: string): Promise<void> {
+export async function deleteCmsQuestion(questionId: string): Promise<void> {
   await apiRequest<void>(`/api/cms/questions/${encodeURIComponent(questionId)}`, {
     method: 'DELETE',
-    token,
   });
 }
 
-// Create a single CMS answer option using OpenAPI-strict OptionInput fields (spec 21)
-export async function createCmsOption(
-  token: string,
-  input: CmsOptionInput,
-): Promise<CmsOptionDto> {
+export async function createCmsOption(input: CmsOptionInput): Promise<CmsOptionDto> {
   return apiRequest<CmsOptionDto>('/api/cms/options', {
     method: 'POST',
-    token,
     body: input,
   });
 }
 
-// Update a single CMS answer option using OpenAPI-strict OptionInput fields (spec 21)
 export async function updateCmsOption(
-  token: string,
   optionId: string,
   input: CmsOptionInput,
 ): Promise<CmsOptionDto> {
   return apiRequest<CmsOptionDto>(`/api/cms/options/${encodeURIComponent(optionId)}`, {
     method: 'PUT',
-    token,
     body: input,
   });
 }
 
-// Delete a single CMS answer option by UUID
-export async function deleteCmsOption(token: string, optionId: string): Promise<void> {
+export async function deleteCmsOption(optionId: string): Promise<void> {
   await apiRequest<void>(`/api/cms/options/${encodeURIComponent(optionId)}`, {
     method: 'DELETE',
-    token,
   });
 }
 
-// Load module metadata, target case, and its complete question/option graph in parallel (spec 21)
 export async function loadCmsCaseEditorData(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<CmsCaseEditorData> {
   const [moduleData, caseData, allCases, allQuestions, allOptions] = await Promise.all([
-    getCmsModule(token, moduleId),
-    getCmsCaseById(token, caseId) as Promise<CmsEditorCaseDto>,
-    listCmsCases(token),
-    listCmsQuestions(token),
-    listCmsOptions(token),
+    getCmsModule(moduleId),
+    getCmsCaseById(caseId) as Promise<CmsEditorCaseDto>,
+    listCmsCases(),
+    listCmsQuestions(),
+    listCmsOptions(),
   ]);
 
   // Spec 21: treat a case belonging to a different module as 404 for this route
@@ -285,9 +259,7 @@ function isQuestionNode(node: EditorNode): boolean {
   return !node.isStart && !isTerminalStepKind(node.kind);
 }
 
-// Create new questions and update modified ones, returning temp/existing ID -> server UUID mapping (spec 21)
 async function syncCaseQuestions(
-  token: string,
   caseUuid: string,
   questionNodes: EditorNode[],
   originalQuestions: CmsQuestionDto[],
@@ -306,7 +278,7 @@ async function syncCaseQuestions(
     };
 
     if (!existing) {
-      const created = await createCmsQuestion(token, input);
+      const created = await createCmsQuestion(input);
       idMap.set(node.id, created.uuid);
       savedQuestions.push({ ...created, title: node.title, is_branching: node.isBranching });
       continue;
@@ -317,16 +289,14 @@ async function syncCaseQuestions(
       existing.type !== input.type ||
       existing.option_sort_type !== input.option_sort_type ||
       existing.description !== input.description;
-    const persisted = needsUpdate ? await updateCmsQuestion(token, existing.uuid, input) : existing;
+    const persisted = needsUpdate ? await updateCmsQuestion(existing.uuid, input) : existing;
     savedQuestions.push({ ...persisted, title: node.title, is_branching: node.isBranching });
   }
 
   return { idMap, savedQuestions };
 }
 
-// Create or update answer options using resolved server question UUIDs (spec 21)
 async function syncCaseOptions(
-  token: string,
   questionNodes: EditorNode[],
   terminalIds: Set<string>,
   idMap: Map<string, string>,
@@ -358,8 +328,8 @@ async function syncCaseOptions(
 
       const existingOption = originalOptionMap.get(opt.id);
       const persisted = existingOption
-        ? await updateCmsOption(token, existingOption.uuid, input)
-        : await createCmsOption(token, input);
+        ? await updateCmsOption(existingOption.uuid, input)
+        : await createCmsOption(input);
       keptOptionIds.add(persisted.uuid);
       savedOptions.push(persisted);
     }
@@ -368,9 +338,7 @@ async function syncCaseOptions(
   return { keptOptionIds, savedOptions };
 }
 
-// Delete removed options first and then removed questions so foreign-key references stay valid (spec 21)
 async function deleteRemovedGraphRecords(
-  token: string,
   originalOptions: CmsOptionDto[],
   keptOptionIds: Set<string>,
   originalQuestions: CmsQuestionDto[],
@@ -378,28 +346,24 @@ async function deleteRemovedGraphRecords(
 ): Promise<void> {
   for (const originalOption of originalOptions) {
     if (!keptOptionIds.has(originalOption.uuid)) {
-      await deleteCmsOption(token, originalOption.uuid);
+      await deleteCmsOption(originalOption.uuid);
     }
   }
 
   for (const originalQuestion of originalQuestions) {
     if (!keptQuestionIds.has(originalQuestion.uuid)) {
-      await deleteCmsQuestion(token, originalQuestion.uuid);
+      await deleteCmsQuestion(originalQuestion.uuid);
     }
   }
 }
 
-// Diff and persist structural graph edits against live /questions, /options, and /cases/{id} endpoints (spec 21)
-export async function saveCmsCaseStructure(
-  token: string,
-  params: {
-    caseData: CmsEditorCaseDto;
-    caseStatus: CmsItemStatus;
-    nextGraph: CaseEditorGraph;
-    originalQuestions: CmsQuestionDto[];
-    originalOptions: CmsOptionDto[];
-  },
-): Promise<SaveCaseStructureResult> {
+export async function saveCmsCaseStructure(params: {
+  caseData: CmsEditorCaseDto;
+  caseStatus: CmsItemStatus;
+  nextGraph: CaseEditorGraph;
+  originalQuestions: CmsQuestionDto[];
+  originalOptions: CmsOptionDto[];
+}): Promise<SaveCaseStructureResult> {
   if (params.caseStatus !== 'draft') {
     throw new ApiError(
       409,
@@ -413,44 +377,36 @@ export async function saveCmsCaseStructure(
     params.nextGraph.nodes.filter((n) => isTerminalStepKind(n.kind)).map((n) => n.id),
   );
 
-  // Step 1 & 2: Sync questions first so server UUIDs exist before wiring option pointers
   const { idMap, savedQuestions } = await syncCaseQuestions(
-    token,
     params.caseData.uuid,
     questionNodes,
     params.originalQuestions,
   );
   const { keptOptionIds, savedOptions } = await syncCaseOptions(
-    token,
     questionNodes,
     terminalIds,
     idMap,
     params.originalOptions,
   );
 
-  // Step 3: Update Case.start_question_uuid only when it changed
   const resolvedStartQuestionUuid = params.nextGraph.startQuestionId
     ? (idMap.get(params.nextGraph.startQuestionId) ?? null)
     : null;
   let updatedCase: CmsEditorCaseDto = params.caseData;
   if ((params.caseData.start_question_uuid ?? null) !== resolvedStartQuestionUuid) {
     updatedCase = (await updateCmsCase(
-      token,
       params.caseData.uuid,
       buildCaseInput(params.caseData, { start_question_uuid: resolvedStartQuestionUuid }),
     )) as CmsEditorCaseDto;
   }
 
-  // Step 4: Delete removed options before removed questions
   await deleteRemovedGraphRecords(
-    token,
     params.originalOptions,
     keptOptionIds,
     params.originalQuestions,
     new Set(idMap.values()),
   );
 
-  // Keep Concept status recorded locally even after start_question_uuid becomes non-null
   const version = resolveCmsCaseVersion(params.caseData);
   setCmsCaseLocalState(params.caseData.uuid, { status: 'draft', version });
 
@@ -467,15 +423,13 @@ export async function saveCmsCaseStructure(
   };
 }
 
-// Clone every source question onto a newly created draft case and return oldUuid -> newUuid mapping (spec 21)
 async function cloneCaseQuestions(
-  token: string,
   targetCaseUuid: string,
   sourceQuestions: CmsQuestionDto[],
 ): Promise<Map<string, string>> {
   const questionIdMap = new Map<string, string>();
   for (const question of sourceQuestions) {
-    const clonedQuestion = await createCmsQuestion(token, {
+    const clonedQuestion = await createCmsQuestion({
       case_uuid: targetCaseUuid,
       description: question.description ?? null,
       type: question.type,
@@ -486,9 +440,7 @@ async function cloneCaseQuestions(
   return questionIdMap;
 }
 
-// Clone every source option with remapped question_uuid and next_question_uuid pointers (spec 21)
 async function cloneCaseOptions(
-  token: string,
   sourceOptions: CmsOptionDto[],
   questionIdMap: Map<string, string>,
 ): Promise<void> {
@@ -501,7 +453,7 @@ async function cloneCaseOptions(
       ? (questionIdMap.get(option.next_question_uuid) ?? null)
       : null;
 
-    await createCmsOption(token, {
+    await createCmsOption({
       question_uuid: mappedQuestionId,
       text: option.text ?? null,
       image_uuid: option.image_uuid ?? null,
@@ -514,20 +466,14 @@ async function cloneCaseOptions(
   }
 }
 
-// Deep-clone a published case and all of its questions/options into a new Concept copy without modifying v1 (spec 21)
-export async function clonePublishedCaseToDraft(
-  token: string,
-  params: {
-    moduleId: string;
-    sourceCase: CmsEditorCaseDto;
-    sourceQuestions: CmsQuestionDto[];
-    sourceOptions: CmsOptionDto[];
-    nextSortIndex: number;
-  },
-): Promise<ClonePublishedCaseResult> {
-  // Spec 21: keep clean case name with no "(v2)" suffix; track version separately as CMS-only metadata
+export async function clonePublishedCaseToDraft(params: {
+  moduleId: string;
+  sourceCase: CmsEditorCaseDto;
+  sourceQuestions: CmsQuestionDto[];
+  sourceOptions: CmsOptionDto[];
+  nextSortIndex: number;
+}): Promise<ClonePublishedCaseResult> {
   const createdCase = (await createCmsCase(
-    token,
     buildCaseInput(params.sourceCase, {
       module_uuid: params.moduleId,
       sort_index: params.nextSortIndex,
@@ -535,8 +481,8 @@ export async function clonePublishedCaseToDraft(
     }),
   )) as CmsEditorCaseDto;
 
-  const questionIdMap = await cloneCaseQuestions(token, createdCase.uuid, params.sourceQuestions);
-  await cloneCaseOptions(token, params.sourceOptions, questionIdMap);
+  const questionIdMap = await cloneCaseQuestions(createdCase.uuid, params.sourceQuestions);
+  await cloneCaseOptions(params.sourceOptions, questionIdMap);
 
   const mappedStartQuestionId = params.sourceCase.start_question_uuid
     ? (questionIdMap.get(params.sourceCase.start_question_uuid) ?? null)
@@ -544,7 +490,6 @@ export async function clonePublishedCaseToDraft(
 
   const finalCase = mappedStartQuestionId
     ? ((await updateCmsCase(
-        token,
         createdCase.uuid,
         buildCaseInput(createdCase, { start_question_uuid: mappedStartQuestionId }),
       )) as CmsEditorCaseDto)
@@ -680,9 +625,7 @@ function buildStepOptionInput(params: {
   };
 }
 
-// Persist question metadata, diffed options, and client metadata overlay for Vraag / Meerkeuzevraag / Beslismoment (spec 23)
 async function saveQuestionStepContent(
-  token: string,
   caseUuid: string,
   draft: QuestionStepDraftVariant,
   originalOptions: CmsOptionDto[],
@@ -696,7 +639,7 @@ async function saveQuestionStepContent(
         : 'TRUE_FALSE'
       : 'MULTIPLE_CHOICE';
 
-  await updateCmsQuestion(token, questionId, {
+  await updateCmsQuestion(questionId, {
     case_uuid: caseUuid,
     description: draft.questionText.trim().length > 0 ? draft.questionText : null,
     type: questionType,
@@ -731,8 +674,8 @@ async function saveQuestionStepContent(
     });
 
     const persisted = existing
-      ? await updateCmsOption(token, existing.uuid, payload)
-      : await createCmsOption(token, payload);
+      ? await updateCmsOption(existing.uuid, payload)
+      : await createCmsOption(payload);
     keptOptionIds.add(persisted.uuid);
 
     if (draft.kind === 'DECISION') {
@@ -749,7 +692,7 @@ async function saveQuestionStepContent(
 
   for (const existing of existingQuestionOptions) {
     if (!keptOptionIds.has(existing.uuid)) {
-      await deleteCmsOption(token, existing.uuid);
+      await deleteCmsOption(existing.uuid);
       delete metadata.optionAssessments[existing.uuid];
     }
   }
@@ -760,18 +703,14 @@ async function saveQuestionStepContent(
   metadata.questionInstructions[questionId] = draft.instruction.trim();
 }
 
-// Persist content edits for any of the 7 step editors cleanly against live CMS OpenAPI endpoints (spec 23)
-export async function saveCmsStepContent(
-  token: string,
-  params: {
-    moduleId: string;
-    caseData: CmsEditorCaseDto;
-    caseStatus: CmsItemStatus;
-    draft: StepEditorDraft;
-    originalQuestions: CmsQuestionDto[];
-    originalOptions: CmsOptionDto[];
-  },
-): Promise<CmsCaseEditorData> {
+export async function saveCmsStepContent(params: {
+  moduleId: string;
+  caseData: CmsEditorCaseDto;
+  caseStatus: CmsItemStatus;
+  draft: StepEditorDraft;
+  originalQuestions: CmsQuestionDto[];
+  originalOptions: CmsOptionDto[];
+}): Promise<CmsCaseEditorData> {
   if (params.caseStatus !== 'draft') {
     throw new ApiError(
       409,
@@ -786,7 +725,6 @@ export async function saveCmsStepContent(
   if (draft.kind === 'INTRO') {
     const cleanHtml = sanitizeRichTextHtml(draft.bodyHtml);
     await updateCmsCase(
-      token,
       params.caseData.uuid,
       buildCaseInput(params.caseData, {
         description: cleanHtml.length > 0 ? cleanHtml : null,
@@ -796,7 +734,6 @@ export async function saveCmsStepContent(
   } else if (draft.kind === 'SITUATION') {
     const cleanHtml = sanitizeRichTextHtml(draft.bodyHtml);
     await updateCmsCase(
-      token,
       params.caseData.uuid,
       buildCaseInput(params.caseData, {
         background_text: cleanHtml.length > 0 ? cleanHtml : null,
@@ -811,7 +748,6 @@ export async function saveCmsStepContent(
         }
       : null;
   } else if (draft.kind === 'FINISH' || draft.kind === 'RETRY') {
-    // Spec 23: keep terminal closing screens strictly separate from incoming Beslismoment option explanations
     metadata.terminalScreens[draft.stepId] = {
       heading: draft.heading.trim(),
       subtitle: draft.subtitle.trim(),
@@ -819,7 +755,6 @@ export async function saveCmsStepContent(
     };
   } else {
     await saveQuestionStepContent(
-      token,
       params.caseData.uuid,
       draft,
       params.originalOptions,
@@ -828,12 +763,10 @@ export async function saveCmsStepContent(
   }
 
   saveCaseStepMetadata(params.caseData.uuid, metadata);
-  return loadCmsCaseEditorData(token, params.moduleId, params.caseData.uuid);
+  return loadCmsCaseEditorData(params.moduleId, params.caseData.uuid);
 }
 
-// Persist case metadata edits from Gegevens bewerken via PUT /api/cms/cases/{id} (spec 21)
 export async function saveCmsCaseDetails(
-  token: string,
   caseData: CmsEditorCaseDto,
   details: CmsCaseDetailsInput,
 ): Promise<{
@@ -842,7 +775,6 @@ export async function saveCmsCaseDetails(
   caseCategoryLabel: string | null;
 }> {
   const updated = (await updateCmsCase(
-    token,
     caseData.uuid,
     buildCaseInput(caseData, {
       name: details.name.trim(),

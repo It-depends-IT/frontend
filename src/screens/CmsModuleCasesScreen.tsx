@@ -45,11 +45,11 @@ function getCaseEditRoute(moduleId: string, item: CmsModuleItem): string | null 
   return `/cms/modules/${moduleId}/cases/${item.uuid}/edit`;
 }
 
-// CMS module case list screen at /cms/modules/:id using Spec 19 grouped-list layout and in-place tabs (spec 20)
 export function CmsModuleCasesScreen() {
   const { id: moduleId } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -77,9 +77,8 @@ export function CmsModuleCasesScreen() {
   const canWriteForActiveTab =
     activeTab === 'theorie' ? hasTheoryWriteAccess(user) : hasCaseWriteAccess(user);
 
-  // Fetch module metadata, cases, final tests, and theories in parallel for initial load and retry (spec 20)
   const loadModuleContent = useCallback(async () => {
-    if (!token || !moduleId) {
+    if (!userId || !moduleId) {
       setLoadState('not_found');
       setErrorMessage('Deze module kon niet worden gevonden.');
       return;
@@ -88,7 +87,7 @@ export function CmsModuleCasesScreen() {
     setLoadState('loading');
     setErrorMessage(null);
     try {
-      const content = await getCmsModuleContent(token, moduleId);
+      const content = await getCmsModuleContent(moduleId);
       setModuleTitle(content.moduleTitle);
       setItems(content.items);
       setLoadState('ready');
@@ -101,7 +100,7 @@ export function CmsModuleCasesScreen() {
       setLoadState('error');
       setErrorMessage(mapCmsCasesError(err));
     }
-  }, [token, moduleId]);
+  }, [userId, moduleId]);
 
   // Reload content and clear stale status notices whenever the module route ID or token changes
   useEffect(() => {
@@ -162,9 +161,8 @@ export function CmsModuleCasesScreen() {
     archiveTriggerRef.current?.focus();
   }
 
-  // Soft-delete the confirmed item via DELETE and move it into Gearchiveerd in local state (spec 20)
   async function handleConfirmArchive() {
-    if (!token || !itemPendingArchive || isArchiving) {
+    if (!userId || !itemPendingArchive || isArchiving) {
       return;
     }
 
@@ -173,7 +171,7 @@ export function CmsModuleCasesScreen() {
     setArchiveError(null);
 
     try {
-      await archiveCmsItem(token, targetItem);
+      await archiveCmsItem(targetItem);
       setItems((previous) =>
         previous.map((item) =>
           item.uuid === targetItem.uuid ? { ...item, status: 'archived' } : item,

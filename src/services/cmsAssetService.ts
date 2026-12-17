@@ -48,8 +48,7 @@ export function mapCmsAssetUploadError(err: unknown): string {
   return 'De afbeelding kon niet worden geüpload. Probeer het opnieuw.';
 }
 
-// Validate and upload an image file as multipart/form-data to POST /api/cms/assets (spec 23)
-export async function uploadCmsAsset(token: string, file: File): Promise<CmsAssetDto> {
+export async function uploadCmsAsset(file: File): Promise<CmsAssetDto> {
   const validationError = validateImageFile(file);
   if (validationError) {
     throw new Error(validationError);
@@ -60,7 +59,6 @@ export async function uploadCmsAsset(token: string, file: File): Promise<CmsAsse
 
   return apiRequest<CmsAssetDto>('/api/cms/assets', {
     method: 'POST',
-    token,
     body: formData,
   });
 }

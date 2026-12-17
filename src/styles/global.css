@@ -664,6 +664,7 @@ main[tabindex='-1']:focus {
 
 /* Shared logged-in app header for nurse and CMS variants (spec 13) */
 .app-header {
+  position: relative;
   width: 100%;
   min-height: 76px;
   background-color: var(--color-surface-card);
@@ -4898,14 +4899,20 @@ main[tabindex='-1']:focus {
 
 .settings-card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .settings-card-header > div {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
+}
+
+.settings-card .case-card-heading {
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .settings-card-description {
@@ -4988,12 +4995,13 @@ main[tabindex='-1']:focus {
 .settings-qr-img {
   display: block;
   width: 200px;
-  height: 200px;
+  max-width: 100%;
+  height: auto;
 }
 
 .settings-qr-details {
-  flex: 1;
-  min-width: 240px;
+  flex: 1 1 min(240px, 100%);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -5086,6 +5094,22 @@ main[tabindex='-1']:focus {
   font-size: 13px;
   line-height: 18px;
   color: var(--color-text-secondary);
+}
+
+@media (max-width: 720px) {
+  .app-header-settings-wrap {
+    position: static;
+  }
+
+  .settings-dropdown {
+    top: calc(100% + 8px);
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: 320px;
+    margin-left: auto;
+    padding: 16px 18px;
+  }
 }
 
 @media (max-width: 640px) {

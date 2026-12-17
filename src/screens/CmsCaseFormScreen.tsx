@@ -89,11 +89,11 @@ function isCaseFormDirty(current: CaseFormValues, initial: CaseFormValues): bool
   );
 }
 
-// CMS screen for creating (/cms/modules/:id/cases/new) and editing (/cms/modules/:id/cases/:caseId/edit) cases (spec 22)
 export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
   const { id: moduleId, caseId } = useParams<{ id: string; caseId?: string }>();
   const [searchParams] = useSearchParams();
-  const { token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
   const initialQueryType = parseCaseTypeParam(searchParams.get('type'));
@@ -120,9 +120,8 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
       ? 'Deze casus kon niet worden gevonden.'
       : 'Deze module kon niet worden gevonden.';
 
-  // Load module context (and case details in edit mode) for initial mount and retry (spec 22)
   const loadFormData = useCallback(async () => {
-    if (!token || !moduleId) {
+    if (!userId || !moduleId) {
       setLoadState('not_found');
       setLoadError(notFoundMessage);
       return;
@@ -135,7 +134,7 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
 
     try {
       if (mode === 'create') {
-        const context = await loadCmsCaseCreateContext(token, moduleId);
+        const context = await loadCmsCaseCreateContext(moduleId);
         const createInitial = createEmptyCaseForm(initialQueryType);
         setModuleTitle(context.moduleTitle);
         setNextSortIndex(context.nextSortIndex);
@@ -153,13 +152,12 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
         return;
       }
 
-      const context = await loadCmsCaseEditContext(token, moduleId, caseId);
+      const context = await loadCmsCaseEditContext(moduleId, caseId);
       setModuleTitle(context.moduleTitle);
       setNextSortIndex(context.nextSortIndex);
       setLoadedCase(context.caseData);
       setLoadedCaseStatus(context.caseStatus);
 
-      // Spec 22: archived cases cannot be modified even when visiting the edit URL directly.
       if (context.caseStatus === 'archived') {
         setLoadState('archived');
         return;
@@ -178,7 +176,7 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
       setLoadState('error');
       setLoadError(mapCmsCasesError(err));
     }
-  }, [token, moduleId, caseId, mode, initialQueryType, notFoundMessage]);
+  }, [userId, moduleId, caseId, mode, initialQueryType, notFoundMessage]);
 
   useEffect(() => {
     void loadFormData();
@@ -212,10 +210,9 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
     onLeave: () => navigate(cancelTargetPath),
   });
 
-  // Validate and submit POST (create or published copy-as-concept) or PUT (concept update) (spec 22)
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!token || !moduleId || isSubmitting) {
+    if (!userId || !moduleId || isSubmitting) {
       return;
     }
 
@@ -251,14 +248,13 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
           typeof loadedCase.sort_index === 'number' && Number.isFinite(loadedCase.sort_index)
             ? loadedCase.sort_index
             : nextSortIndex;
-        await updateCmsCase(token, loadedCase.uuid, {
+        await updateCmsCase(loadedCase.uuid, {
           ...sharedPayload,
           sort_index: sortIndex,
           start_question_uuid: loadedCase.start_question_uuid ?? null,
         });
       } else {
-        // Spec 22: both creating a new case and editing a published case create a new Concept via POST.
-        await createCmsCase(token, {
+        await createCmsCase({
           ...sharedPayload,
           sort_index: nextSortIndex,
           start_question_uuid: null,

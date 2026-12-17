@@ -43,7 +43,7 @@ describe('authService', () => {
     const spy = vi
       .spyOn(apiClient, 'apiRequest')
       .mockResolvedValueOnce({ uuid: 'u1' })
-      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-1' });
+      .mockResolvedValueOnce({ two_factor_required: false });
 
     const result = await registerAndLogin({
       email: 'nina@umcg.nl',
@@ -52,7 +52,7 @@ describe('authService', () => {
       name_last: 'Bakker',
     });
 
-    expect(result).toEqual({ two_factor_required: false, token: 'jwt-1' });
+    expect(result).toEqual({ two_factor_required: false });
     expect(spy).toHaveBeenNthCalledWith(1, '/api/auth/register', expect.any(Object));
     expect(spy).toHaveBeenNthCalledWith(2, '/api/auth/login', {
       method: 'POST',
@@ -75,26 +75,24 @@ describe('authService', () => {
       body: { challenge_token: 'ch-1', code: '123456' },
     });
 
-    await getCurrentUser('jwt-1');
+    await getCurrentUser();
     expect(spy).toHaveBeenCalledWith('/api/auth/me', {
       method: 'GET',
-      token: 'jwt-1',
     });
 
-    await logout('jwt-1');
+    await logout();
     expect(spy).toHaveBeenCalledWith('/api/auth/logout', {
       method: 'POST',
-      token: 'jwt-1',
     });
   });
 
   it('forwards fresh turnstile tokens for login, 2FA, and registerAndLogin', async () => {
     const spy = vi
       .spyOn(apiClient, 'apiRequest')
-      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-1' })
-      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-2' })
+      .mockResolvedValueOnce({ two_factor_required: false })
+      .mockResolvedValueOnce({ two_factor_required: false })
       .mockResolvedValueOnce({ uuid: 'u1' })
-      .mockResolvedValueOnce({ two_factor_required: false, token: 'jwt-3' });
+      .mockResolvedValueOnce({ two_factor_required: false });
 
     await login({ email: 'admin@demo-hospital.test', password: 'password123' }, 'ts-login');
     expect(spy).toHaveBeenNthCalledWith(1, '/api/auth/login', {
@@ -146,6 +144,9 @@ describe('authService', () => {
     );
     expect(mapAuthError(new ApiError(403, 'email address is not verified'), 'login')).toBe(
       'Je e-mailadres is nog niet bevestigd. Controleer je inbox.',
+    );
+    expect(mapAuthError(new ApiError(403, 'cross-origin request'), 'login')).toBe(
+      'Dit verzoek is geblokkeerd door de beveiligingscontrole. Ververs de pagina en probeer het opnieuw.',
     );
     expect(mapAuthError(new ApiError(403, 'user is inactive'), 'login')).toBe(
       'Dit account is inactief. Neem contact op met je leidinggevende of beheerder.',

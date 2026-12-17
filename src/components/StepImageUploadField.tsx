@@ -8,7 +8,6 @@ import {
 } from '../services/cmsAssetService';
 
 type StepImageUploadFieldProps = {
-  token: string;
   label: string;
   imageUuid: string | null;
   imageUrl: string | null;
@@ -20,9 +19,7 @@ type StepImageUploadFieldProps = {
   onRemove: () => void;
 };
 
-// Reusable image preview + upload/replace/remove field wired to POST /api/cms/assets (spec 23)
 export function StepImageUploadField({
-  token,
   label,
   imageUuid,
   imageUrl,
@@ -56,7 +53,7 @@ export function StepImageUploadField({
     setIsUploading(true);
     setUploadError(null);
     try {
-      const asset = await uploadCmsAsset(token, file);
+      const asset = await uploadCmsAsset(file);
       onUploaded(asset);
     } catch (err) {
       setUploadError(mapCmsAssetUploadError(err));

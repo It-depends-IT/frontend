@@ -27,7 +27,6 @@ export class ApiError extends Error {
 export type ApiRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  token?: string | null;
   turnstileToken?: string;
   timeoutMs?: number;
 };
@@ -62,7 +61,6 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const {
     method = 'GET',
     body,
-    token,
     turnstileToken,
     timeoutMs = DEFAULT_TIMEOUT_MS,
   } = options;
@@ -73,12 +71,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
-  // Spec 23: omit Content-Type for FormData so the browser sets the multipart boundary automatically
   if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
-  }
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
   }
   if (turnstileToken) {
     headers['X-Turnstile-Token'] = turnstileToken;
@@ -89,6 +83,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     response = await fetch(`${getApiBaseUrl()}${path}`, {
       method,
       headers,
+      credentials: 'include',
       body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
       signal: controller.signal,
     });

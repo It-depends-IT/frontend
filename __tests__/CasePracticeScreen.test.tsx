@@ -4,13 +4,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { useAuth } from '../src/context/AuthContext';
 import { CasePracticeScreen } from '../src/screens/CasePracticeScreen';
-import { ApiError } from '../src/services/apiClient';
-import { readReplayState } from '../src/services/caseReplay';
 import {
   CourseCase,
   getCurrentQuestion,
   getModuleCase,
   listCaseTerms,
+  resetCase,
   startCase,
   submitQuestionAnswer,
 } from '../src/services/coursesService';
@@ -28,6 +27,7 @@ vi.mock('../src/services/coursesService', async () => {
     getModuleCase: vi.fn(),
     listCaseTerms: vi.fn(),
     startCase: vi.fn(),
+    resetCase: vi.fn(),
     getCurrentQuestion: vi.fn(),
     submitQuestionAnswer: vi.fn(),
   };
@@ -37,8 +37,20 @@ const mockedUseAuth = vi.mocked(useAuth);
 const mockedGetModuleCase = vi.mocked(getModuleCase);
 const mockedListCaseTerms = vi.mocked(listCaseTerms);
 const mockedStartCase = vi.mocked(startCase);
+const mockedResetCase = vi.mocked(resetCase);
 const mockedGetCurrentQuestion = vi.mocked(getCurrentQuestion);
 const mockedSubmitQuestionAnswer = vi.mocked(submitQuestionAnswer);
+
+const nurseUser = {
+  uuid: 'u-1',
+  name_first: 'Emma',
+  name_last: 'de Vries',
+  email: 'emma@umcg.nl',
+  status: 'ONBOARDING' as const,
+  company_uuid: 'c-1',
+  created: '2026-12-01T10:00:00Z',
+  totp_enabled: false,
+};
 
 function makePphCase(status: CourseCase['progress']['status'] = 'NOT_STARTED'): CourseCase {
   return {
@@ -79,8 +91,7 @@ describe('CasePracticeScreen', () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     mockedUseAuth.mockReturnValue({
-      user: null,
-      token: 'jwt-token',
+      user: nurseUser,
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -234,14 +245,34 @@ describe('CasePracticeScreen', () => {
     expect(feedback.textContent).not.toContain('<p>');
 
     await user.click(screen.getByTestId('case-restart-button'));
-    expect(mockedStartCase).toHaveBeenCalledWith('jwt-token', 'mod-kraam', 'case-pph');
+    expect(mockedStartCase).toHaveBeenCalledWith('mod-kraam', 'case-pph');
     expect(await screen.findByTestId('submit-answer-button')).toBeDisabled();
   });
 
-  it('shows Opnieuw oefenen on completed screen and replays the case locally when backend returns 409', async () => {
+  it('shows Opnieuw oefenen on completed screen and resets the case via backend API', async () => {
     mockedGetModuleCase.mockResolvedValueOnce(makePphCase('COMPLETED'));
     mockedListCaseTerms.mockResolvedValueOnce([]);
-    mockedStartCase.mockRejectedValueOnce(new ApiError(409, 'case already completed'));
+    mockedResetCase.mockResolvedValueOnce(makePphCase('DOING').progress);
+    mockedGetCurrentQuestion.mockResolvedValueOnce({
+      uuid: 'q-fluxus',
+      case_uuid: 'case-pph',
+      description: 'Heeft mw C een fluxus gehad?',
+      type: 'TRUE_FALSE',
+      options: [
+        { uuid: 'opt-ja', text: 'Ja' },
+        { uuid: 'opt-nee', text: 'Nee' },
+      ],
+    });
+    mockedSubmitQuestionAnswer.mockResolvedValueOnce({
+      progress: { ...makePphCase('DOING').progress, current_question_uuid: 'q-bleeding' },
+      next_question: {
+        uuid: 'q-bleeding',
+        case_uuid: 'case-pph',
+        description: 'Mw C belt.',
+        type: 'MULTIPLE_CHOICE',
+        options: [{ uuid: 'opt-bel', text: 'Assistentiebel' }],
+      },
+    });
 
     const user = userEvent.setup();
     renderCaseScreen();
@@ -258,22 +289,16 @@ describe('CasePracticeScreen', () => {
     await user.click(screen.getByTestId('case-intro-next-button'));
     await user.click(screen.getByTestId('case-start-button'));
 
+    expect(mockedResetCase).toHaveBeenCalledWith('mod-kraam', 'case-pph');
+    expect(mockedStartCase).not.toHaveBeenCalled();
     expect(await screen.findByTestId('question-text')).toHaveTextContent(
       'Heeft mw C een fluxus gehad?',
     );
-    expect(readReplayState('mod-kraam', 'case-pph')).toEqual({
-      currentQuestionId: 'pph-fluxus',
-      stepNumber: 1,
-    });
 
-    await user.click(screen.getByTestId('option-button-pph-fluxus-nee'));
+    await user.click(screen.getByTestId('option-button-opt-nee'));
     await user.click(screen.getByTestId('submit-answer-button'));
     await user.click(await screen.findByTestId('case-next-step-button'));
 
     expect(screen.getByTestId('question-text')).toHaveTextContent('Mw C belt.');
-    expect(readReplayState('mod-kraam', 'case-pph')).toEqual({
-      currentQuestionId: 'pph-bleeding',
-      stepNumber: 2,
-    });
   });
 });

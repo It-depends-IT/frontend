@@ -5,7 +5,6 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { RegisterScreen } from '../src/screens/RegisterScreen';
 import { ApiError } from '../src/services/apiClient';
 import * as authService from '../src/services/authService';
-import * as tokenStorage from '../src/services/tokenStorage';
 import { TurnstileRenderOptions } from '../src/services/turnstile';
 
 function installMockTurnstile(token = 'mock-turnstile-token') {
@@ -35,11 +34,11 @@ function renderRegisterScreen(props: Parameters<typeof RegisterScreen>[0] = {}) 
 describe('RegisterScreen', () => {
   beforeEach(() => {
     installMockTurnstile();
+    vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new ApiError(401, 'unauthorized'));
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     delete window.turnstile;
-    await tokenStorage.clearStoredToken();
     vi.restoreAllMocks();
   });
 

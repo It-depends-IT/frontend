@@ -154,11 +154,9 @@ function renderScreen(initialEntry = '/cms/modules/mod-1') {
   );
 }
 
-// Configure mocked AuthContext with a given user and token to avoid repeating full mock objects
-function mockAuthUser(user: AuthUser, token: string) {
+function mockAuthUser(user: AuthUser) {
   mockedUseAuth.mockReturnValue({
     user,
-    token,
     isLoading: false,
     pendingChallengeToken: null,
     signIn: vi.fn(),
@@ -172,7 +170,7 @@ function mockAuthUser(user: AuthUser, token: string) {
 describe('CmsModuleCasesScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockAuthUser(adminUser, 'admin-token');
+    mockAuthUser(adminUser);
   });
 
   afterEach(() => {
@@ -264,7 +262,7 @@ describe('CmsModuleCasesScreen', () => {
   });
 
   it('hides write buttons for read-only CMS users while keeping row preview links active', async () => {
-    mockAuthUser(readOnlyCmsUser, 'reader-token');
+    mockAuthUser(readOnlyCmsUser);
     vi.spyOn(cmsCasesService, 'getCmsModuleContent').mockResolvedValue(sampleContent);
     const user = userEvent.setup();
 
@@ -388,7 +386,7 @@ describe('CmsModuleCasesScreen', () => {
     expect(await screen.findByTestId('cms-cases-heading')).toHaveTextContent('Casussen');
     unmount();
 
-    mockAuthUser(nurseUser, 'nurse-token');
+    mockAuthUser(nurseUser);
 
     render(
       <MemoryRouter initialEntries={['/cms/modules/mod-1']}>

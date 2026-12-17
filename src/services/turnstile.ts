@@ -82,13 +82,17 @@ export function loadTurnstileScript(): Promise<TurnstileApi> {
       }
     };
 
-    const succeed = () => {
+    const succeed = (shouldCleanup: boolean) => {
       if (settled) {
         return;
       }
       if (window.turnstile) {
         settled = true;
-        cleanup();
+        if (shouldCleanup) {
+          cleanup();
+        } else {
+          window.__umcgTurnstileOnLoad = cleanup;
+        }
         resolve(window.turnstile);
       }
     };
@@ -107,11 +111,11 @@ export function loadTurnstileScript(): Promise<TurnstileApi> {
       );
     };
 
-    window.__umcgTurnstileOnLoad = succeed;
+    window.__umcgTurnstileOnLoad = () => succeed(true);
 
     const handleLoad = () => {
       if (window.turnstile) {
-        succeed();
+        succeed(false);
       }
     };
 

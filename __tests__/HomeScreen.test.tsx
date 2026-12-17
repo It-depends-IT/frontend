@@ -18,7 +18,6 @@ describe('HomeScreen', () => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({
       user: null,
-      token: 'token',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

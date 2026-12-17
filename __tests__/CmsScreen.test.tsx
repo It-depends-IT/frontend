@@ -48,7 +48,6 @@ describe('RBAC helpers and CmsScreen', () => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'jwt-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -135,7 +134,6 @@ describe('RBAC helpers and CmsScreen', () => {
 
     mockedUseAuth.mockReturnValue({
       user: nurseUser,
-      token: 'jwt-nurse',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

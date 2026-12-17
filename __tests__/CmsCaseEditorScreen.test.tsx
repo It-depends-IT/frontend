@@ -199,7 +199,6 @@ describe('CmsCaseEditorScreen', () => {
     mockMatchMedia(false); // Mobile vertical outline renders full DOM cleanly in jsdom; desktop canvas tested separately
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'tok-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -213,7 +212,6 @@ describe('CmsCaseEditorScreen', () => {
   it('redirects nurses away from /cms/modules/:id/cases/:caseId/edit to /menu', async () => {
     mockedUseAuth.mockReturnValue({
       user: nurseUser,
-      token: 'tok-nurse',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -257,7 +255,6 @@ describe('CmsCaseEditorScreen', () => {
   it('lets read-only CMS users inspect the case without showing edit buttons', async () => {
     mockedUseAuth.mockReturnValue({
       user: readOnlyCmsUser,
-      token: 'tok-read',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

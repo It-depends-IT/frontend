@@ -80,9 +80,8 @@ function ModuleListRow({
   );
 }
 
-// CMS module overview screen at /cms/modules using the Option B grouped list layout (spec 19)
 export function CmsModulesScreen() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -98,18 +97,16 @@ export function CmsModulesScreen() {
 
   const canWriteModules = hasModuleWriteAccess(user);
 
-  // Fetch all CMS modules for initial load and manual retry
   const loadModules = useCallback(async () => {
     try {
-      const fetchedModules = await getModules(token ?? undefined);
+      const fetchedModules = await getModules();
       setModules(fetchedModules);
       setLoadState('ready');
     } catch {
       setLoadState('error');
     }
-  }, [token]);
+  }, []);
 
-  // Load modules on mount and when the auth token changes
   useEffect(() => {
     void loadModules();
   }, [loadModules]);
@@ -149,7 +146,7 @@ export function CmsModulesScreen() {
     setDeleteError(null);
 
     try {
-      await deleteModule(targetId, token ?? undefined);
+      await deleteModule(targetId);
       setModules((previous) => previous.filter((item) => item.uuid !== targetId));
       setModulePendingDelete(null);
       deleteTriggerRef.current = null;

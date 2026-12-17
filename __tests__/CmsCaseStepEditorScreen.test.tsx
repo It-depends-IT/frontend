@@ -247,7 +247,6 @@ describe('CmsCaseStepEditorScreen (spec 23)', () => {
     mockMatchMedia(true);
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'tok-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -261,7 +260,6 @@ describe('CmsCaseStepEditorScreen (spec 23)', () => {
   it('redirects nurses away from the step editor route to /menu', async () => {
     mockedUseAuth.mockReturnValue({
       user: nurseUser,
-      token: 'tok-nurse',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -514,7 +512,6 @@ describe('CmsCaseStepEditorScreen (spec 23)', () => {
 
     mockedUseAuth.mockReturnValue({
       user: readOnlyCmsUser,
-      token: 'tok-read',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

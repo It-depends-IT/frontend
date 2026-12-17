@@ -33,7 +33,7 @@ describe('apiClient', () => {
     expect(getApiBaseUrl()).toBe('');
   });
 
-  it('sends JSON body, Bearer token, and X-Turnstile-Token header and parses JSON response', async () => {
+  it('sends JSON body, credentials include, and X-Turnstile-Token header and parses JSON response', async () => {
     vi.stubEnv('VITE_API_URL', 'http://localhost:8090');
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -44,7 +44,6 @@ describe('apiClient', () => {
     const result = await apiRequest<{ uuid: string }>('/api/auth/me', {
       method: 'POST',
       body: { email: 'nina@umcg.nl' },
-      token: 'jwt-token',
       turnstileToken: 'ts-token',
     });
 
@@ -53,10 +52,10 @@ describe('apiClient', () => {
       'http://localhost:8090/api/auth/me',
       expect.objectContaining({
         method: 'POST',
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          Authorization: 'Bearer jwt-token',
           'X-Turnstile-Token': 'ts-token',
         },
         body: JSON.stringify({ email: 'nina@umcg.nl' }),
@@ -71,7 +70,7 @@ describe('apiClient', () => {
       text: async () => '',
     } as Response);
 
-    const result = await apiRequest<void>('/api/auth/logout', { method: 'POST', token: 'jwt' });
+    const result = await apiRequest<void>('/api/auth/logout', { method: 'POST' });
     expect(result).toBeUndefined();
   });
 

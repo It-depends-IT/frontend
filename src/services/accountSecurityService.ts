@@ -1,5 +1,6 @@
 import { ApiError, apiRequest } from './apiClient';
 import { LoginResponse } from './authService';
+import { TurnstileError } from './turnstile';
 import {
   WebAuthnCredentialAssertionInput,
   WebAuthnCredentialCreationInput,
@@ -15,7 +16,7 @@ export type PasskeyItem = {
   uuid: string;
   user_uuid: string;
   name: string;
-  created: string;
+  created_at: string;
   last_used: string | null;
 };
 
@@ -36,90 +37,89 @@ export type AuthSession = {
   login_method: SessionLoginMethod;
   ip_address: string | null;
   user_agent: string | null;
-  created: string;
+  created_at: string;
   expires_at: string;
   current: boolean;
 };
 
-export function setupTwoFactor(token: string): Promise<TotpSetupResponse> {
+export function setupTwoFactor(): Promise<TotpSetupResponse> {
   return apiRequest<TotpSetupResponse>('/api/auth/2fa/setup', {
     method: 'POST',
-    token,
   });
 }
 
-export function enableTwoFactor(token: string, code: string): Promise<void> {
+export function enableTwoFactor(code: string): Promise<void> {
   return apiRequest<void>('/api/auth/2fa/enable', {
     method: 'POST',
-    token,
     body: { code: code.trim() },
   });
 }
 
-export function disableTwoFactor(token: string, code: string): Promise<void> {
+export function disableTwoFactor(code: string): Promise<void> {
   return apiRequest<void>('/api/auth/2fa/disable', {
     method: 'POST',
-    token,
     body: { code: code.trim() },
   });
 }
 
-export async function listPasskeys(token: string): Promise<PasskeyItem[]> {
+export async function listPasskeys(turnstileToken?: string): Promise<PasskeyItem[]> {
   const data = await apiRequest<PasskeyItem[] | null>('/api/auth/passkeys', {
     method: 'GET',
-    token,
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
   return Array.isArray(data) ? data : [];
 }
 
 export function beginPasskeyRegistration(
-  token: string,
   password: string,
   code: string,
+  turnstileToken?: string,
 ): Promise<BeginPasskeyRegistrationResponse> {
   return apiRequest<BeginPasskeyRegistrationResponse>('/api/auth/passkeys/register/begin', {
     method: 'POST',
-    token,
     body: {
       password,
       code: code.trim(),
     },
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
 export function finishPasskeyRegistration(
-  token: string,
   challengeToken: string,
   name: string,
   credential: Record<string, unknown>,
+  turnstileToken?: string,
 ): Promise<PasskeyItem> {
   return apiRequest<PasskeyItem>('/api/auth/passkeys/register/finish', {
     method: 'POST',
-    token,
     body: {
       challenge_token: challengeToken,
       name: name.trim(),
       credential,
     },
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export function deletePasskey(token: string, passkeyId: string): Promise<void> {
+export function deletePasskey(passkeyId: string, turnstileToken?: string): Promise<void> {
   return apiRequest<void>(`/api/auth/passkeys/${encodeURIComponent(passkeyId)}`, {
     method: 'DELETE',
-    token,
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export function beginPasskeyLogin(): Promise<BeginPasskeyLoginResponse> {
+export function beginPasskeyLogin(turnstileToken?: string): Promise<BeginPasskeyLoginResponse> {
   return apiRequest<BeginPasskeyLoginResponse>('/api/auth/passkey/login', {
     method: 'POST',
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
 export function completePasskeyLogin(
   challengeToken: string,
   credential: Record<string, unknown>,
+  turnstileToken?: string,
 ): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/auth/passkey/complete-login', {
     method: 'POST',
@@ -127,26 +127,25 @@ export function completePasskeyLogin(
       challenge_token: challengeToken,
       credential,
     },
+    ...(turnstileToken ? { turnstileToken } : {}),
   });
 }
 
-export async function listSessions(token: string): Promise<AuthSession[]> {
+export async function listSessions(): Promise<AuthSession[]> {
   const data = await apiRequest<AuthSession[] | null>('/api/auth/sessions', {
     method: 'GET',
-    token,
   });
   return Array.isArray(data) ? data : [];
 }
 
-export function revokeSession(token: string, sessionId: string): Promise<void> {
+export function revokeSession(sessionId: string): Promise<void> {
   return apiRequest<void>(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
-    token,
   });
 }
 
 export function mapSecurityError(error: unknown): string {
-  if (error instanceof WebAuthnError) {
+  if (error instanceof TurnstileError || error instanceof WebAuthnError) {
     return error.message;
   }
 
@@ -159,6 +158,14 @@ export function mapSecurityError(error: unknown): string {
   }
 
   const detail = (error.detail || error.message).toLowerCase();
+
+  if (error.status === 400 && detail.includes('turnstile')) {
+    return 'De beveiligingscontrole is mislukt. Probeer het opnieuw.';
+  }
+
+  if (error.status === 503 && detail.includes('turnstile')) {
+    return 'De beveiligingscontrole is tijdelijk niet bereikbaar. Probeer het later opnieuw.';
+  }
 
   if (error.status === 401) {
     if (detail.includes('password')) {

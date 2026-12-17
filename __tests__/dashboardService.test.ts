@@ -88,13 +88,13 @@ describe('dashboardService', () => {
         return [];
       });
 
-    const result = await getDashboard('secret-token');
+    const result = await getDashboard();
 
-    expect(apiRequest).toHaveBeenCalledWith('/api/cms/modules', { method: 'GET', token: 'secret-token' });
-    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases', { method: 'GET', token: 'secret-token' });
-    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases?status=ARCHIVED', { method: 'GET', token: 'secret-token' });
-    expect(apiRequest).toHaveBeenCalledWith('/api/cms/theories', { method: 'GET', token: 'secret-token' });
-    expect(apiRequest).toHaveBeenCalledWith('/api/cms/theories?status=ARCHIVED', { method: 'GET', token: 'secret-token' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/modules', { method: 'GET' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases', { method: 'GET' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases?status=ARCHIVED', { method: 'GET' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/theories', { method: 'GET' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/cms/theories?status=ARCHIVED', { method: 'GET' });
 
     expect(result.modules).toEqual([
       { uuid: 'mod-1', title: 'Kraamzorg' },
@@ -132,7 +132,7 @@ describe('dashboardService', () => {
   it('handles null arrays from the Go backend without throwing', async () => {
     vi.spyOn(apiClient, 'apiRequest').mockResolvedValue(null);
 
-    const result = await getDashboard('token');
+    const result = await getDashboard();
 
     expect(result.modules).toEqual([]);
     expect(result.items).toEqual([]);

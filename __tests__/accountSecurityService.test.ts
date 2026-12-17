@@ -35,84 +35,108 @@ describe('accountSecurityService', () => {
     });
   }
 
-  it('calls 2FA, passkey, and session endpoints with proper methods and headers', async () => {
+  it('calls 2FA, passkey, and session endpoints with cookie credentials', async () => {
     mockJsonResponse({ secret: 'JBSWY3DPEHPK3PXP', url: 'otpauth://totp/UMCG?secret=JBSWY3DPEHPK3PXP' });
-    const setup = await setupTwoFactor('jwt-1');
+    const setup = await setupTwoFactor();
     expect(setup.secret).toBe('JBSWY3DPEHPK3PXP');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/2fa\/setup$/),
       expect.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({ Authorization: 'Bearer jwt-1' }),
+        credentials: 'include',
       }),
     );
 
     mockJsonResponse(null, 204);
-    await enableTwoFactor('jwt-1', '123456');
+    await enableTwoFactor('123456');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/2fa\/enable$/),
       expect.objectContaining({
         method: 'POST',
+        credentials: 'include',
         body: JSON.stringify({ code: '123456' }),
       }),
     );
 
     mockJsonResponse(null, 204);
-    await disableTwoFactor('jwt-1', '654321');
+    await disableTwoFactor('654321');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/2fa\/disable$/),
       expect.objectContaining({
         method: 'POST',
+        credentials: 'include',
         body: JSON.stringify({ code: '654321' }),
       }),
     );
 
     mockJsonResponse(null, 200);
-    expect(await listPasskeys('jwt-1')).toEqual([]);
+    expect(await listPasskeys('ts-1')).toEqual([]);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/api\/auth\/passkeys$/),
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'include',
+        headers: expect.objectContaining({ 'X-Turnstile-Token': 'ts-1' }),
+      }),
+    );
 
     mockJsonResponse({ challenge_token: 'ch-1', options: { publicKey: { challenge: 'abc' } } });
-    await beginPasskeyRegistration('jwt-1', 'secret123', '123456');
+    await beginPasskeyRegistration('secret123', '123456', 'ts-2');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/passkeys\/register\/begin$/),
       expect.objectContaining({
         method: 'POST',
+        credentials: 'include',
+        headers: expect.objectContaining({ 'X-Turnstile-Token': 'ts-2' }),
         body: JSON.stringify({ password: 'secret123', code: '123456' }),
       }),
     );
 
-    mockJsonResponse({ uuid: 'pk-1', user_uuid: 'u-1', name: 'Werklaptop', created: '2026-12-09T10:00:00Z', last_used: null });
-    const created = await finishPasskeyRegistration('jwt-1', 'ch-1', 'Werklaptop', { id: 'cred-1' });
+    mockJsonResponse({ uuid: 'pk-1', user_uuid: 'u-1', name: 'Werklaptop', created_at: '2026-12-09T10:00:00Z', last_used: null });
+    const created = await finishPasskeyRegistration('ch-1', 'Werklaptop', { id: 'cred-1' }, 'ts-3');
     expect(created.name).toBe('Werklaptop');
 
     mockJsonResponse(null, 204);
-    await deletePasskey('jwt-1', 'pk-1');
+    await deletePasskey('pk-1', 'ts-4');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/passkeys\/pk-1$/),
-      expect.objectContaining({ method: 'DELETE' }),
+      expect.objectContaining({
+        method: 'DELETE',
+        credentials: 'include',
+        headers: expect.objectContaining({ 'X-Turnstile-Token': 'ts-4' }),
+      }),
     );
 
     mockJsonResponse({ challenge_token: 'ch-login', options: { publicKey: { challenge: 'xyz' } } });
-    await beginPasskeyLogin();
+    await beginPasskeyLogin('ts-5');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/passkey\/login$/),
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        headers: expect.objectContaining({ 'X-Turnstile-Token': 'ts-5' }),
+      }),
     );
 
-    mockJsonResponse({ two_factor_required: false, token: 'jwt-passkey' });
-    await completePasskeyLogin('ch-login', { id: 'cred-1' });
+    mockJsonResponse({ two_factor_required: false });
+    await completePasskeyLogin('ch-login', { id: 'cred-1' }, 'ts-6');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/passkey\/complete-login$/),
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        headers: expect.objectContaining({ 'X-Turnstile-Token': 'ts-6' }),
+      }),
     );
 
     mockJsonResponse([]);
-    expect(await listSessions('jwt-1')).toEqual([]);
+    expect(await listSessions()).toEqual([]);
 
     mockJsonResponse(null, 204);
-    await revokeSession('jwt-1', 'sess-2');
+    await revokeSession('sess-2');
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/api\/auth\/sessions\/sess-2$/),
-      expect.objectContaining({ method: 'DELETE' }),
+      expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
     );
   });
 

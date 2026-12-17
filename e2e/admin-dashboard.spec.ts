@@ -2,12 +2,6 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Admin dashboard', () => {
   test.beforeEach(async ({ page }) => {
-    // Spec 012: provide an authenticated mock session for route restoration.
-    await page.addInitScript(() => {
-      sessionStorage.setItem('umcg_auth_token', 'e2e-admin-token');
-    });
-
-    // Spec 012: mock auth restoration with admin access.
     await page.route('**/api/auth/me', async (route) => {
       await route.fulfill({
         status: 200,

@@ -32,64 +32,47 @@ export type CmsModuleUpdateInput = CmsModuleInput & {
 export const UNTITLED_MODULE_LABEL = 'Naamloze module';
 export const UNNAMED_DEPARTMENT_LABEL = 'Naamloze afdeling';
 
-// Fetch all CMS modules for the current user, normalizing a null API body to an empty array (spec 19)
-export async function getModules(token?: string): Promise<CmsModuleDto[]> {
+export async function getModules(): Promise<CmsModuleDto[]> {
   const response = await apiRequest<CmsModuleDto[] | null>('/api/cms/modules', {
     method: 'GET',
-    token,
   });
 
-  // Spec 19: preserve the exact order returned by GET /api/cms/modules without client-side re-sorting.
   return Array.isArray(response) ? response : [];
 }
 
-// Fetch a single CMS module by UUID for editing (spec 22)
-export async function getModuleById(moduleId: string, token?: string): Promise<CmsModuleDto> {
+export async function getModuleById(moduleId: string): Promise<CmsModuleDto> {
   return apiRequest<CmsModuleDto>(`/api/cms/modules/${encodeURIComponent(moduleId)}`, {
     method: 'GET',
-    token,
   });
 }
 
-// Fetch existing company departments for the module form dropdown, normalizing null to [] (spec 22)
-export async function getDepartments(token?: string): Promise<CmsDepartmentDto[]> {
+export async function getDepartments(): Promise<CmsDepartmentDto[]> {
   const response = await apiRequest<CmsDepartmentDto[] | null>('/api/cms/company-departments', {
     method: 'GET',
-    token,
   });
   return Array.isArray(response) ? response : [];
 }
 
-// Create a new CMS module via POST /api/cms/modules (spec 22)
-export async function createModule(
-  payload: CmsModuleInput,
-  token?: string,
-): Promise<CmsModuleDto> {
+export async function createModule(payload: CmsModuleInput): Promise<CmsModuleDto> {
   return apiRequest<CmsModuleDto>('/api/cms/modules', {
     method: 'POST',
     body: payload,
-    token,
   });
 }
 
-// Update an existing CMS module via PUT /api/cms/modules/{id} (spec 22)
 export async function updateModule(
   moduleId: string,
   payload: CmsModuleUpdateInput,
-  token?: string,
 ): Promise<CmsModuleDto> {
   return apiRequest<CmsModuleDto>(`/api/cms/modules/${encodeURIComponent(moduleId)}`, {
     method: 'PUT',
     body: payload,
-    token,
   });
 }
 
-// Soft-delete (archive) a module by UUID via the CMS API (spec 19, spec 22)
-export async function deleteModule(moduleId: string, token?: string): Promise<void> {
+export async function deleteModule(moduleId: string): Promise<void> {
   await apiRequest<void>(`/api/cms/modules/${encodeURIComponent(moduleId)}`, {
     method: 'DELETE',
-    token,
   });
 }
 

@@ -58,27 +58,24 @@ function StatusCardIcon({ status }: { status: DashboardStatusParam }) {
   );
 }
 
-// Spec 012: render the complete admin dashboard with module/type selectors, status counts and recent changes.
 export function DashboardScreen() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [moduleOptionIndex, setModuleOptionIndex] = useState(0);
   const [contentTypeIndex, setContentTypeIndex] = useState(0);
 
-  // Spec 012: fetch the same CMS dashboard data for initial load and Retry.
   const loadDashboard = useCallback(async () => {
     try {
-      const response = await getDashboard(token ?? undefined);
+      const response = await getDashboard();
       setDashboard(response);
       setLoadState('ready');
     } catch {
       setLoadState('error');
     }
-  }, [token]);
+  }, []);
 
-  // Start loading once on mount or when the bearer token changes.
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);

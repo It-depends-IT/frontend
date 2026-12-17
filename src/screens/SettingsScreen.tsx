@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { FormField } from '../components/FormField';
+import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
@@ -22,11 +23,12 @@ import {
   setupTwoFactor,
 } from '../services/accountSecurityService';
 import { hasCmsAccess } from '../services/authService';
+import { TurnstileError } from '../services/turnstile';
 import { createPasskeyCredential, isWebAuthnSupported } from '../utils/webauthn';
 
-function formatDateTime(value: string | null): string {
+function formatDateTime(value: string | null | undefined, fallback = 'Onbekend'): string {
   if (!value) {
-    return 'Nog niet gebruikt';
+    return fallback;
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
@@ -71,7 +73,8 @@ function summarizeUserAgent(userAgent: string | null): string {
 }
 
 export function SettingsScreen() {
-  const { user, token, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
   const canAccessCms = hasCmsAccess(user);
@@ -108,6 +111,8 @@ export function SettingsScreen() {
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   const deleteModalRef = useRef<HTMLDivElement | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
+  const loadRequestIdRef = useRef(0);
   const closeDeleteModal = useCallback(() => {
     if (!deletingPasskeyId) {
       setPasskeyPendingDelete(null);
@@ -115,30 +120,61 @@ export function SettingsScreen() {
   }, [deletingPasskeyId]);
   useFocusTrap(deleteModalRef, passkeyPendingDelete !== null, closeDeleteModal);
 
+  const requestTurnstileToken = useCallback(async () => {
+    const handle = turnstileRef.current;
+    if (!handle) {
+      throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+    }
+    return handle.requestToken();
+  }, []);
+
   const loadSecurityData = useCallback(async () => {
-    if (!token) {
+    const requestId = loadRequestIdRef.current + 1;
+    loadRequestIdRef.current = requestId;
+
+    if (!userId) {
       setIsLoadingData(false);
       return;
     }
 
     setIsLoadingData(true);
     setLoadError(null);
-    try {
-      const [fetchedPasskeys, fetchedSessions] = await Promise.all([
-        listPasskeys(token),
-        listSessions(token),
-      ]);
-      setPasskeys(fetchedPasskeys);
-      setSessions(fetchedSessions);
-    } catch (err) {
-      setLoadError(mapSecurityError(err));
-    } finally {
-      setIsLoadingData(false);
+    setPasskeyError(null);
+    setSessionError(null);
+
+    const [sessionsResult, passkeysResult] = await Promise.allSettled([
+      listSessions(),
+      requestTurnstileToken().then((token) => listPasskeys(token)),
+    ]);
+
+    if (loadRequestIdRef.current !== requestId) {
+      return;
     }
-  }, [token]);
+
+    if (sessionsResult.status === 'fulfilled') {
+      setSessions(sessionsResult.value);
+    } else {
+      setSessionError(mapSecurityError(sessionsResult.reason));
+    }
+
+    if (passkeysResult.status === 'fulfilled') {
+      setPasskeys(passkeysResult.value);
+    } else {
+      setPasskeyError(mapSecurityError(passkeysResult.reason));
+    }
+
+    if (sessionsResult.status === 'rejected' && passkeysResult.status === 'rejected') {
+      setLoadError(mapSecurityError(sessionsResult.reason));
+    }
+
+    setIsLoadingData(false);
+  }, [userId, requestTurnstileToken]);
 
   useEffect(() => {
     void loadSecurityData();
+    return () => {
+      loadRequestIdRef.current += 1;
+    };
   }, [loadSecurityData]);
 
   useEffect(() => {
@@ -175,7 +211,7 @@ export function SettingsScreen() {
   }, [totpSetup]);
 
   async function handleStartTotpSetup() {
-    if (!token || isTotpBusy) {
+    if (!userId || isTotpBusy) {
       return;
     }
     setTotpError(null);
@@ -183,7 +219,7 @@ export function SettingsScreen() {
     setCopiedSecret(false);
     setIsTotpBusy(true);
     try {
-      const setup = await setupTwoFactor(token);
+      const setup = await setupTwoFactor();
       setTotpSetup(setup);
       setTotpCode('');
     } catch (err) {
@@ -195,7 +231,7 @@ export function SettingsScreen() {
 
   async function handleEnableTotp(event: FormEvent) {
     event.preventDefault();
-    if (!token || isTotpBusy) {
+    if (!userId || isTotpBusy) {
       return;
     }
 
@@ -209,7 +245,7 @@ export function SettingsScreen() {
     setTotpStatus(null);
     setIsTotpBusy(true);
     try {
-      await enableTwoFactor(token, cleaned);
+      await enableTwoFactor(cleaned);
       await refreshUser?.();
       setTotpSetup(null);
       setTotpQrDataUrl(null);
@@ -224,7 +260,7 @@ export function SettingsScreen() {
 
   async function handleDisableTotp(event: FormEvent) {
     event.preventDefault();
-    if (!token || isTotpBusy) {
+    if (!userId || isTotpBusy) {
       return;
     }
 
@@ -238,7 +274,7 @@ export function SettingsScreen() {
     setTotpStatus(null);
     setIsTotpBusy(true);
     try {
-      await disableTwoFactor(token, cleaned);
+      await disableTwoFactor(cleaned);
       await refreshUser?.();
       setTotpDisableCode('');
       setShowDisableForm(false);
@@ -265,7 +301,7 @@ export function SettingsScreen() {
 
   async function handleRegisterPasskey(event: FormEvent) {
     event.preventDefault();
-    if (!token || isPasskeyBusy) {
+    if (!userId || isPasskeyBusy) {
       return;
     }
 
@@ -289,13 +325,15 @@ export function SettingsScreen() {
     setPasskeyStatus(null);
     setIsPasskeyBusy(true);
     try {
-      const begin = await beginPasskeyRegistration(token, passkeyPassword, cleanedCode);
+      const beginTurnstileToken = await requestTurnstileToken();
+      const begin = await beginPasskeyRegistration(passkeyPassword, cleanedCode, beginTurnstileToken);
       const credential = await createPasskeyCredential(begin.options);
+      const finishTurnstileToken = await requestTurnstileToken();
       const created = await finishPasskeyRegistration(
-        token,
         begin.challenge_token,
         trimmedName,
         credential,
+        finishTurnstileToken,
       );
       setPasskeys((prev) => [created, ...prev]);
       setPasskeyName('');
@@ -311,7 +349,7 @@ export function SettingsScreen() {
   }
 
   async function handleConfirmDeletePasskey() {
-    if (!token || !passkeyPendingDelete || deletingPasskeyId) {
+    if (!userId || !passkeyPendingDelete || deletingPasskeyId) {
       return;
     }
 
@@ -320,7 +358,8 @@ export function SettingsScreen() {
     setPasskeyError(null);
     setPasskeyStatus(null);
     try {
-      await deletePasskey(token, target.uuid);
+      const deleteTurnstileToken = await requestTurnstileToken();
+      await deletePasskey(target.uuid, deleteTurnstileToken);
       setPasskeys((prev) => prev.filter((item) => item.uuid !== target.uuid));
       setPasskeyPendingDelete(null);
       setPasskeyStatus(`Passkey "${target.name}" is verwijderd.`);
@@ -333,7 +372,7 @@ export function SettingsScreen() {
   }
 
   async function handleRevokeSession(session: AuthSession) {
-    if (!token || session.current || revokingSessionId) {
+    if (!userId || session.current || revokingSessionId) {
       return;
     }
 
@@ -341,7 +380,7 @@ export function SettingsScreen() {
     setSessionError(null);
     setSessionStatus(null);
     try {
-      await revokeSession(token, session.uuid);
+      await revokeSession(session.uuid);
       setSessions((prev) => prev.filter((item) => item.uuid !== session.uuid));
       setSessionStatus('De sessie is direct uitgelogd.');
     } catch (err) {
@@ -402,13 +441,15 @@ export function SettingsScreen() {
           </div>
         ) : null}
 
+        <TurnstileField ref={turnstileRef} />
+
         {loadError ? (
           <div data-testid="settings-load-error" role="alert" className="alert-error overview-alert">
             <span>{loadError}</span>
             <button
               type="button"
               onClick={() => void loadSecurityData()}
-              className="overview-retry-button"
+              className="case-secondary-button case-secondary-button--compact"
             >
               Opnieuw proberen
             </button>
@@ -746,8 +787,8 @@ export function SettingsScreen() {
                   <div className="settings-item-info">
                     <span className="settings-item-title">{item.name}</span>
                     <span className="settings-item-meta">
-                      Toegevoegd op {formatDateTime(item.created)} · Laatst gebruikt:{' '}
-                      {formatDateTime(item.last_used)}
+                      Toegevoegd op {formatDateTime(item.created_at)} · Laatst gebruikt:{' '}
+                      {formatDateTime(item.last_used, 'Nog niet gebruikt')}
                     </span>
                   </div>
                   <button
@@ -824,7 +865,7 @@ export function SettingsScreen() {
                       </span>
                     </div>
                     <span className="settings-item-meta">
-                      Ingelogd: {formatDateTime(session.created)} · Geldig tot:{' '}
+                      Ingelogd: {formatDateTime(session.created_at)} · Geldig tot:{' '}
                       {formatDateTime(session.expires_at)}
                     </span>
                   </div>

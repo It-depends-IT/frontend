@@ -51,7 +51,6 @@ function buildStepRoute(moduleId: string, caseId: string, stepId: string): strin
   return `/cms/modules/${moduleId}/cases/${caseId}/edit/steps/${encodeURIComponent(stepId)}`;
 }
 
-// Full-page per-step WYSIWYG editor screen at /cms/modules/:id/cases/:caseId/edit/steps/:stepId (spec 23)
 export function CmsCaseStepEditorScreen() {
   const { id: moduleId, caseId, stepId } = useParams<{
     id: string;
@@ -60,7 +59,8 @@ export function CmsCaseStepEditorScreen() {
   }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const canWriteCases = hasCaseWriteAccess(user);
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -88,9 +88,8 @@ export function CmsCaseStepEditorScreen() {
     [draft, isEditable, savedDraft],
   );
 
-  // Hydrate case graph and build the tailored StepEditorDraft for :stepId (spec 23)
   const loadStepData = useCallback(async () => {
-    if (!token || !moduleId || !caseId || !decodedStepId) {
+    if (!userId || !moduleId || !caseId || !decodedStepId) {
       setLoadState('not_found');
       setLoadError('Deze stap kon niet worden gevonden.');
       return;
@@ -101,7 +100,7 @@ export function CmsCaseStepEditorScreen() {
     setSaveError(null);
 
     try {
-      const data = await loadCmsCaseEditorData(token, moduleId, caseId);
+      const data = await loadCmsCaseEditorData(moduleId, caseId);
       const metadata = loadCaseStepMetadata(caseId);
       const builtDraft = buildStepEditorDraft({
         stepId: decodedStepId,
@@ -150,7 +149,7 @@ export function CmsCaseStepEditorScreen() {
       setLoadState('error');
       setLoadError(mapCaseEditorError(err));
     }
-  }, [token, moduleId, caseId, decodedStepId, canWriteCases, location.state]);
+  }, [userId, moduleId, caseId, decodedStepId, canWriteCases, location.state]);
 
   useEffect(() => {
     void loadStepData();
@@ -197,9 +196,8 @@ export function CmsCaseStepEditorScreen() {
     }
   }
 
-  // Persist current step content without blocking incomplete Concept drafts (spec 23)
   async function handleSaveStep(navigateAfterPath?: string | null) {
-    if (!token || !moduleId || !caseId || !editorData || !draft || !isEditable || isSaving) {
+    if (!userId || !moduleId || !caseId || !editorData || !draft || !isEditable || isSaving) {
       return;
     }
 
@@ -207,7 +205,7 @@ export function CmsCaseStepEditorScreen() {
     setSaveError(null);
 
     try {
-      const refreshed = await saveCmsStepContent(token, {
+      const refreshed = await saveCmsStepContent({
         moduleId,
         caseData: editorData.caseData,
         caseStatus: editorData.caseStatus,
@@ -262,9 +260,8 @@ export function CmsCaseStepEditorScreen() {
     }
   }
 
-  // Clone a Gepubliceerd case into a new Concept copy and jump directly to the remapped step editor (spec 23)
   async function handleConfirmClone() {
-    if (!token || !moduleId || !editorData || isCloning) {
+    if (!userId || !moduleId || !editorData || isCloning) {
       return;
     }
 
@@ -272,7 +269,7 @@ export function CmsCaseStepEditorScreen() {
     setCloneError(null);
 
     try {
-      const cloned = await clonePublishedCaseToDraft(token, {
+      const cloned = await clonePublishedCaseToDraft({
         moduleId,
         sourceCase: editorData.caseData,
         sourceQuestions: editorData.originalQuestions,
@@ -313,7 +310,6 @@ export function CmsCaseStepEditorScreen() {
     ) {
       return (
         <NarrativeStepEditor
-          token={token ?? ''}
           caseTitle={caseTitle}
           draft={activeDraft}
           readOnly={readOnly}
@@ -324,7 +320,6 @@ export function CmsCaseStepEditorScreen() {
     if (activeDraft.kind === 'QUESTION') {
       return (
         <QuestionStepEditor
-          token={token ?? ''}
           draft={activeDraft}
           readOnly={readOnly}
           onChange={handleDraftChange}

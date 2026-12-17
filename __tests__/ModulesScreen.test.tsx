@@ -43,8 +43,16 @@ describe('ModulesScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({
-      user: null,
-      token: 'jwt-token',
+      user: {
+        uuid: 'u-1',
+        name_first: 'Emma',
+        name_last: 'de Vries',
+        email: 'emma@umcg.nl',
+        status: 'ONBOARDING',
+        company_uuid: 'c-1',
+        created: '2026-12-01T10:00:00Z',
+        totp_enabled: false,
+      },
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

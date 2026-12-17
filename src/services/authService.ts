@@ -97,7 +97,6 @@ export type LoginResponse = {
   challenge_token?: string;
   user?: AuthUser;
   expires_at?: string;
-  token?: string;
 };
 
 export type LoginTwoFactorPayload = {
@@ -168,17 +167,15 @@ export async function registerAndLogin(
   return login({ email: payload.email, password: payload.password }, loginToken);
 }
 
-export function logout(token: string): Promise<void> {
+export function logout(): Promise<void> {
   return apiRequest<void>('/api/auth/logout', {
     method: 'POST',
-    token,
   });
 }
 
-export function getCurrentUser(token: string): Promise<AuthUser> {
+export function getCurrentUser(): Promise<AuthUser> {
   return apiRequest<AuthUser>('/api/auth/me', {
     method: 'GET',
-    token,
   });
 }
 
@@ -213,6 +210,9 @@ export function mapAuthError(error: unknown, context: AuthErrorContext): string 
     const detail = (error.detail || error.message).toLowerCase();
     if (detail.includes('verified')) {
       return 'Je e-mailadres is nog niet bevestigd. Controleer je inbox.';
+    }
+    if (detail.includes('cross-origin')) {
+      return 'Dit verzoek is geblokkeerd door de beveiligingscontrole. Ververs de pagina en probeer het opnieuw.';
     }
     return 'Dit account is inactief. Neem contact op met je leidinggevende of beheerder.';
   }

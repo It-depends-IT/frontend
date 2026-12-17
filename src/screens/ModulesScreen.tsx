@@ -24,7 +24,8 @@ const DRAFT_MODULES: DraftModule[] = [
 ];
 
 export function ModulesScreen() {
-  const { token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
   const [modules, setModules] = useState<CourseModule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,7 +33,7 @@ export function ModulesScreen() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const fetchModules = useCallback(async () => {
-    if (!token) {
+    if (!userId) {
       setIsLoading(false);
       return;
     }
@@ -40,14 +41,14 @@ export function ModulesScreen() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const data = await listModules(token);
+      const data = await listModules();
       setModules(data);
     } catch (err) {
       setErrorMessage(mapCoursesError(err));
     } finally {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [userId]);
 
   useEffect(() => {
     void fetchModules();

@@ -86,7 +86,6 @@ describe('CmsModuleFormScreen', () => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'jwt-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -124,16 +123,13 @@ describe('CmsModuleFormScreen', () => {
     await user.click(screen.getByTestId('module-form-submit-button'));
 
     await waitFor(() => {
-      expect(createSpy).toHaveBeenCalledWith(
-        {
-          department_uuid: 'dept-1',
-          title: 'Basis kraamzorg',
-          description: 'Korte omschrijving',
-          estimated_study_time: 30,
-          certificate_enabled: true,
-        },
-        'jwt-admin',
-      );
+      expect(createSpy).toHaveBeenCalledWith({
+        department_uuid: 'dept-1',
+        title: 'Basis kraamzorg',
+        description: 'Korte omschrijving',
+        estimated_study_time: 30,
+        certificate_enabled: true,
+      });
     });
     expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules');
   });
@@ -185,18 +181,14 @@ describe('CmsModuleFormScreen', () => {
     // Second submit succeeds
     await user.click(screen.getByTestId('module-form-submit-button'));
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenLastCalledWith(
-        'mod-1',
-        {
-          department_uuid: 'dept-1',
-          title: 'Inwerken V2',
-          description: 'Inwerkmodule',
-          estimated_study_time: 45,
-          certificate_enabled: true,
-          issue_existing_certificates: true,
-        },
-        'jwt-admin',
-      );
+      expect(updateSpy).toHaveBeenLastCalledWith('mod-1', {
+        department_uuid: 'dept-1',
+        title: 'Inwerken V2',
+        description: 'Inwerkmodule',
+        estimated_study_time: 45,
+        certificate_enabled: true,
+        issue_existing_certificates: true,
+      });
     });
     expect(screen.getByTestId('location')).toHaveTextContent('/cms/modules');
   });
@@ -257,7 +249,6 @@ describe('CmsModuleFormScreen', () => {
   it('redirects read-only CMS users away from /cms/modules/nieuw and /cms/modules/:id/bewerken to /cms/modules', async () => {
     mockedUseAuth.mockReturnValue({
       user: readOnlyUser,
-      token: 'jwt-reader',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

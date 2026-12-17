@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import * as authService from '../src/services/authService';
-import * as tokenStorage from '../src/services/tokenStorage';
 
 const demoUser: authService.AuthUser = {
   uuid: 'u1',
@@ -52,14 +51,12 @@ function TestConsumer() {
 }
 
 describe('AuthContext', () => {
-  afterEach(async () => {
-    await tokenStorage.clearStoredToken();
+  afterEach(() => {
     window.localStorage.clear();
     vi.restoreAllMocks();
   });
 
-  it('restores an existing session on mount', async () => {
-    await tokenStorage.setStoredToken('saved-jwt');
+  it('restores an existing cookie session on mount', async () => {
     vi.spyOn(authService, 'getCurrentUser').mockResolvedValue(demoUser);
 
     render(
@@ -74,8 +71,7 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
   });
 
-  it('clears an invalid stored token and cached course state on mount', async () => {
-    await tokenStorage.setStoredToken('expired-jwt');
+  it('clears cached course state when no valid session cookie exists on mount', async () => {
     window.localStorage.setItem('umcg_last_opened_case_mod-1', 'case-1');
     vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
 
@@ -89,19 +85,18 @@ describe('AuthContext', () => {
       expect(screen.getByTestId('loading')).toHaveTextContent('ready');
     });
     expect(screen.getByTestId('user')).toHaveTextContent('none');
-    expect(await tokenStorage.getStoredToken()).toBeNull();
     expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
   });
 
   it('supports 2FA sign-in flow and sign-out', async () => {
     const user = userEvent.setup();
+    vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
     vi.spyOn(authService, 'login').mockResolvedValue({
       two_factor_required: true,
       challenge_token: 'ch-xyz',
     });
     vi.spyOn(authService, 'loginTwoFactor').mockResolvedValue({
       two_factor_required: false,
-      token: 'jwt-2fa',
       user: demoUser,
     });
     const logoutSpy = vi.spyOn(authService, 'logout').mockRejectedValue(new Error('network'));
@@ -122,21 +117,18 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('challenge')).toHaveTextContent('none');
 
     window.localStorage.setItem('umcg_last_opened_case_mod-1', 'case-1');
-    window.localStorage.setItem('umcg_case_replay_mod-1_case-1', '{"questionIndex":0}');
 
     await user.click(screen.getByText('SignOut'));
-    expect(logoutSpy).toHaveBeenCalledWith('jwt-2fa');
+    expect(logoutSpy).toHaveBeenCalledWith();
     expect(screen.getByTestId('user')).toHaveTextContent('none');
-    expect(await tokenStorage.getStoredToken()).toBeNull();
     expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
-    expect(window.localStorage.getItem('umcg_case_replay_mod-1_case-1')).toBeNull();
   });
 
   it('supports registerAccount via registerAndLogin', async () => {
     const user = userEvent.setup();
+    vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
     vi.spyOn(authService, 'registerAndLogin').mockResolvedValue({
       two_factor_required: false,
-      token: 'jwt-reg',
       user: demoUser,
     });
 

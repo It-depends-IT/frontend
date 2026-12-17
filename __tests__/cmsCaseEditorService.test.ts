@@ -112,7 +112,7 @@ describe('cmsCaseEditorService', () => {
       throw new Error(`Unexpected path: ${path}`);
     });
 
-    const loaded = await loadCmsCaseEditorData('tok-1', 'mod-1', 'case-1');
+    const loaded = await loadCmsCaseEditorData('mod-1', 'case-1');
 
     expect(loaded.moduleTitle).toBe('Kraamzorg');
     expect(loaded.caseStatus).toBe('draft');
@@ -133,7 +133,7 @@ describe('cmsCaseEditorService', () => {
       return [];
     });
 
-    await expect(loadCmsCaseEditorData('tok-1', 'mod-2', 'case-1')).rejects.toMatchObject({
+    await expect(loadCmsCaseEditorData('mod-2', 'case-1')).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -178,7 +178,7 @@ describe('cmsCaseEditorService', () => {
       return {};
     });
 
-    const result = await saveCmsCaseStructure('tok-1', {
+    const result = await saveCmsCaseStructure({
       caseData: baseCase,
       caseStatus: 'draft',
       nextGraph: added.graph,
@@ -214,7 +214,7 @@ describe('cmsCaseEditorService', () => {
       return {};
     });
 
-    const cloned = await clonePublishedCaseToDraft('tok-1', {
+    const cloned = await clonePublishedCaseToDraft({
       moduleId: 'mod-1',
       sourceCase: publishedCase,
       sourceQuestions: [baseQuestions[0]],
@@ -237,7 +237,7 @@ describe('cmsCaseEditorService', () => {
       estimated_study_time: 20,
     });
 
-    const updated = await saveCmsCaseDetails('tok-1', baseCase, {
+    const updated = await saveCmsCaseDetails(baseCase, {
       name: 'Nieuwe titel',
       category: 'VERDIEPING',
       estimatedStudyTime: 20,
@@ -298,7 +298,7 @@ describe('cmsCaseEditorService', () => {
       return {};
     });
 
-    await clonePublishedCaseToDraft('tok-1', {
+    await clonePublishedCaseToDraft({
       moduleId: 'mod-1',
       sourceCase: serverCaseWithoutStatus,
       sourceQuestions: [baseQuestions[0]],
@@ -306,8 +306,7 @@ describe('cmsCaseEditorService', () => {
       nextSortIndex: 1,
     });
 
-    // Reloading the cloned v2 case (e.g. clicking into a step editor) must keep it Concept v2
-    const reloaded = await loadCmsCaseEditorData('tok-1', 'mod-1', 'case-live-v2');
+    const reloaded = await loadCmsCaseEditorData('mod-1', 'case-live-v2');
     expect(reloaded.caseStatus).toBe('draft');
     expect(reloaded.caseVersion).toBe(2);
   });

@@ -116,8 +116,7 @@ function mergeUniqueByUuid<T extends { uuid: string; status?: string | null }>(
   return Array.from(byUuid.values());
 }
 
-// Fetch modules, active/archived cases (and final tests), and active/archived theories in parallel.
-export async function getDashboard(token?: string): Promise<DashboardResponse> {
+export async function getDashboard(): Promise<DashboardResponse> {
   const [
     rawModules,
     rawActiveCases,
@@ -127,23 +126,18 @@ export async function getDashboard(token?: string): Promise<DashboardResponse> {
   ] = await Promise.all([
     apiRequest<CmsModuleDto[] | null>('/api/cms/modules', {
       method: 'GET',
-      token,
     }),
     apiRequest<CmsCaseDto[] | null>('/api/cms/cases', {
       method: 'GET',
-      token,
     }),
     apiRequest<CmsCaseDto[] | null>('/api/cms/cases?status=ARCHIVED', {
       method: 'GET',
-      token,
     }),
     apiRequest<CmsTheoryDto[] | null>('/api/cms/theories', {
       method: 'GET',
-      token,
     }),
     apiRequest<CmsTheoryDto[] | null>('/api/cms/theories?status=ARCHIVED', {
       method: 'GET',
-      token,
     }),
   ]);
 

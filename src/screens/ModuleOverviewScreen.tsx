@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../context/AuthContext';
-import { readReplayState } from '../services/caseReplay';
 import {
   CaseProgressStatus,
   CourseCase,
@@ -76,26 +75,22 @@ function isPrimaryAction(status: CaseProgressStatus): boolean {
   return status === 'DOING' || status === 'EXTENDED' || status === 'FAILED';
 }
 
-function toDisplayItem(item: CourseCase, moduleId?: string): DisplayCaseItem {
-  const isReplaying =
-    Boolean(moduleId) &&
-    item.progress.status === 'COMPLETED' &&
-    readReplayState(moduleId as string, item.uuid) !== null;
-
+function toDisplayItem(item: CourseCase): DisplayCaseItem {
   return {
     id: item.uuid,
     title: item.name?.trim() || 'Naamloze casus',
     description: richTextToPlainText(item.description),
     estimatedStudyTime: item.estimated_study_time,
     category: 'inwerken',
-    status: isReplaying ? 'DOING' : item.progress.status,
+    status: item.progress.status,
     startedAt: item.progress.started_at,
   };
 }
 
 export function ModuleOverviewScreen() {
   const { moduleId } = useParams<{ moduleId: string }>();
-  const { token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
   const [moduleData, setModuleData] = useState<CourseModule | null>(null);
@@ -115,7 +110,7 @@ export function ModuleOverviewScreen() {
   }, [moduleId]);
 
   const loadModuleOverview = useCallback(async () => {
-    if (!token || !moduleId) {
+    if (!userId || !moduleId) {
       setIsLoading(false);
       return;
     }
@@ -124,8 +119,8 @@ export function ModuleOverviewScreen() {
     setErrorMessage(null);
     try {
       const [fetchedModule, fetchedCases] = await Promise.all([
-        getModule(token, moduleId),
-        listModuleCases(token, moduleId),
+        getModule(moduleId),
+        listModuleCases(moduleId),
       ]);
       setModuleData(fetchedModule);
       setCases(fetchedCases.filter((item) => item.type === 'CASE'));
@@ -134,15 +129,15 @@ export function ModuleOverviewScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [token, moduleId]);
+  }, [userId, moduleId]);
 
   useEffect(() => {
     void loadModuleOverview();
   }, [loadModuleOverview]);
 
   const allDisplayCases = useMemo<DisplayCaseItem[]>(
-    () => cases.map((item) => toDisplayItem(item, moduleId)),
-    [cases, moduleId],
+    () => cases.map((item) => toDisplayItem(item)),
+    [cases],
   );
 
   const shortcutBanner = useMemo(() => {

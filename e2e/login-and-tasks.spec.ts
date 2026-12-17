@@ -28,6 +28,10 @@ test('user can log in, open Inwerken kraamafdeling, complete a case, and log out
     });
   });
 
+  await page.route('**/api/auth/me', async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
+  });
+
   await page.route('**/api/auth/login', async (route) => {
     expect(route.request().headers()['x-turnstile-token']).toBe('e2e-turnstile-token');
     await route.fulfill({
@@ -35,7 +39,6 @@ test('user can log in, open Inwerken kraamafdeling, complete a case, and log out
       contentType: 'application/json',
       body: JSON.stringify({
         two_factor_required: false,
-        token: 'e2e-jwt-token',
         user: {
           uuid: 'u1',
           name_first: 'Emma',
@@ -279,13 +282,16 @@ test('admin user logs in directly to CMS and can navigate CMS sections', async (
     });
   });
 
+  await page.route('**/api/auth/me', async (route) => {
+    await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
+  });
+
   await page.route('**/api/auth/login', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         two_factor_required: false,
-        token: 'e2e-admin-jwt',
         user: {
           uuid: 'u-admin',
           name_first: 'Admin',

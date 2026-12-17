@@ -74,47 +74,36 @@ export type CmsModuleContent = {
   items: CmsModuleItem[];
 };
 
-// Fetch a CMS list endpoint and normalize a null API response to an empty array (spec 20)
-async function listCmsCollection<T>(path: string, token: string): Promise<T[]> {
+async function listCmsCollection<T>(path: string): Promise<T[]> {
   const response = await apiRequest<T[] | null>(path, {
     method: 'GET',
-    token,
   });
   return Array.isArray(response) ? response : [];
 }
 
-// Check whether an API error represents a missing resource (HTTP 404) so the screen can show a direct back action (spec 20)
 export function isNotFoundError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
-// Fetch a single CMS module's metadata by ID via moduleService to avoid duplicating the endpoint (spec 20)
-export async function getCmsModule(token: string, moduleId: string): Promise<CmsModuleDto> {
-  return getModuleById(moduleId, token);
+export async function getCmsModule(moduleId: string): Promise<CmsModuleDto> {
+  return getModuleById(moduleId);
 }
 
-// Fetch all CMS cases and final tests (spec 20)
-export async function listCmsCases(token: string): Promise<CmsModuleCaseDto[]> {
-  return listCmsCollection<CmsModuleCaseDto>('/api/cms/cases', token);
+export async function listCmsCases(): Promise<CmsModuleCaseDto[]> {
+  return listCmsCollection<CmsModuleCaseDto>('/api/cms/cases');
 }
 
-// Fetch all CMS theories (spec 20)
-export async function listCmsTheories(token: string): Promise<CmsModuleTheoryDto[]> {
-  return listCmsCollection<CmsModuleTheoryDto>('/api/cms/theories', token);
+export async function listCmsTheories(): Promise<CmsModuleTheoryDto[]> {
+  return listCmsCollection<CmsModuleTheoryDto>('/api/cms/theories');
 }
 
-// Load module metadata, cases, final tests, and theories in parallel and filter them to one module (spec 20)
-export async function getCmsModuleContent(
-  token: string,
-  moduleId: string,
-): Promise<CmsModuleContent> {
+export async function getCmsModuleContent(moduleId: string): Promise<CmsModuleContent> {
   const [moduleData, allCases, allTheories] = await Promise.all([
-    getCmsModule(token, moduleId),
-    listCmsCases(token),
-    listCmsTheories(token),
+    getCmsModule(moduleId),
+    listCmsCases(),
+    listCmsTheories(),
   ]);
 
-  // Read client-side fallback overrides once per load instead of parsing localStorage on every item
   const localCaseStates = readAllCmsCaseLocalState();
 
   const moduleCases = allCases
@@ -124,7 +113,6 @@ export async function getCmsModuleContent(
     .filter((item) => item.module_uuid === moduleId)
     .map(mapTheoryDtoToItem);
 
-  // Spec 20: order items by sort_index ascending while keeping stable order on equal indices.
   const items = [...moduleCases, ...moduleTheories].sort(
     (left, right) => left.sortIndex - right.sortIndex,
   );
@@ -136,22 +124,16 @@ export async function getCmsModuleContent(
   };
 }
 
-// Fetch a single CMS case by UUID for editing (spec 22)
-export async function getCmsCaseById(token: string, caseId: string): Promise<CmsModuleCaseDto> {
+export async function getCmsCaseById(caseId: string): Promise<CmsModuleCaseDto> {
   return apiRequest<CmsModuleCaseDto>(`/api/cms/cases/${encodeURIComponent(caseId)}`, {
     method: 'GET',
-    token,
   });
 }
 
-// Load module metadata and next sort_index in parallel before creating a case (spec 22)
-export async function loadCmsCaseCreateContext(
-  token: string,
-  moduleId: string,
-): Promise<CmsCaseCreateContext> {
+export async function loadCmsCaseCreateContext(moduleId: string): Promise<CmsCaseCreateContext> {
   const [moduleData, allCases] = await Promise.all([
-    getCmsModule(token, moduleId),
-    listCmsCases(token),
+    getCmsModule(moduleId),
+    listCmsCases(),
   ]);
 
   return {
@@ -161,19 +143,16 @@ export async function loadCmsCaseCreateContext(
   };
 }
 
-// Load module metadata, target case, and next sort_index in parallel for editing a case (spec 22)
 export async function loadCmsCaseEditContext(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<CmsCaseEditContext> {
   const [moduleData, caseData, allCases] = await Promise.all([
-    getCmsModule(token, moduleId),
-    getCmsCaseById(token, caseId),
-    listCmsCases(token),
+    getCmsModule(moduleId),
+    getCmsCaseById(caseId),
+    listCmsCases(),
   ]);
 
-  // Spec 22: treat a case belonging to a different module as 404 for this module route.
   if (caseData.module_uuid !== moduleId) {
     throw new ApiError(404, 'Not Found');
   }
@@ -187,45 +166,33 @@ export async function loadCmsCaseEditContext(
   };
 }
 
-// Create a new CMS case or Concept copy via POST /api/cms/cases (spec 22)
-export async function createCmsCase(
-  token: string,
-  payload: CmsCaseInput,
-): Promise<CmsModuleCaseDto> {
+export async function createCmsCase(payload: CmsCaseInput): Promise<CmsModuleCaseDto> {
   const created = await apiRequest<CmsModuleCaseDto>('/api/cms/cases', {
     method: 'POST',
     body: payload,
-    token,
   });
-  // Persist draft status locally when creating a new Concept case so adding questions later does not flip it to Published
   if (created?.uuid && payload.start_question_uuid === null) {
     setCmsCaseLocalState(created.uuid, { status: 'draft' });
   }
   return created;
 }
 
-// Update an existing Concept case in place via PUT /api/cms/cases/{id} (spec 22)
 export async function updateCmsCase(
-  token: string,
   caseId: string,
   payload: CmsCaseInput,
 ): Promise<CmsModuleCaseDto> {
   return apiRequest<CmsModuleCaseDto>(`/api/cms/cases/${encodeURIComponent(caseId)}`, {
     method: 'PUT',
     body: payload,
-    token,
   });
 }
 
-// Soft-delete (archive) a CMS case, final test, or theory item so it moves to Gearchiveerd (spec 20)
 export async function archiveCmsItem(
-  token: string,
   item: Pick<CmsModuleItem, 'uuid' | 'tab'>,
 ): Promise<void> {
   const resource = item.tab === 'theorie' ? 'theories' : 'cases';
   await apiRequest<void>(`/api/cms/${resource}/${encodeURIComponent(item.uuid)}`, {
     method: 'DELETE',
-    token,
   });
   if (item.tab !== 'theorie') {
     removeCmsCaseLocalState(item.uuid);

@@ -75,7 +75,6 @@ describe('CmsCaseFormScreen', () => {
     vi.clearAllMocks();
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'jwt-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -125,7 +124,7 @@ describe('CmsCaseFormScreen', () => {
     await user.click(screen.getByTestId('case-form-submit-button'));
 
     await waitFor(() => {
-      expect(createSpy).toHaveBeenCalledWith('jwt-admin', {
+      expect(createSpy).toHaveBeenCalledWith({
         module_uuid: 'mod-1',
         type: 'CASE',
         sort_index: 3,
@@ -168,7 +167,6 @@ describe('CmsCaseFormScreen', () => {
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith(
-        'jwt-admin',
         expect.objectContaining({ type: 'TEST', sort_index: 0, start_question_uuid: null }),
       );
     });
@@ -219,7 +217,7 @@ describe('CmsCaseFormScreen', () => {
     // Second submit updates via PUT and never calls POST
     await user.click(screen.getByTestId('case-form-submit-button'));
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenLastCalledWith('jwt-admin', 'case-draft', {
+      expect(updateSpy).toHaveBeenLastCalledWith('case-draft', {
         module_uuid: 'mod-1',
         type: 'CASE',
         sort_index: 2,
@@ -277,7 +275,7 @@ describe('CmsCaseFormScreen', () => {
     await user.click(screen.getByTestId('case-form-submit-button'));
 
     await waitFor(() => {
-      expect(createSpy).toHaveBeenCalledWith('jwt-admin', {
+      expect(createSpy).toHaveBeenCalledWith({
         module_uuid: 'mod-1',
         type: 'CASE',
         sort_index: 4,
@@ -373,7 +371,6 @@ describe('CmsCaseFormScreen', () => {
   it('redirects read-only CMS users away from the case create route back to /cms/modules/:id', async () => {
     mockedUseAuth.mockReturnValue({
       user: readOnlyUser,
-      token: 'jwt-reader',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),

@@ -7,16 +7,13 @@ import { RichTextEditor } from '../RichTextEditor';
 import { StepImageUploadField } from '../StepImageUploadField';
 
 type NarrativeStepEditorProps = {
-  token: string;
   caseTitle: string;
   draft: IntroStepDraft | SituationStepDraft | TerminalStepDraft;
   readOnly: boolean;
   onChange: (nextDraft: IntroStepDraft | SituationStepDraft | TerminalStepDraft) => void;
 };
 
-// Single-column editors for Introductie, Situatie, Casus Afgerond, and Casus Beëindigd (spec 23)
 export function NarrativeStepEditor({
-  token,
   caseTitle,
   draft,
   readOnly,
@@ -100,7 +97,6 @@ export function NarrativeStepEditor({
         <div className="cms-step-field">
           <span className="cms-step-label">Afbeelding bij situatie (optioneel)</span>
           <StepImageUploadField
-            token={token}
             label="Afbeelding bij situatie"
             imageUuid={draft.imageUuid}
             imageUrl={draft.imageUrl}

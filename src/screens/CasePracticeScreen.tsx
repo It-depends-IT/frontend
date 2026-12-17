@@ -6,15 +6,6 @@ import { AppHeader } from '../components/AppHeader';
 import { RichTextContent } from '../components/RichTextContent';
 import { useAuth } from '../context/AuthContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { ApiError } from '../services/apiClient';
-import {
-  clearReplayState,
-  getLocalReplayQuestion,
-  getLocalReplayStartQuestion,
-  readReplayState,
-  saveReplayState,
-  submitLocalReplayAnswer,
-} from '../services/caseReplay';
 import {
   CourseCase,
   CourseQuestion,
@@ -24,6 +15,7 @@ import {
   getModuleCase,
   listCaseTerms,
   mapCoursesError,
+  resetCase,
   saveLastOpenedCaseId,
   startCase,
   submitQuestionAnswer,
@@ -56,7 +48,8 @@ function getQuestionTypeLabel(type: QuestionType): string {
 
 export function CasePracticeScreen() {
   const { moduleId, caseId } = useParams<{ moduleId: string; caseId: string }>();
-  const { token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
   const [caseData, setCaseData] = useState<CourseCase | null>(null);
@@ -68,7 +61,6 @@ export function CasePracticeScreen() {
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [previousAttemptFailed, setPreviousAttemptFailed] = useState(false);
-  const [isReplayMode, setIsReplayMode] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
@@ -87,7 +79,7 @@ export function CasePracticeScreen() {
   useFocusTrap(interruptModalRef, showInterruptModal, closeInterruptModal);
 
   const loadCase = useCallback(async () => {
-    if (!token || !moduleId || !caseId) {
+    if (!userId || !moduleId || !caseId) {
       setIsLoading(false);
       return;
     }
@@ -102,8 +94,8 @@ export function CasePracticeScreen() {
 
     try {
       const [fetchedCase, fetchedTerms] = await Promise.all([
-        getModuleCase(token, moduleId, caseId),
-        listCaseTerms(token, moduleId, caseId),
+        getModuleCase(moduleId, caseId),
+        listCaseTerms(moduleId, caseId),
       ]);
       setCaseData(fetchedCase);
       setTerms(fetchedTerms);
@@ -111,32 +103,15 @@ export function CasePracticeScreen() {
 
       const status = fetchedCase.progress.status;
       if (status === 'COMPLETED') {
-        const savedReplay = readReplayState(moduleId, caseId);
-        const replayQuestion = savedReplay
-          ? getLocalReplayQuestion(fetchedCase.name, fetchedCase.uuid, savedReplay.currentQuestionId)
-          : null;
-        if (savedReplay && replayQuestion) {
-          setIsReplayMode(true);
-          setCurrentQuestion(replayQuestion);
-          setStepNumber(savedReplay.stepNumber);
-          setPreviousAttemptFailed(false);
-          setPhase('question');
-        } else {
-          setIsReplayMode(false);
-          setPreviousAttemptFailed(false);
-          setPhase('completed');
-        }
+        setPreviousAttemptFailed(false);
+        setPhase('completed');
       } else if (status === 'DOING' || status === 'EXTENDED') {
-        clearReplayState(moduleId, caseId);
-        setIsReplayMode(false);
-        const question = await getCurrentQuestion(token, moduleId, caseId);
+        const question = await getCurrentQuestion(moduleId, caseId);
         setCurrentQuestion(question);
         setStepNumber(1);
         setPreviousAttemptFailed(false);
         setPhase('question');
       } else {
-        clearReplayState(moduleId, caseId);
-        setIsReplayMode(false);
         setPreviousAttemptFailed(status === 'FAILED');
         setPhase('intro');
       }
@@ -145,35 +120,11 @@ export function CasePracticeScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [token, moduleId, caseId]);
+  }, [userId, moduleId, caseId]);
 
   useEffect(() => {
     void loadCase();
   }, [loadCase]);
-
-  function beginLocalReplay() {
-    if (!moduleId || !caseId || !caseData) {
-      return false;
-    }
-    const startQuestion = getLocalReplayStartQuestion(caseData.name, caseData.uuid);
-    if (!startQuestion) {
-      return false;
-    }
-    setIsReplayMode(true);
-    setCurrentQuestion(startQuestion);
-    setQuestionHistory([]);
-    setStepNumber(1);
-    setSelectedOptionId(null);
-    setFeedback(null);
-    setPreviousAttemptFailed(false);
-    saveReplayState(moduleId, caseId, {
-      currentQuestionId: startQuestion.uuid,
-      stepNumber: 1,
-    });
-    saveLastOpenedCaseId(moduleId, caseId);
-    setPhase('question');
-    return true;
-  }
 
   function handleRetryCompletedCase() {
     setActionError(null);
@@ -186,7 +137,7 @@ export function CasePracticeScreen() {
   }
 
   async function handleStartOrRestart() {
-    if (!token || !moduleId || !caseId || isBusy) {
+    if (!userId || !moduleId || !caseId || isBusy) {
       return;
     }
 
@@ -196,20 +147,14 @@ export function CasePracticeScreen() {
       return;
     }
 
-    if (isReplayMode) {
-      if (!beginLocalReplay()) {
-        setActionError('Deze casus kan op dit moment niet opnieuw worden gestart.');
-      }
-      return;
-    }
-
     setIsBusy(true);
     setActionError(null);
     try {
-      const progress = await startCase(token, moduleId, caseId);
-      const question = await getCurrentQuestion(token, moduleId, caseId);
-      clearReplayState(moduleId, caseId);
-      setIsReplayMode(false);
+      const progress =
+        caseData?.progress.status === 'COMPLETED'
+          ? await resetCase(moduleId, caseId)
+          : await startCase(moduleId, caseId);
+      const question = await getCurrentQuestion(moduleId, caseId);
       setCaseData((prev) => (prev ? { ...prev, progress } : prev));
       setCurrentQuestion(question);
       setQuestionHistory([]);
@@ -219,9 +164,6 @@ export function CasePracticeScreen() {
       setPreviousAttemptFailed(false);
       setPhase('question');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && beginLocalReplay()) {
-        return;
-      }
       setActionError(mapCoursesError(err));
     } finally {
       setIsBusy(false);
@@ -229,36 +171,7 @@ export function CasePracticeScreen() {
   }
 
   async function handleSubmitAnswer() {
-    if (!token || !moduleId || !caseId || !currentQuestion || !selectedOptionId || isBusy) {
-      return;
-    }
-
-    if (isReplayMode && caseData) {
-      const result = submitLocalReplayAnswer(
-        caseData.name,
-        caseData.uuid,
-        currentQuestion.uuid,
-        selectedOptionId,
-        caseData.progress,
-      );
-      if (!result) {
-        setActionError('Antwoord kon niet worden verwerkt. Probeer het opnieuw.');
-        return;
-      }
-
-      if (result.progress.status === 'FAILED' || result.correct === false) {
-        setFeedback({ outcome: 'failed', explanation: result.explanation });
-      } else if (result.progress.status === 'COMPLETED' || !result.next_question) {
-        clearReplayState(moduleId, caseId);
-        setIsReplayMode(false);
-        setFeedback({ outcome: 'completed' });
-      } else {
-        saveReplayState(moduleId, caseId, {
-          currentQuestionId: result.next_question.uuid,
-          stepNumber: stepNumber + 1,
-        });
-        setFeedback({ outcome: 'next', nextQuestion: result.next_question });
-      }
+    if (!userId || !moduleId || !caseId || !currentQuestion || !selectedOptionId || isBusy) {
       return;
     }
 
@@ -266,7 +179,6 @@ export function CasePracticeScreen() {
     setActionError(null);
     try {
       const result = await submitQuestionAnswer(
-        token,
         moduleId,
         caseId,
         currentQuestion.uuid,

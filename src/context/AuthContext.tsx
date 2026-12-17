@@ -15,12 +15,10 @@ import {
   RegisterPayload,
 } from '../services/authService';
 import { clearCourseClientState } from '../services/coursesService';
-import { clearStoredToken, getStoredToken, setStoredToken } from '../services/tokenStorage';
 import { getPasskeyAssertion } from '../utils/webauthn';
 
 type AuthContextValue = {
   user: AuthUser | null;
-  token: string | null;
   isLoading: boolean;
   pendingChallengeToken: string | null;
   signIn: (
@@ -34,7 +32,7 @@ type AuthContextValue = {
     payload: RegisterPayload,
     getTurnstileToken?: () => Promise<string>,
   ) => Promise<{ twoFactorRequired: boolean }>;
-  signInWithPasskey?: () => Promise<void>;
+  signInWithPasskey?: (getTurnstileToken?: () => Promise<string>) => Promise<void>;
   refreshUser?: () => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -43,7 +41,6 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingChallengeToken, setPendingChallengeToken] = useState<string | null>(null);
 
@@ -52,20 +49,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function restoreSession() {
       try {
-        const stored = await getStoredToken();
-        if (!stored) {
-          return;
-        }
-        const currentUser = await getCurrentUser(stored);
+        const currentUser = await getCurrentUser();
         if (!cancelled) {
-          setToken(stored);
           setUser(currentUser);
         }
       } catch {
-        await clearStoredToken();
         clearCourseClientState();
         if (!cancelled) {
-          setToken(null);
           setUser(null);
         }
       } finally {
@@ -81,19 +71,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const applyLoginResponse = useCallback(async (response: LoginResponse) => {
+  const applyLoginResponse = useCallback((response: LoginResponse) => {
     if (response.two_factor_required && response.challenge_token) {
       setPendingChallengeToken(response.challenge_token);
       return { twoFactorRequired: true };
     }
 
-    if (!response.token || !response.user) {
+    if (!response.user) {
       throw new Error('Ongeldige inlogrespons van de server.');
     }
 
-    await setStoredToken(response.token);
     setPendingChallengeToken(null);
-    setToken(response.token);
     setUser(response.user);
     return { twoFactorRequired: false };
   }, []);
@@ -118,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         turnstileToken,
       );
-      await applyLoginResponse(response);
+      applyLoginResponse(response);
     },
     [pendingChallengeToken, applyLoginResponse],
   );
@@ -135,45 +123,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyLoginResponse],
   );
 
-  const signInWithPasskey = useCallback(async () => {
-    const begin = await beginPasskeyLogin();
-    const credential = await getPasskeyAssertion(begin.options);
-    const response = await completePasskeyLogin(begin.challenge_token, credential);
-    await applyLoginResponse(response);
-  }, [applyLoginResponse]);
+  const signInWithPasskey = useCallback(
+    async (getTurnstileToken?: () => Promise<string>) => {
+      const beginTurnstileToken = getTurnstileToken ? await getTurnstileToken() : undefined;
+      const begin = await beginPasskeyLogin(beginTurnstileToken);
+      const credential = await getPasskeyAssertion(begin.options);
+      const completeTurnstileToken = getTurnstileToken ? await getTurnstileToken() : undefined;
+      const response = await completePasskeyLogin(
+        begin.challenge_token,
+        credential,
+        completeTurnstileToken,
+      );
+      applyLoginResponse(response);
+    },
+    [applyLoginResponse],
+  );
 
   const refreshUser = useCallback(async () => {
-    if (!token) {
+    if (!user) {
       return;
     }
-    const updatedUser = await getCurrentUser(token);
+    const updatedUser = await getCurrentUser();
     setUser(updatedUser);
-  }, [token]);
+  }, [user]);
 
   const signOut = useCallback(async () => {
     try {
-      if (token) {
-        await logout(token);
+      if (user) {
+        await logout();
       }
     } catch {
-      await clearStoredToken();
+      return;
+    } finally {
       clearCourseClientState();
-      setToken(null);
       setUser(null);
       setPendingChallengeToken(null);
-      return;
     }
-    await clearStoredToken();
-    clearCourseClientState();
-    setToken(null);
-    setUser(null);
-    setPendingChallengeToken(null);
-  }, [token]);
+  }, [user]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      token,
       isLoading,
       pendingChallengeToken,
       signIn,
@@ -186,7 +176,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       user,
-      token,
       isLoading,
       pendingChallengeToken,
       signIn,
@@ -203,9 +192,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
+  const context = useContext(AuthContext);
+  if (!context) {
     throw new Error('useAuth must be used inside AuthProvider');
   }
-  return ctx;
+  return context;
 }

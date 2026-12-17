@@ -91,7 +91,6 @@ describe('CmsModulesScreen', () => {
   beforeEach(() => {
     mockedUseAuth.mockReturnValue({
       user: adminUser,
-      token: 'jwt-admin',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -201,7 +200,6 @@ describe('CmsModulesScreen', () => {
   it('hides write buttons for read-only CMS users', async () => {
     mockedUseAuth.mockReturnValue({
       user: readOnlyUser,
-      token: 'jwt-reader',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -293,7 +291,7 @@ describe('CmsModulesScreen', () => {
     const cancelButton = screen.getByTestId('delete-module-cancel-button');
     await user.click(confirmButton);
 
-    expect(deleteSpy).toHaveBeenCalledWith('mod-1', 'jwt-admin');
+    expect(deleteSpy).toHaveBeenCalledWith('mod-1');
     expect(confirmButton).toBeDisabled();
     expect(confirmButton).toHaveTextContent('Archiveren...');
     expect(cancelButton).toBeDisabled();

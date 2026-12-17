@@ -7,15 +7,12 @@ import { StepFeedbackTabs } from '../StepFeedbackTabs';
 import { StepImageUploadField } from '../StepImageUploadField';
 
 type QuestionStepEditorProps = {
-  token: string;
   draft: QuestionStepDraft;
   readOnly: boolean;
   onChange: (nextDraft: QuestionStepDraft) => void;
 };
 
-// Unified Vraag editor supporting text-only (TRUE_FALSE) and image cards (IMAGE) inside one node (spec 23)
 export function QuestionStepEditor({
-  token,
   draft,
   readOnly,
   onChange,
@@ -170,7 +167,6 @@ export function QuestionStepEditor({
                   </div>
 
                   <StepImageUploadField
-                    token={token}
                     label={`Afbeelding voor optie ${letter}`}
                     imageUuid={option.imageUuid}
                     imageUrl={option.imageUrl}

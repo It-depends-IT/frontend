@@ -73,29 +73,25 @@ export type SubmitQuestionResponse = {
   explanation?: string;
 };
 
-export async function listModules(token: string): Promise<CourseModule[]> {
+export async function listModules(): Promise<CourseModule[]> {
   return apiRequest<CourseModule[]>('/api/courses/modules', {
     method: 'GET',
-    token,
   });
 }
 
-export async function getModule(token: string, moduleId: string): Promise<CourseModule> {
+export async function getModule(moduleId: string): Promise<CourseModule> {
   return apiRequest<CourseModule>(`/api/courses/modules/${encodeURIComponent(moduleId)}`, {
     method: 'GET',
-    token,
   });
 }
 
-export async function listModuleCases(token: string, moduleId: string): Promise<CourseCase[]> {
+export async function listModuleCases(moduleId: string): Promise<CourseCase[]> {
   return apiRequest<CourseCase[]>(`/api/courses/modules/${encodeURIComponent(moduleId)}/cases`, {
     method: 'GET',
-    token,
   });
 }
 
 export async function getModuleCase(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<CourseCase> {
@@ -103,13 +99,11 @@ export async function getModuleCase(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}`,
     {
       method: 'GET',
-      token,
     },
   );
 }
 
 export async function listCaseTerms(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<CourseTerm[]> {
@@ -117,13 +111,11 @@ export async function listCaseTerms(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/terms`,
     {
       method: 'GET',
-      token,
     },
   );
 }
 
 export async function startCase(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<UserCaseProgress> {
@@ -131,13 +123,23 @@ export async function startCase(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/start`,
     {
       method: 'POST',
-      token,
+    },
+  );
+}
+
+export async function resetCase(
+  moduleId: string,
+  caseId: string,
+): Promise<UserCaseProgress> {
+  return apiRequest<UserCaseProgress>(
+    `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/reset`,
+    {
+      method: 'POST',
     },
   );
 }
 
 export async function getCurrentQuestion(
-  token: string,
   moduleId: string,
   caseId: string,
 ): Promise<CourseQuestion> {
@@ -145,13 +147,11 @@ export async function getCurrentQuestion(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/questions/current`,
     {
       method: 'GET',
-      token,
     },
   );
 }
 
 export async function submitQuestionAnswer(
-  token: string,
   moduleId: string,
   caseId: string,
   questionId: string,
@@ -161,7 +161,6 @@ export async function submitQuestionAnswer(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/questions/${encodeURIComponent(questionId)}/submit`,
     {
       method: 'POST',
-      token,
       body: { option_uuid: optionUuid },
     },
   );
@@ -214,10 +213,7 @@ export function clearCourseClientState(): void {
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
-      if (
-        key &&
-        (key.startsWith('umcg_last_opened_case_') || key.startsWith('umcg_case_replay_'))
-      ) {
+      if (key && key.startsWith('umcg_last_opened_case_')) {
         keysToRemove.push(key);
       }
     }

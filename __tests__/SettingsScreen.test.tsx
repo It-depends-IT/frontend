@@ -14,7 +14,24 @@ import {
   revokeSession,
   setupTwoFactor,
 } from '../src/services/accountSecurityService';
+import { TurnstileRenderOptions } from '../src/services/turnstile';
 import { createPasskeyCredential, isWebAuthnSupported } from '../src/utils/webauthn';
+
+function installMockTurnstile(token = 'mock-turnstile-token') {
+  let options: TurnstileRenderOptions | undefined;
+  window.turnstile = {
+    ready: (cb) => cb(),
+    render: (_container, opts) => {
+      options = opts;
+      return 'mock-widget';
+    },
+    execute: () => {
+      options?.callback?.(token);
+    },
+    reset: vi.fn(),
+    remove: vi.fn(),
+  };
+}
 
 vi.mock('qrcode', () => ({
   default: {
@@ -83,6 +100,7 @@ describe('SettingsScreen', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    installMockTurnstile();
     mockedIsWebAuthnSupported.mockReturnValue(true);
     mockedListPasskeys.mockResolvedValue([]);
     mockedListSessions.mockResolvedValue([
@@ -91,7 +109,7 @@ describe('SettingsScreen', () => {
         login_method: 'PASSWORD',
         ip_address: '10.0.0.1',
         user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0.0.0',
-        created: '2026-12-09T09:00:00Z',
+        created_at: '2026-12-09T09:00:00Z',
         expires_at: '2026-12-10T09:00:00Z',
         current: true,
       },
@@ -100,11 +118,15 @@ describe('SettingsScreen', () => {
         login_method: 'PASSKEY',
         ip_address: '10.0.0.2',
         user_agent: 'Mozilla/5.0 (Macintosh) Safari/605.1.15',
-        created: '2026-12-08T14:00:00Z',
+        created_at: '2026-12-08T14:00:00Z',
         expires_at: '2026-12-09T14:00:00Z',
         current: false,
       },
     ]);
+  });
+
+  afterEach(() => {
+    delete window.turnstile;
   });
 
   it('sets up and enables TOTP 2FA and revokes another active session', async () => {
@@ -119,7 +141,6 @@ describe('SettingsScreen', () => {
         created: '2026-12-01T10:00:00Z',
         totp_enabled: false,
       },
-      token: 'jwt-1',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -148,7 +169,7 @@ describe('SettingsScreen', () => {
     await user.type(screen.getByTestId('totp-enable-code-input'), '123456');
     await user.click(screen.getByTestId('totp-confirm-enable-button'));
 
-    expect(mockedEnableTwoFactor).toHaveBeenCalledWith('jwt-1', '123456');
+    expect(mockedEnableTwoFactor).toHaveBeenCalledWith('123456');
     expect(refreshUser).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('settings-2fa-status')).toHaveTextContent(
       'Tweefactorauthenticatie (2FA) is ingeschakeld.',
@@ -158,7 +179,7 @@ describe('SettingsScreen', () => {
     expect(screen.queryByTestId('revoke-session-sess-current')).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId('revoke-session-sess-other'));
-    expect(mockedRevokeSession).toHaveBeenCalledWith('jwt-1', 'sess-other');
+    expect(mockedRevokeSession).toHaveBeenCalledWith('sess-other');
     expect(screen.queryByTestId('session-item-sess-other')).not.toBeInTheDocument();
   });
 
@@ -174,7 +195,6 @@ describe('SettingsScreen', () => {
         created: '2026-12-01T10:00:00Z',
         totp_enabled: true,
       },
-      token: 'jwt-1',
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -193,7 +213,7 @@ describe('SettingsScreen', () => {
       uuid: 'pk-1',
       user_uuid: 'u-1',
       name: 'Werklaptop',
-      created: '2026-12-09T10:00:00Z',
+      created_at: '2026-12-09T10:00:00Z',
       last_used: null,
     });
     mockedDeletePasskey.mockResolvedValueOnce(undefined);
@@ -210,14 +230,19 @@ describe('SettingsScreen', () => {
     await user.click(screen.getByTestId('passkey-register-submit-button'));
 
     expect(mockedBeginPasskeyRegistration).toHaveBeenCalledWith(
-      'jwt-1',
       'MijnWachtwoord1!',
       '654321',
+      'mock-turnstile-token',
     );
-    expect(mockedFinishPasskeyRegistration).toHaveBeenCalledWith('jwt-1', 'ch-reg', 'Werklaptop', {
-      id: 'cred-1',
-      type: 'public-key',
-    });
+    expect(mockedFinishPasskeyRegistration).toHaveBeenCalledWith(
+      'ch-reg',
+      'Werklaptop',
+      {
+        id: 'cred-1',
+        type: 'public-key',
+      },
+      'mock-turnstile-token',
+    );
     expect(await screen.findByTestId('passkeys-list')).toHaveTextContent('Werklaptop');
     expect(screen.getByTestId('totp-open-disable-button')).toBeDisabled();
 
@@ -225,7 +250,7 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('delete-passkey-modal')).toBeInTheDocument();
     await user.click(screen.getByTestId('confirm-delete-passkey-button'));
 
-    expect(mockedDeletePasskey).toHaveBeenCalledWith('jwt-1', 'pk-1');
+    expect(mockedDeletePasskey).toHaveBeenCalledWith('pk-1', 'mock-turnstile-token');
     expect(screen.getByTestId('passkeys-empty-state')).toBeInTheDocument();
   });
 });

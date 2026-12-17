@@ -133,19 +133,16 @@ describe('cmsCasesService and write permissions', () => {
         },
       ]);
 
-    const content = await getCmsModuleContent('admin-token', 'mod-1');
+    const content = await getCmsModuleContent('mod-1');
 
     expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/cms/modules/mod-1', {
       method: 'GET',
-      token: 'admin-token',
     });
     expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/cms/cases', {
       method: 'GET',
-      token: 'admin-token',
     });
     expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/cms/theories', {
       method: 'GET',
-      token: 'admin-token',
     });
 
     expect(content.moduleTitle).toBe('Kraamzorg');
@@ -192,7 +189,7 @@ describe('cmsCasesService and write permissions', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
 
-    const content = await getCmsModuleContent('admin-token', 'mod-empty');
+    const content = await getCmsModuleContent('mod-empty');
     expect(content.moduleTitle).toBe('');
     expect(content.items).toEqual([]);
   });
@@ -287,21 +284,18 @@ describe('cmsCasesService and write permissions', () => {
   it('soft-deletes cases, tests, and theories via DELETE endpoints and maps errors', async () => {
     const apiRequest = vi.spyOn(apiClient, 'apiRequest').mockResolvedValue(undefined);
 
-    await archiveCmsItem('admin-token', { uuid: 'case-1', tab: 'casussen' });
-    await archiveCmsItem('admin-token', { uuid: 'test-1', tab: 'eindtoets' });
-    await archiveCmsItem('admin-token', { uuid: 'theory-1', tab: 'theorie' });
+    await archiveCmsItem({ uuid: 'case-1', tab: 'casussen' });
+    await archiveCmsItem({ uuid: 'test-1', tab: 'eindtoets' });
+    await archiveCmsItem({ uuid: 'theory-1', tab: 'theorie' });
 
     expect(apiRequest).toHaveBeenNthCalledWith(1, '/api/cms/cases/case-1', {
       method: 'DELETE',
-      token: 'admin-token',
     });
     expect(apiRequest).toHaveBeenNthCalledWith(2, '/api/cms/cases/test-1', {
       method: 'DELETE',
-      token: 'admin-token',
     });
     expect(apiRequest).toHaveBeenNthCalledWith(3, '/api/cms/theories/theory-1', {
       method: 'DELETE',
-      token: 'admin-token',
     });
 
     const notFoundError = new ApiError(404, 'Not found');
@@ -359,21 +353,20 @@ describe('cmsCasesService and write permissions', () => {
       .mockResolvedValueOnce({ uuid: 'c-new', module_uuid: 'mod-1', name: 'Nieuw' })
       .mockResolvedValueOnce({ uuid: 'c-1', module_uuid: 'mod-1', name: 'Bijgewerkt' });
 
-    const createCtx = await loadCmsCaseCreateContext('admin-token', 'mod-1');
+    const createCtx = await loadCmsCaseCreateContext('mod-1');
     expect(createCtx).toEqual({
       moduleId: 'mod-1',
       moduleTitle: 'Kraamzorg',
       nextSortIndex: 4,
     });
 
-    const editCtx = await loadCmsCaseEditContext('admin-token', 'mod-1', 'c-1');
+    const editCtx = await loadCmsCaseEditContext('mod-1', 'c-1');
     expect(editCtx.caseStatus).toBe('draft');
     expect(editCtx.nextSortIndex).toBe(4);
 
-    await getCmsCaseById('admin-token', 'c/1');
+    await getCmsCaseById('c/1');
     expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases/c%2F1', {
       method: 'GET',
-      token: 'admin-token',
     });
 
     const casePayload = {
@@ -386,18 +379,16 @@ describe('cmsCasesService and write permissions', () => {
       estimated_study_time: 10,
       start_question_uuid: null,
     };
-    await createCmsCase('admin-token', casePayload);
+    await createCmsCase(casePayload);
     expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases', {
       method: 'POST',
       body: casePayload,
-      token: 'admin-token',
     });
 
-    await updateCmsCase('admin-token', 'c/1', { ...casePayload, name: 'Bijgewerkt' });
+    await updateCmsCase('c/1', { ...casePayload, name: 'Bijgewerkt' });
     expect(apiRequest).toHaveBeenCalledWith('/api/cms/cases/c%2F1', {
       method: 'PUT',
       body: { ...casePayload, name: 'Bijgewerkt' },
-      token: 'admin-token',
     });
   });
 
@@ -420,7 +411,7 @@ describe('cmsCasesService and write permissions', () => {
       })
       .mockResolvedValueOnce([]);
 
-    await expect(loadCmsCaseEditContext('admin-token', 'mod-1', 'c-other')).rejects.toMatchObject({
+    await expect(loadCmsCaseEditContext('mod-1', 'c-other')).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -469,7 +460,7 @@ describe('cmsCasesService and write permissions', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce(undefined);
 
-    const content = await getCmsModuleContent('admin-token', 'mod-1');
+    const content = await getCmsModuleContent('mod-1');
 
     expect(content.items.find((item) => item.uuid === 'case-local')).toMatchObject({
       status: 'draft',
@@ -480,11 +471,9 @@ describe('cmsCasesService and write permissions', () => {
       categoryLabel: 'Inwerken',
     });
 
-    // Archiving a case removes its stale local overlay entry
-    await archiveCmsItem('admin-token', { uuid: 'case-local', tab: 'casussen' });
+    await archiveCmsItem({ uuid: 'case-local', tab: 'casussen' });
     expect(apiRequest).toHaveBeenLastCalledWith('/api/cms/cases/case-local', {
       method: 'DELETE',
-      token: 'admin-token',
     });
     expect(getCmsCaseLocalState('case-local')).toBeNull();
     expect(getCmsCaseLocalState('case-server')).not.toBeNull();

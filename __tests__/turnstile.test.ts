@@ -51,6 +51,30 @@ describe('turnstile', () => {
     expect(window.__umcgTurnstileOnLoad).toBeUndefined();
   });
 
+  it('keeps onload callback available after script load until Cloudflare invokes it', async () => {
+    const fakeApi: TurnstileApi = {
+      render: vi.fn(() => 'widget-1'),
+      execute: vi.fn(),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+
+    const loadPromise = loadTurnstileScript();
+    const script = document.head.querySelector<HTMLScriptElement>(
+      `script[src="${TURNSTILE_SCRIPT_SRC}"]`,
+    );
+    expect(script).not.toBeNull();
+
+    window.turnstile = fakeApi;
+    script?.dispatchEvent(new Event('load'));
+
+    await expect(loadPromise).resolves.toBe(fakeApi);
+    expect(typeof window.__umcgTurnstileOnLoad).toBe('function');
+
+    window.__umcgTurnstileOnLoad?.();
+    expect(window.__umcgTurnstileOnLoad).toBeUndefined();
+  });
+
   it('renders on first token request, resets on subsequent requests, and cleans up on dispose', async () => {
     let activeOptions: TurnstileRenderOptions | undefined;
     let callCount = 0;

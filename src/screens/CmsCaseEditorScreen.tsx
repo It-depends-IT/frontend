@@ -78,12 +78,12 @@ function buildMetadataParts(
   return parts;
 }
 
-// Modular CMS case editor screen at /cms/modules/:id/cases/:caseId/edit (spec 21)
 export function CmsCaseEditorScreen() {
   const { id: moduleId, caseId } = useParams<{ id: string; caseId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.uuid ?? null;
   const isDesktop = useIsDesktop();
   const canWriteCases = hasCaseWriteAccess(user);
 
@@ -122,9 +122,8 @@ export function CmsCaseEditorScreen() {
     [graph],
   );
 
-  // Fetch module metadata, case details, questions, and options in parallel (spec 21)
   const loadEditorData = useCallback(async () => {
-    if (!token || !moduleId || !caseId) {
+    if (!userId || !moduleId || !caseId) {
       setLoadState('not_found');
       setLoadError('Deze casus kon niet worden gevonden.');
       return;
@@ -135,7 +134,7 @@ export function CmsCaseEditorScreen() {
     setSaveError(null);
 
     try {
-      const data = await loadCmsCaseEditorData(token, moduleId, caseId);
+      const data = await loadCmsCaseEditorData(moduleId, caseId);
       const navState = (location.state as EditorLocationState) ?? null;
 
       setModuleTitle(data.moduleTitle);
@@ -177,7 +176,7 @@ export function CmsCaseEditorScreen() {
       setLoadState('error');
       setLoadError(mapCaseEditorError(err));
     }
-  }, [token, moduleId, caseId, canWriteCases, location.state]);
+  }, [userId, moduleId, caseId, canWriteCases, location.state]);
 
   useEffect(() => {
     void loadEditorData();
@@ -241,9 +240,8 @@ export function CmsCaseEditorScreen() {
 
   const backToOverviewPath = moduleId ? `/cms/modules/${moduleId}` : '/cms/modules';
 
-  // Persist structure edits to the CMS API and return to view mode on success (spec 21)
   async function handleSaveStructure(navigateBackAfter = false) {
-    if (!token || !caseData || !graph || isSavingStructure) {
+    if (!userId || !caseData || !graph || isSavingStructure) {
       return;
     }
 
@@ -251,7 +249,7 @@ export function CmsCaseEditorScreen() {
     setSaveError(null);
 
     try {
-      const result = await saveCmsCaseStructure(token, {
+      const result = await saveCmsCaseStructure({
         caseData,
         caseStatus,
         nextGraph: graph,
@@ -308,9 +306,8 @@ export function CmsCaseEditorScreen() {
     }
   }
 
-  // Clone a published case into a new Concept copy and navigate to the new draft in structure edit mode (spec 21)
   async function handleConfirmClone() {
-    if (!token || !moduleId || !caseData || isCloning) {
+    if (!userId || !moduleId || !caseData || isCloning) {
       return;
     }
 
@@ -318,7 +315,7 @@ export function CmsCaseEditorScreen() {
     setCloneError(null);
 
     try {
-      const cloned = await clonePublishedCaseToDraft(token, {
+      const cloned = await clonePublishedCaseToDraft({
         moduleId,
         sourceCase: caseData,
         sourceQuestions: originalQuestions,
@@ -342,9 +339,8 @@ export function CmsCaseEditorScreen() {
     }
   }
 
-  // Save metadata changes (and optional Concept -> Gepubliceerd transition) from Gegevens bewerken (spec 21)
   async function handleSaveDetails(details: CmsCaseDetailsInput) {
-    if (!token || !caseData || isSavingDetails) {
+    if (!userId || !caseData || isSavingDetails) {
       return;
     }
 
@@ -353,7 +349,7 @@ export function CmsCaseEditorScreen() {
 
     try {
       const justPublished = caseStatus !== 'published' && details.status === 'published';
-      const result = await saveCmsCaseDetails(token, caseData, details);
+      const result = await saveCmsCaseDetails(caseData, details);
       setCaseData(result.caseData);
       setCaseStatus(result.caseStatus);
       setCaseCategoryLabel(result.caseCategoryLabel);

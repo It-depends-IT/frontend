@@ -84,7 +84,11 @@ export function LoginScreen({
     setFieldErrors({});
     setIsPasskeyLoading(true);
     try {
-      await signInWithPasskey();
+      const handle = turnstileRef.current;
+      if (!handle) {
+        throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+      }
+      await signInWithPasskey(() => handle.requestToken());
     } catch (err) {
       setSubmitError(mapSecurityError(err));
     } finally {

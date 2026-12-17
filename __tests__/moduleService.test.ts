@@ -55,18 +55,17 @@ describe('moduleService and hasModuleWriteAccess', () => {
     vi.restoreAllMocks();
   });
 
-  it('fetches modules with Bearer token and preserves exact API order', async () => {
+  it('fetches modules via cookie auth and preserves exact API order', async () => {
     const apiOrder = [
       makeModule({ uuid: 'mod-z', title: 'Zorgpad' }),
       makeModule({ uuid: 'mod-a', title: 'Acute zorg' }),
     ];
     const requestSpy = vi.spyOn(apiClient, 'apiRequest').mockResolvedValueOnce(apiOrder);
 
-    const result = await getModules('jwt-token');
+    const result = await getModules();
 
     expect(requestSpy).toHaveBeenCalledWith('/api/cms/modules', {
       method: 'GET',
-      token: 'jwt-token',
     });
     expect(result.map((item) => item.uuid)).toEqual(['mod-z', 'mod-a']);
   });
@@ -74,19 +73,18 @@ describe('moduleService and hasModuleWriteAccess', () => {
   it('normalizes a null GET /api/cms/modules body to an empty array', async () => {
     vi.spyOn(apiClient, 'apiRequest').mockResolvedValueOnce(null);
 
-    const result = await getModules('jwt-token');
+    const result = await getModules();
 
     expect(result).toEqual([]);
   });
 
-  it('calls DELETE /api/cms/modules/:id with encoded module id and Bearer token', async () => {
+  it('calls DELETE /api/cms/modules/:id with encoded module id', async () => {
     const requestSpy = vi.spyOn(apiClient, 'apiRequest').mockResolvedValueOnce(undefined);
 
-    await deleteModule('mod/123', 'jwt-token');
+    await deleteModule('mod/123');
 
     expect(requestSpy).toHaveBeenCalledWith('/api/cms/modules/mod%2F123', {
       method: 'DELETE',
-      token: 'jwt-token',
     });
   });
 
@@ -168,7 +166,7 @@ describe('moduleService and hasModuleWriteAccess', () => {
     ).toBe(true);
   });
 
-  it('fetches departments, fetches module by id, creates, and updates modules with Bearer token', async () => {
+  it('fetches departments, fetches module by id, creates, and updates modules', async () => {
     const requestSpy = vi
       .spyOn(apiClient, 'apiRequest')
       .mockResolvedValueOnce(null)
@@ -176,17 +174,15 @@ describe('moduleService and hasModuleWriteAccess', () => {
       .mockResolvedValueOnce(makeModule({ uuid: 'mod-new', title: 'Nieuw' }))
       .mockResolvedValueOnce(makeModule({ uuid: 'mod-2', title: 'Bijgewerkt' }));
 
-    expect(await getDepartments('jwt-token')).toEqual([]);
+    expect(await getDepartments()).toEqual([]);
     expect(requestSpy).toHaveBeenNthCalledWith(1, '/api/cms/company-departments', {
       method: 'GET',
-      token: 'jwt-token',
     });
 
-    const loaded = await getModuleById('mod/2', 'jwt-token');
+    const loaded = await getModuleById('mod/2');
     expect(loaded.uuid).toBe('mod-2');
     expect(requestSpy).toHaveBeenNthCalledWith(2, '/api/cms/modules/mod%2F2', {
       method: 'GET',
-      token: 'jwt-token',
     });
 
     const createPayload = {
@@ -196,11 +192,10 @@ describe('moduleService and hasModuleWriteAccess', () => {
       estimated_study_time: 20,
       certificate_enabled: true,
     };
-    await createModule(createPayload, 'jwt-token');
+    await createModule(createPayload);
     expect(requestSpy).toHaveBeenNthCalledWith(3, '/api/cms/modules', {
       method: 'POST',
       body: createPayload,
-      token: 'jwt-token',
     });
 
     const updatePayload = {
@@ -208,11 +203,10 @@ describe('moduleService and hasModuleWriteAccess', () => {
       title: 'Bijgewerkt',
       issue_existing_certificates: true,
     };
-    await updateModule('mod/2', updatePayload, 'jwt-token');
+    await updateModule('mod/2', updatePayload);
     expect(requestSpy).toHaveBeenNthCalledWith(4, '/api/cms/modules/mod%2F2', {
       method: 'PUT',
       body: updatePayload,
-      token: 'jwt-token',
     });
   });
 

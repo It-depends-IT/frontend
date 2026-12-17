@@ -6,7 +6,6 @@ import { LoginScreen } from '../src/screens/LoginScreen';
 import * as accountSecurityService from '../src/services/accountSecurityService';
 import { ApiError } from '../src/services/apiClient';
 import * as authService from '../src/services/authService';
-import * as tokenStorage from '../src/services/tokenStorage';
 import { TurnstileRenderOptions } from '../src/services/turnstile';
 import * as webauthn from '../src/utils/webauthn';
 
@@ -37,11 +36,11 @@ function renderLoginScreen(props: Parameters<typeof LoginScreen>[0] = {}) {
 describe('LoginScreen', () => {
   beforeEach(() => {
     installMockTurnstile();
+    vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new ApiError(401, 'unauthorized'));
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     delete window.turnstile;
-    await tokenStorage.clearStoredToken();
     vi.restoreAllMocks();
   });
 
@@ -120,7 +119,6 @@ describe('LoginScreen', () => {
     vi.spyOn(webauthn, 'getPasskeyAssertion').mockResolvedValue({ id: 'cred-1' });
     const completeSpy = vi.spyOn(accountSecurityService, 'completePasskeyLogin').mockResolvedValue({
       two_factor_required: false,
-      token: 'jwt-passkey-1',
       user: {
         uuid: 'u-1',
         name_first: 'Emma',
@@ -138,8 +136,11 @@ describe('LoginScreen', () => {
     await user.click(screen.getByTestId('passkey-login-button'));
 
     await waitFor(() => {
-      expect(completeSpy).toHaveBeenCalledWith('pk-ch-1', { id: 'cred-1' });
+      expect(completeSpy).toHaveBeenCalledWith(
+        'pk-ch-1',
+        { id: 'cred-1' },
+        'mock-turnstile-token',
+      );
     });
-    expect(await tokenStorage.getStoredToken()).toBe('jwt-passkey-1');
   });
 });

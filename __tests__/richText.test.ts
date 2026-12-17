@@ -98,7 +98,7 @@ describe('cmsAssetService validation and upload (spec 23)', () => {
     );
 
     const file = new File(['png-bytes'], 'hand.png', { type: 'image/png' });
-    const uploaded = await uploadCmsAsset('tok-123', file);
+    const uploaded = await uploadCmsAsset(file);
 
     expect(uploaded.uuid).toBe('asset-1');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -285,7 +285,7 @@ describe('stepEditorState, draft storage, and remap helpers (spec 23)', () => {
       return Promise.resolve(new Response(JSON.stringify(sampleOptions), { status: 200 }));
     });
 
-    await saveCmsStepContent('tok', {
+    await saveCmsStepContent({
       moduleId: 'mod-1',
       caseData: {
         uuid: 'case-1',

@@ -4,7 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { AppHeader } from '../components/AppHeader';
 import { CmsModuleForm } from '../components/CmsModuleForm';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
-import { useAuth } from '../context/AuthContext';
 import { isNotFoundError } from '../services/cmsCasesService';
 import {
   CmsDepartmentDto,
@@ -81,23 +80,20 @@ function mergeModuleDepartment(
   return [...extractDepartmentsFromModules([moduleData]), ...departments];
 }
 
-// Load departments for create mode, falling back to departments embedded in GET /api/cms/modules on 403 (spec 22)
-async function loadDepartmentsWithFallback(token?: string): Promise<CmsDepartmentDto[]> {
+async function loadDepartmentsWithFallback(): Promise<CmsDepartmentDto[]> {
   try {
-    return await getDepartments(token);
+    return await getDepartments();
   } catch (err) {
     if (isForbiddenError(err)) {
-      const modules = await getModules(token);
+      const modules = await getModules();
       return extractDepartmentsFromModules(modules);
     }
     throw err;
   }
 }
 
-// CMS screen for creating (/cms/modules/nieuw) and editing (/cms/modules/:id/bewerken) a learning module (spec 22)
 export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
   const { id: moduleId } = useParams<{ id: string }>();
-  const { token } = useAuth();
   const navigate = useNavigate();
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -109,7 +105,6 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Load initial departments (and module data in edit mode) for mount and manual retry (spec 22)
   const loadFormData = useCallback(async () => {
     setLoadState('loading');
     setLoadError(null);
@@ -118,7 +113,7 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
 
     try {
       if (mode === 'create') {
-        const fetchedDepartments = await loadDepartmentsWithFallback(token ?? undefined);
+        const fetchedDepartments = await loadDepartmentsWithFallback();
         const preselectedDepartmentId =
           fetchedDepartments.length === 1 ? fetchedDepartments[0].uuid : '';
         const nextInitial: ModuleFormValues = {
@@ -139,8 +134,8 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
       }
 
       const [moduleData, departmentResult] = await Promise.all([
-        getModuleById(moduleId, token ?? undefined),
-        getDepartments(token ?? undefined).catch((err: unknown) => {
+        getModuleById(moduleId),
+        getDepartments().catch((err: unknown) => {
           if (isForbiddenError(err)) {
             return null;
           }
@@ -167,7 +162,7 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
       setLoadState('error');
       setLoadError(mapModuleFormError(err, 'load'));
     }
-  }, [mode, moduleId, token]);
+  }, [mode, moduleId]);
 
   useEffect(() => {
     void loadFormData();
@@ -226,18 +221,14 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
 
     try {
       if (mode === 'edit' && moduleId) {
-        await updateModule(
-          moduleId,
-          {
-            ...basePayload,
-            issue_existing_certificates: values.certificateEnabled
-              ? values.issueExistingCertificates
-              : false,
-          },
-          token ?? undefined,
-        );
+        await updateModule(moduleId, {
+          ...basePayload,
+          issue_existing_certificates: values.certificateEnabled
+            ? values.issueExistingCertificates
+            : false,
+        });
       } else {
-        await createModule(basePayload, token ?? undefined);
+        await createModule(basePayload);
       }
       navigate('/cms/modules');
     } catch (err) {

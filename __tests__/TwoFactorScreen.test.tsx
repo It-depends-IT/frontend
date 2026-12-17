@@ -37,7 +37,6 @@ describe('TwoFactorScreen', () => {
     installMockTurnstile();
     mockedUseAuth.mockReturnValue({
       user: null,
-      token: null,
       isLoading: false,
       pendingChallengeToken: 'challenge-token',
       signIn: vi.fn(),

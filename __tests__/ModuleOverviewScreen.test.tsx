@@ -69,8 +69,16 @@ describe('ModuleOverviewScreen', () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     mockedUseAuth.mockReturnValue({
-      user: null,
-      token: 'jwt-token',
+      user: {
+        uuid: 'u-1',
+        name_first: 'Emma',
+        name_last: 'de Vries',
+        email: 'emma@umcg.nl',
+        status: 'ONBOARDING',
+        company_uuid: 'c-1',
+        created: '2026-12-01T10:00:00Z',
+        totp_enabled: false,
+      },
       isLoading: false,
       pendingChallengeToken: null,
       signIn: vi.fn(),
@@ -246,44 +254,5 @@ describe('ModuleOverviewScreen', () => {
     expect(screen.getByTestId('case-card-case-bls')).toBeInTheDocument();
     expect(screen.queryByTestId('case-card-draft-case-observaties')).not.toBeInTheDocument();
     expect(screen.queryByTestId('pagination-next')).not.toBeInTheDocument();
-  });
-
-  it('switches shortcut banner to Verder met Hervatten when a completed case is actively being replayed', async () => {
-    window.localStorage.setItem('umcg_last_opened_case_mod-kraam', 'case-pph');
-    window.localStorage.setItem(
-      'umcg_case_replay_mod-kraam_case-pph',
-      JSON.stringify({ currentQuestionId: 'pph-bleeding', stepNumber: 2 }),
-    );
-    mockedGetModule.mockResolvedValueOnce({
-      uuid: 'mod-kraam',
-      department_uuid: 'dep-1',
-      title: 'Inwerken kraamafdeling',
-      description: null,
-      estimated_study_time: 30,
-      certificate_enabled: true,
-    });
-    mockedListModuleCases.mockResolvedValueOnce([
-      makeCase({
-        uuid: 'case-pph',
-        name: 'Haemorrhagia postpartum',
-        progress: {
-          user_uuid: 'u-1',
-          case_uuid: 'case-pph',
-          status: 'COMPLETED',
-          current_question_uuid: null,
-          started_at: '2026-12-05T10:00:00Z',
-          completed_at: '2026-12-05T10:15:00Z',
-          deadline: null,
-        },
-      }),
-    ]);
-
-    renderOverview();
-
-    expect(await screen.findByTestId('resume-banner')).toHaveTextContent(
-      'Verder met: Haemorrhagia postpartum',
-    );
-    expect(screen.getByTestId('resume-banner-button')).toHaveTextContent('Hervatten');
-    expect(screen.getByTestId('case-action-case-pph')).toHaveTextContent('Hervatten');
   });
 });
