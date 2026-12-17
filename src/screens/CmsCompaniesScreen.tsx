@@ -1,58 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { CmsCompanyCard } from '../components/CmsCompanyCard';
 import { useAuth } from '../context/AuthContext';
+import { useAsyncResource } from '../hooks/useAsyncResource';
 import { CmsCompanyDto, getCmsCompanies } from '../services/cmsCompaniesService';
 import { filterCmsCompanies } from '../utils/cmsCompanies';
 import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 
-type LoadState = 'loading' | 'ready' | 'error';
+const EMPTY_COMPANIES: CmsCompanyDto[] = [];
 
 // General-admin organizations overview screen at /cms/companies mirroring Figma Accounts card style (spec 26)
 export function CmsCompaniesScreen() {
   const { user } = useAuth();
   const navigate = useNavigate();
-
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [companies, setCompanies] = useState<CmsCompanyDto[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [retryTick, setRetryTick] = useState(0);
 
-  // Fetch all organizations on mount and retry with race-safe cancellation
-  useEffect(() => {
-    let cancelled = false;
-    setLoadState('loading');
-
-    async function loadCompanies() {
-      try {
-        const fetched = await getCmsCompanies();
-        if (cancelled) {
-          return;
-        }
-        setCompanies(fetched);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) {
-          return;
-        }
-        setLoadState('error');
-      }
-    }
-
-    void loadCompanies();
-    return () => {
-      cancelled = true;
-    };
-  }, [retryTick]);
+  const fetchCompanies = useCallback(() => getCmsCompanies(), []);
+  const {
+    data: companies,
+    isLoading,
+    error,
+    retry,
+  } = useAsyncResource(fetchCompanies, EMPTY_COMPANIES);
 
   const visibleCompanies = useMemo(
     () => filterCmsCompanies(companies, searchQuery),
     [companies, searchQuery],
   );
-
-  const companiesNavProps = getCmsCompaniesNavProps(user, navigate);
 
   const header = (
     <AppHeader
@@ -62,12 +38,12 @@ export function CmsCompaniesScreen() {
       onLogoClick={() => navigate('/cms')}
       onModuleClick={() => navigate('/cms/modules')}
       onAccountsClick={() => navigate('/cms/users')}
-      {...companiesNavProps}
+      {...getCmsCompaniesNavProps(user, navigate)}
       onSettingsClick={() => navigate('/leesinstellingen')}
     />
   );
 
-  if (loadState === 'loading') {
+  if (isLoading) {
     return (
       <div className="modules-shell">
         {header}
@@ -84,7 +60,7 @@ export function CmsCompaniesScreen() {
     );
   }
 
-  if (loadState === 'error') {
+  if (error) {
     return (
       <div className="modules-shell">
         {header}
@@ -98,7 +74,7 @@ export function CmsCompaniesScreen() {
               type="button"
               data-testid="companies-retry-button"
               className="modules-action-button modules-action-button--primary"
-              onClick={() => setRetryTick((tick) => tick + 1)}
+              onClick={retry}
             >
               Opnieuw proberen
             </button>

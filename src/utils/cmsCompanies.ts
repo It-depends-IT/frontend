@@ -111,3 +111,16 @@ export function findCompanyReminderSetting(
 export function formatReminderSendHour(hour: number): string {
   return `Vanaf ${hour}:00 uur (Nederlandse tijd)`;
 }
+
+// Allow only http(s) or root-relative image URLs before rendering branding logos (spec 27)
+export function isSafeImageUrl(value?: string | null): boolean {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed.length === 0) {
+    return false;
+  }
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+  );
+}

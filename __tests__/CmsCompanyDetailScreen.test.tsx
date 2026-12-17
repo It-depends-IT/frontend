@@ -197,9 +197,15 @@ describe('CmsCompanyDetailScreen', () => {
       '/cms/users?company=comp-1&department=dep-1',
     );
 
+    // Inactive tabs do not fetch eagerly on initial mount
+    expect(mockedGetCmsUsers).not.toHaveBeenCalled();
+    expect(mockedGetCmsCompanyRoles).not.toHaveBeenCalled();
+    expect(mockedGetCmsCompanyBrandings).not.toHaveBeenCalled();
+    expect(mockedGetCmsCourseReminderSettings).not.toHaveBeenCalled();
+
     // Tab 2: Accounts (reusing CmsUserCard)
     await user.click(screen.getByTestId('company-tab-accounts'));
-    expect(screen.getByTestId('company-accounts-counts')).toHaveTextContent('Totaal: 1');
+    expect(await screen.findByTestId('company-accounts-counts')).toHaveTextContent('Totaal: 1');
     expect(screen.getByTestId('account-card-user-1')).toBeInTheDocument();
     expect(screen.getByTestId('company-all-accounts-link')).toHaveAttribute(
       'href',
@@ -208,19 +214,25 @@ describe('CmsCompanyDetailScreen', () => {
 
     // Tab 3: Rollen (reusing CmsRolesList)
     await user.click(screen.getByTestId('company-tab-rollen'));
-    expect(screen.getByTestId('company-roles-card-role-1')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-roles-card-role-1')).toBeInTheDocument();
     expect(screen.getByText('Standaardrol bij registratie')).toBeInTheDocument();
     expect(screen.getByText('Modules (Alleen lezen)')).toBeInTheDocument();
 
     // Tab 4: Huisstijl & herinneringen (client-side filtered)
     await user.click(screen.getByTestId('company-tab-instellingen'));
-    expect(screen.getByAltText('Logo van UMCG')).toHaveAttribute(
+    expect(await screen.findByAltText('Logo van UMCG')).toHaveAttribute(
       'src',
       'https://cdn.example.test/umcg.png',
     );
     expect(screen.getByText('#b54708')).toBeInTheDocument();
     expect(screen.getByText('Ingeschakeld')).toBeInTheDocument();
     expect(screen.getByText('Vanaf 9:00 uur (Nederlandse tijd)')).toBeInTheDocument();
+
+    // Revisiting Afdelingen uses cached data without re-fetching
+    await user.click(screen.getByTestId('company-tab-afdelingen'));
+    expect(screen.getByTestId('company-department-card-dep-1')).toBeInTheDocument();
+    expect(mockedGetDepartments).toHaveBeenCalledTimes(1);
+    expect(mockedGetCmsUsers).toHaveBeenCalledTimes(1);
   });
 
   it('omits Terug naar organisaties for company_admin and hides unpermitted tabs for granular users', async () => {
@@ -324,7 +336,7 @@ describe('CmsCompanyDetailScreen', () => {
     });
 
     await user.click(screen.getByTestId('company-tab-rollen'));
-    expect(screen.getByTestId('company-roles-card-role-ca')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-roles-card-role-ca')).toBeInTheDocument();
     expect(screen.queryByTestId('company-roles-card-role-ga')).not.toBeInTheDocument();
   });
 });

@@ -1,27 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { CmsUserCard } from '../components/CmsUserCard';
 import { useAuth } from '../context/AuthContext';
-import {
-  hasDepartmentsReadAccess,
-  hasUserDepartmentsReadAccess,
-  isGeneralAdmin,
-} from '../services/authService';
-import { CmsCompanyDto, getCmsCompanies } from '../services/cmsCompaniesService';
-import {
-  CmsUserDepartmentDto,
-  CmsUserDto,
-  getCmsUserDepartments,
-  getCmsUsers,
-} from '../services/cmsUsersService';
-import {
-  CmsDepartmentDto,
-  getDepartmentDisplayName,
-  getDepartments,
-  isForbiddenError,
-} from '../services/moduleService';
+import { useCmsUsersData } from '../hooks/useCmsUsersData';
+import { isGeneralAdmin } from '../services/authService';
+import { getDepartmentDisplayName } from '../services/moduleService';
 import { getCompanyDisplayName } from '../utils/cmsCompanies';
 import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import {
@@ -32,117 +17,27 @@ import {
   parseAccountStatusTabParam,
 } from '../utils/cmsUsers';
 
-type LoadState = 'loading' | 'ready' | 'error';
-
-// CMS accounts overview screen at /cms/users matching Figma 489:4073 and 493:5035 (spec 24)
+// CMS Accounts overview screen matching Figma 489:4073 (Actief) and 493:5035 (Inactief) (spec 24)
 export function CmsUsersScreen() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [isRefetching, setIsRefetching] = useState(false);
-  const [users, setUsers] = useState<CmsUserDto[]>([]);
-  const [memberships, setMemberships] = useState<CmsUserDepartmentDto[]>([]);
-  const [departments, setDepartments] = useState<CmsDepartmentDto[]>([]);
-  const [companies, setCompanies] = useState<CmsCompanyDto[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [retryTick, setRetryTick] = useState(0);
 
   const canListCompanies = isGeneralAdmin(user);
-  const canReadDepartments = hasDepartmentsReadAccess(user);
-  const canReadUserDepartments = hasUserDepartmentsReadAccess(user);
-
   const statusTab = parseAccountStatusTabParam(searchParams.get('status'));
   const selectedCompanyUuid = canListCompanies ? (searchParams.get('company')?.trim() ?? '') : '';
   const selectedDepartmentUuid = searchParams.get('department')?.trim() ?? '';
 
-  // Load optional filter and card metadata once per role without failing the screen on 403
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadMetadata() {
-      const [fetchedMemberships, fetchedDepartments, fetchedCompanies] = await Promise.all([
-        canReadUserDepartments
-          ? getCmsUserDepartments().catch((err) => {
-              if (isForbiddenError(err)) {
-                return [];
-              }
-              return [];
-            })
-          : Promise.resolve([]),
-        canReadDepartments
-          ? getDepartments().catch((err) => {
-              if (isForbiddenError(err)) {
-                return [];
-              }
-              return [];
-            })
-          : Promise.resolve([]),
-        canListCompanies
-          ? getCmsCompanies().catch((err) => {
-              if (isForbiddenError(err)) {
-                return [];
-              }
-              return [];
-            })
-          : Promise.resolve([]),
-      ]);
-
-      if (cancelled) {
-        return;
-      }
-      setMemberships(fetchedMemberships);
-      setDepartments(fetchedDepartments);
-      setCompanies(fetchedCompanies);
-    }
-
-    void loadMetadata();
-    return () => {
-      cancelled = true;
-    };
-  }, [canListCompanies, canReadDepartments, canReadUserDepartments]);
-
-  // Fetch accounts whenever server filters or manual retry change with race-safe cancellation
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadUsers() {
-      if (loadState === 'ready') {
-        setIsRefetching(true);
-      } else {
-        setLoadState('loading');
-      }
-
-      try {
-        const fetchedUsers = await getCmsUsers({
-          companyUuid: selectedCompanyUuid || undefined,
-          departmentUuid: selectedDepartmentUuid || undefined,
-        });
-        if (cancelled) {
-          return;
-        }
-        setUsers(fetchedUsers);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) {
-          return;
-        }
-        setLoadState('error');
-      } finally {
-        if (!cancelled) {
-          setIsRefetching(false);
-        }
-      }
-    }
-
-    void loadUsers();
-    return () => {
-      cancelled = true;
-    };
-    // Intentionally exclude loadState so setting it inside loadUsers does not re-trigger the fetch
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCompanyUuid, selectedDepartmentUuid, retryTick]);
+  const {
+    loadState,
+    isRefetching,
+    users,
+    memberships,
+    departments,
+    companies,
+    retry,
+  } = useCmsUsersData(user, selectedCompanyUuid, selectedDepartmentUuid);
 
   // Build updated URL search params in place without pushing redundant history entries
   function updateFilterParams(updates: {
@@ -179,31 +74,7 @@ export function CmsUsersScreen() {
     setSearchParams(next, { replace: true });
   }
 
-  // Clear an incompatible department selection when switching organizations (spec 24)
-  function handleCompanyChange(nextCompanyUuid: string) {
-    let nextDepartmentUuid = selectedDepartmentUuid;
-    if (nextCompanyUuid && selectedDepartmentUuid) {
-      const matchesCompany = departments.some(
-        (dept) => dept.uuid === selectedDepartmentUuid && dept.company_uuid === nextCompanyUuid,
-      );
-      if (!matchesCompany) {
-        nextDepartmentUuid = '';
-      }
-    }
-    updateFilterParams({ company: nextCompanyUuid, department: nextDepartmentUuid });
-  }
-
-  // Reset search input and dropdown filters while keeping the page calm and still
-  function handleResetFilters() {
-    setSearchQuery('');
-    updateFilterParams({ status: 'active', company: '', department: '' });
-  }
-
-  const departmentNamesByUser = useMemo(
-    () => groupDepartmentNamesByUser(memberships),
-    [memberships],
-  );
-
+  // Narrow department dropdown choices to the selected company when filtering by organization
   const availableDepartments = useMemo(() => {
     if (!selectedCompanyUuid) {
       return departments;
@@ -211,11 +82,31 @@ export function CmsUsersScreen() {
     return departments.filter((dept) => dept.company_uuid === selectedCompanyUuid);
   }, [departments, selectedCompanyUuid]);
 
-  const showCompanyOnCards = useMemo(
-    () => canListCompanies && hasMultipleCompanies(users),
-    [canListCompanies, users],
-  );
+  // Reset department filter when switching to a company that does not own the selected department
+  function handleCompanyChange(nextCompanyUuid: string) {
+    const departmentStillValid =
+      !selectedDepartmentUuid ||
+      !nextCompanyUuid ||
+      departments.some(
+        (dept) => dept.uuid === selectedDepartmentUuid && dept.company_uuid === nextCompanyUuid,
+      );
 
+    updateFilterParams({
+      company: nextCompanyUuid,
+      department: departmentStillValid ? selectedDepartmentUuid : '',
+    });
+  }
+
+  function handleResetFilters() {
+    setSearchQuery('');
+    setSearchParams(new URLSearchParams(), { replace: true });
+  }
+
+  const departmentNamesByUser = useMemo(
+    () => groupDepartmentNamesByUser(memberships),
+    [memberships],
+  );
+  const showCompanyOnCards = useMemo(() => hasMultipleCompanies(users), [users]);
   const visibleUsers = useMemo(
     () =>
       filterCmsUsers(users, statusTab, searchQuery, departmentNamesByUser, showCompanyOnCards),
@@ -224,6 +115,7 @@ export function CmsUsersScreen() {
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
+    statusTab === 'inactive' ||
     selectedCompanyUuid.length > 0 ||
     selectedDepartmentUuid.length > 0;
 
@@ -271,7 +163,7 @@ export function CmsUsersScreen() {
               type="button"
               data-testid="accounts-retry-button"
               className="modules-action-button modules-action-button--primary"
-              onClick={() => setRetryTick((tick) => tick + 1)}
+              onClick={retry}
             >
               Opnieuw proberen
             </button>

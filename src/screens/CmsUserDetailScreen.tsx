@@ -1,223 +1,43 @@
-import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { CmsUserProgressSection } from '../components/CmsUserProgressSection';
 import { useAuth } from '../context/AuthContext';
-import {
-  canAccessCompany,
-  hasRolesReadAccess,
-  hasUserCaseProgressReadAccess,
-  hasUserDepartmentsReadAccess,
-} from '../services/authService';
-import { isNotFoundError } from '../services/cmsCasesService';
-import { CmsRoleDto, getCmsUserRoles } from '../services/cmsRolesService';
-import {
-  CmsUserDto,
-  getCmsUserById,
-  getCmsUserCaseProgress,
-  getCmsUserDepartments,
-} from '../services/cmsUsersService';
-import { getDepartmentDisplayName, isForbiddenError } from '../services/moduleService';
+import { useCmsUserDetail } from '../hooks/useCmsUserDetail';
+import { canAccessCompany } from '../services/authService';
 import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import {
   getUserDisplayName,
   getUserStatusLabel,
-  mapUserCaseProgressToSummary,
   parseProgressFilterParam,
   USER_PROGRESS_FILTER_OPTIONS,
-  UserCaseProgressSummaryItem,
   UserProgressFilter,
 } from '../utils/cmsUsers';
 
-type UserLoadState = 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error';
-
-// CMS account detail screen at /cms/users/:id matching Figma 219:2606 with optional Roles section (spec 25)
+// CMS Account View screen matching Figma 219:2606 open profile header and color-coded case progress (spec 25)
 export function CmsUserDetailScreen() {
-  const { id: userId } = useParams<{ id: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { id } = useParams<{ id: string }>();
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
-
-  const [loadState, setLoadState] = useState<UserLoadState>('loading');
-  const [account, setAccount] = useState<CmsUserDto | null>(null);
-  const [userRetryTick, setUserRetryTick] = useState(0);
-
-  const [departmentNames, setDepartmentNames] = useState<string[] | null>(null);
-
-  const [progressItems, setProgressItems] = useState<UserCaseProgressSummaryItem[]>([]);
-  const [progressLoading, setProgressLoading] = useState(false);
-  const [progressError, setProgressError] = useState<string | null>(null);
-  const [progressRetryTick, setProgressRetryTick] = useState(0);
-
-  const [roles, setRoles] = useState<CmsRoleDto[] | null>(null);
-
-  const canReadDepartments = hasUserDepartmentsReadAccess(currentUser);
-  const canReadProgress = hasUserCaseProgressReadAccess(currentUser);
-  const canReadRoles = hasRolesReadAccess(currentUser);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const activeProgressFilter = parseProgressFilterParam(searchParams.get('progress'));
+  const {
+    canReadProgress,
+    loadState,
+    account,
+    departmentNames,
+    roles,
+    retryAccount,
+    progress,
+  } = useCmsUserDetail(id, currentUser);
 
-  // Load core account details with race-safe cancellation and dedicated 404/403 states
-  useEffect(() => {
-    if (!userId) {
-      setLoadState('not_found');
-      setAccount(null);
-      return;
-    }
-
-    let cancelled = false;
-    setLoadState('loading');
-
-    async function loadUser() {
-      try {
-        const fetchedUser = await getCmsUserById(userId ?? '');
-        if (cancelled) {
-          return;
-        }
-        setAccount(fetchedUser);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setAccount(null);
-        if (isNotFoundError(err)) {
-          setLoadState('not_found');
-          return;
-        }
-        if (isForbiddenError(err)) {
-          setLoadState('forbidden');
-          return;
-        }
-        setLoadState('error');
-      }
-    }
-
-    void loadUser();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, userRetryTick]);
-
-  // Load department names for the profile header; omit gracefully when user lacks access or API returns 403
-  useEffect(() => {
-    if (!account || !canReadDepartments) {
-      setDepartmentNames(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    async function loadDepartments() {
-      try {
-        const memberships = await getCmsUserDepartments(account?.uuid);
-        if (cancelled) {
-          return;
-        }
-        const uniqueNames = Array.from(
-          new Set(
-            memberships
-              .map((item) =>
-                item.department ? getDepartmentDisplayName(item.department) : null,
-              )
-              .filter((name): name is string => Boolean(name)),
-          ),
-        );
-        setDepartmentNames(uniqueNames);
-      } catch {
-        if (!cancelled) {
-          setDepartmentNames(null);
-        }
-      }
-    }
-
-    void loadDepartments();
-    return () => {
-      cancelled = true;
-    };
-  }, [account, canReadDepartments]);
-
-  // Load nurse case progress independently and strip question/answer fields at the mapping boundary (spec 25)
-  useEffect(() => {
-    if (!account || !canReadProgress) {
-      setProgressItems([]);
-      setProgressLoading(false);
-      setProgressError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setProgressLoading(true);
-    setProgressError(null);
-
-    async function loadProgress() {
-      try {
-        const rawProgress = await getCmsUserCaseProgress(account?.uuid ?? '');
-        if (cancelled) {
-          return;
-        }
-        setProgressItems(rawProgress.map(mapUserCaseProgressToSummary));
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setProgressError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om de casusvoortgang van dit account te bekijken.'
-            : 'De casusvoortgang kan niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setProgressLoading(false);
-        }
-      }
-    }
-
-    void loadProgress();
-    return () => {
-      cancelled = true;
-    };
-  }, [account, canReadProgress, progressRetryTick]);
-
-  // Load assigned roles for the compact Rol header line; omit gracefully on 403 or error (spec 25)
-  useEffect(() => {
-    if (!account || !canReadRoles) {
-      setRoles(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    async function loadRoles() {
-      try {
-        const fetchedRoles = await getCmsUserRoles(
-          account?.company_uuid ?? '',
-          account?.uuid ?? '',
-        );
-        if (cancelled) {
-          return;
-        }
-        setRoles(fetchedRoles);
-      } catch {
-        if (!cancelled) {
-          setRoles(null);
-        }
-      }
-    }
-
-    void loadRoles();
-    return () => {
-      cancelled = true;
-    };
-  }, [account, canReadRoles]);
-
-  // Sync the active Figma progress filter with ?progress= without pushing history entries
+  // Sync the active progress filter with ?progress= without pushing extra history entries
   function handleProgressFilterChange(nextFilter: UserProgressFilter) {
     const next = new URLSearchParams(searchParams);
-    const option = USER_PROGRESS_FILTER_OPTIONS.find((item) => item.key === nextFilter);
-    if (option?.queryValue) {
-      next.set('progress', option.queryValue);
+    const matchingOption = USER_PROGRESS_FILTER_OPTIONS.find((opt) => opt.key === nextFilter);
+    if (matchingOption?.queryValue) {
+      next.set('progress', matchingOption.queryValue);
     } else {
       next.delete('progress');
     }
@@ -225,12 +45,10 @@ export function CmsUserDetailScreen() {
   }
 
   const displayName = account ? getUserDisplayName(account) : null;
-  const headerTitle = displayName ? `Account - ${displayName}` : 'Account';
-
   const header = (
     <AppHeader
       variant="cms"
-      title={headerTitle}
+      title={displayName ? `Account - ${displayName}` : 'Account'}
       activeSection="accounts"
       onLogoClick={() => navigate('/cms')}
       onModuleClick={() => navigate('/cms/modules')}
@@ -285,7 +103,7 @@ export function CmsUserDetailScreen() {
               type="button"
               data-testid="account-retry-button"
               className="modules-action-button modules-action-button--primary"
-              onClick={() => setUserRetryTick((tick) => tick + 1)}
+              onClick={retryAccount}
             >
               Opnieuw proberen
             </button>
@@ -297,12 +115,11 @@ export function CmsUserDetailScreen() {
 
   const companyName = account.company?.name?.trim() ?? null;
   const showCompanyLink = Boolean(companyName && canAccessCompany(currentUser, account.company_uuid));
-  const roleSummaryText =
-    roles !== null
-      ? roles.length > 0
-        ? roles.map((role) => role.name).join(', ')
-        : 'Verpleegkundige'
-      : null;
+
+  let roleSummaryText: string | null = null;
+  if (roles !== null) {
+    roleSummaryText = roles.length > 0 ? roles.map((role) => role.name).join(', ') : 'Verpleegkundige';
+  }
 
   return (
     <div className="modules-shell">
@@ -366,12 +183,12 @@ export function CmsUserDetailScreen() {
 
         {canReadProgress ? (
           <CmsUserProgressSection
-            items={progressItems}
+            items={progress.items}
             activeFilter={activeProgressFilter}
-            isLoading={progressLoading}
-            errorMessage={progressError}
+            isLoading={progress.isLoading}
+            errorMessage={progress.error}
             onFilterChange={handleProgressFilterChange}
-            onRetry={() => setProgressRetryTick((tick) => tick + 1)}
+            onRetry={progress.retry}
           />
         ) : null}
       </main>

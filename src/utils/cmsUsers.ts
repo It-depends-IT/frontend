@@ -95,7 +95,40 @@ export function hasMultipleCompanies(users: Pick<CmsUserDto, 'company_uuid'>[]):
   return uniqueIds.size > 1;
 }
 
-// Filter accounts client-side by Actief/Inactief pill and search query across name, email, department, and optional company (spec 24)
+// Match a single account against a normalized lowercase query across name, email, department, and optional company
+export function matchesCmsUserQuery(
+  account: CmsUserDto,
+  normalizedQuery: string,
+  departmentNamesByUser: Map<string, string[]>,
+  includeCompanyName: boolean,
+): boolean {
+  if (normalizedQuery.length === 0) {
+    return true;
+  }
+
+  if (getUserDisplayName(account).toLowerCase().includes(normalizedQuery)) {
+    return true;
+  }
+  if (account.email.toLowerCase().includes(normalizedQuery)) {
+    return true;
+  }
+
+  const departments = departmentNamesByUser.get(account.uuid) ?? [];
+  if (departments.some((name) => name.toLowerCase().includes(normalizedQuery))) {
+    return true;
+  }
+
+  if (includeCompanyName) {
+    const companyName = account.company?.name?.trim().toLowerCase() ?? '';
+    if (companyName.includes(normalizedQuery)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Filter accounts client-side by Actief/Inactief pill and search query (spec 24)
 export function filterCmsUsers(
   users: CmsUserDto[],
   statusTab: AccountStatusTab,
@@ -113,32 +146,23 @@ export function filterCmsUsers(
     if (statusTab === 'inactive' && inActiveTab) {
       return false;
     }
-    if (normalizedQuery.length === 0) {
-      return true;
-    }
-
-    const displayName = getUserDisplayName(account).toLowerCase();
-    if (displayName.includes(normalizedQuery)) {
-      return true;
-    }
-    if (account.email.toLowerCase().includes(normalizedQuery)) {
-      return true;
-    }
-
-    const departments = departmentNamesByUser.get(account.uuid) ?? [];
-    if (departments.some((name) => name.toLowerCase().includes(normalizedQuery))) {
-      return true;
-    }
-
-    if (includeCompanyName) {
-      const companyName = account.company?.name?.trim().toLowerCase() ?? '';
-      if (companyName.includes(normalizedQuery)) {
-        return true;
-      }
-    }
-
-    return false;
+    return matchesCmsUserQuery(account, normalizedQuery, departmentNamesByUser, includeCompanyName);
   });
+}
+
+// Filter accounts client-side by search query without status-tab filtering (spec 27)
+export function searchCmsUsers(
+  users: CmsUserDto[],
+  query: string,
+  departmentNamesByUser: Map<string, string[]>,
+): CmsUserDto[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length === 0) {
+    return users;
+  }
+  return users.filter((account) =>
+    matchesCmsUserQuery(account, normalizedQuery, departmentNamesByUser, false),
+  );
 }
 
 export type UserProgressFilter = 'all' | 'not_started' | 'in_progress' | 'completed';

@@ -156,7 +156,7 @@ describe('CmsUserDetailScreen', () => {
     ]);
   });
 
-  it('renders Figma open profile header, color-coded progress filters/cards without leaking answers, and optional Roles section', async () => {
+  it('renders Figma open profile header with compact Rol line and color-coded progress cards without leaking answers', async () => {
     const user = userEvent.setup();
     renderScreen();
 

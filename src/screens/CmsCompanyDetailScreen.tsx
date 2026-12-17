@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
@@ -7,44 +6,14 @@ import { CmsCompanyDepartmentsTab } from '../components/CmsCompanyDepartmentsTab
 import { CmsCompanySettingsTab } from '../components/CmsCompanySettingsTab';
 import { CmsRolesList } from '../components/CmsRolesList';
 import { useAuth } from '../context/AuthContext';
-import {
-  hasCompanyBrandingReadAccess,
-  hasCourseRemindersReadAccess,
-  hasDepartmentsReadAccess,
-  hasRolesReadAccess,
-  hasUserDepartmentsReadAccess,
-  hasUsersReadAccess,
-  isGeneralAdmin,
-} from '../services/authService';
-import { isNotFoundError } from '../services/cmsCasesService';
-import {
-  CmsCompanyBrandingDto,
-  CmsCompanyDto,
-  CmsCourseReminderSettingDto,
-  getCmsCompanyBrandings,
-  getCmsCompanyById,
-  getCmsCourseReminderSettings,
-} from '../services/cmsCompaniesService';
-import { CmsRoleDto, getCmsCompanyRoles } from '../services/cmsRolesService';
-import {
-  CmsUserDepartmentDto,
-  CmsUserDto,
-  getCmsUserDepartments,
-  getCmsUsers,
-} from '../services/cmsUsersService';
-import { CmsDepartmentDto, getDepartments, isForbiddenError } from '../services/moduleService';
+import { getAllowedCompanyTabs, useCmsCompanyDetail } from '../hooks/useCmsCompanyDetail';
 import {
   CompanyDetailTab,
-  findCompanyBranding,
-  findCompanyReminderSetting,
   getCompanyDisplayName,
   parseCompanyDetailTabParam,
 } from '../utils/cmsCompanies';
 import { formatDutchDate } from '../utils/cmsFormatting';
 import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
-import { groupDepartmentNamesByUser } from '../utils/cmsUsers';
-
-type CompanyLoadState = 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error';
 
 const TAB_LABELS: Record<CompanyDetailTab, string> = {
   afdelingen: 'Afdelingen',
@@ -53,339 +22,32 @@ const TAB_LABELS: Record<CompanyDetailTab, string> = {
   instellingen: 'Huisstijl & herinneringen',
 };
 
-// Multi-tenant CMS organization detail screen at /cms/companies/:id (spec 27)
+// Organization detail screen at /cms/companies/:id with permission-gated lazy tabs (spec 27)
 export function CmsCompanyDetailScreen() {
-  const { id: companyId } = useParams<{ id: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [loadState, setLoadState] = useState<CompanyLoadState>('loading');
-  const [company, setCompany] = useState<CmsCompanyDto | null>(null);
-  const [companyRetryTick, setCompanyRetryTick] = useState(0);
-
-  const [departments, setDepartments] = useState<CmsDepartmentDto[]>([]);
-  const [departmentsLoading, setDepartmentsLoading] = useState(false);
-  const [departmentsError, setDepartmentsError] = useState<string | null>(null);
-  const [departmentsRetryTick, setDepartmentsRetryTick] = useState(0);
-
-  const [users, setUsers] = useState<CmsUserDto[]>([]);
-  const [memberships, setMemberships] = useState<CmsUserDepartmentDto[]>([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [accountsError, setAccountsError] = useState<string | null>(null);
-  const [accountsRetryTick, setAccountsRetryTick] = useState(0);
-
-  const [roles, setRoles] = useState<CmsRoleDto[]>([]);
-  const [rolesLoading, setRolesLoading] = useState(false);
-  const [rolesError, setRolesError] = useState<string | null>(null);
-  const [rolesRetryTick, setRolesRetryTick] = useState(0);
-
-  const [branding, setBranding] = useState<CmsCompanyBrandingDto | null>(null);
-  const [brandingLoading, setBrandingLoading] = useState(false);
-  const [brandingError, setBrandingError] = useState<string | null>(null);
-  const [brandingRetryTick, setBrandingRetryTick] = useState(0);
-
-  const [reminderSetting, setReminderSetting] = useState<CmsCourseReminderSettingDto | null>(null);
-  const [remindersLoading, setRemindersLoading] = useState(false);
-  const [remindersError, setRemindersError] = useState<string | null>(null);
-  const [remindersRetryTick, setRemindersRetryTick] = useState(0);
-
-  const generalAdmin = isGeneralAdmin(user);
-  const canReadDepartments = hasDepartmentsReadAccess(user);
-  const canReadUsers = hasUsersReadAccess(user);
-  const canReadUserDepartments = hasUserDepartmentsReadAccess(user);
-  const canReadRoles = hasRolesReadAccess(user);
-  const canReadBranding = hasCompanyBrandingReadAccess(user);
-  const canReadReminders = hasCourseRemindersReadAccess(user);
-
-  const allowedTabs = useMemo<CompanyDetailTab[]>(() => {
-    const tabs: CompanyDetailTab[] = [];
-    if (canReadDepartments) {
-      tabs.push('afdelingen');
-    }
-    if (canReadUsers) {
-      tabs.push('accounts');
-    }
-    if (canReadRoles) {
-      tabs.push('rollen');
-    }
-    if (canReadBranding || canReadReminders) {
-      tabs.push('instellingen');
-    }
-    return tabs;
-  }, [canReadDepartments, canReadUsers, canReadRoles, canReadBranding, canReadReminders]);
-
+  const allowedTabs = getAllowedCompanyTabs(user);
   const requestedTab = parseCompanyDetailTabParam(searchParams.get('tab'));
   const activeTab: CompanyDetailTab | null =
     requestedTab && allowedTabs.includes(requestedTab) ? requestedTab : (allowedTabs[0] ?? null);
 
-  // Load core organization record with race-safe cancellation and dedicated 404/403 handling
-  useEffect(() => {
-    if (!companyId) {
-      setLoadState('not_found');
-      setCompany(null);
-      return;
-    }
-
-    let cancelled = false;
-    setLoadState('loading');
-
-    async function loadCompany() {
-      try {
-        const fetched = await getCmsCompanyById(companyId ?? '');
-        if (cancelled) {
-          return;
-        }
-        setCompany(fetched);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setCompany(null);
-        if (isNotFoundError(err)) {
-          setLoadState('not_found');
-          return;
-        }
-        if (isForbiddenError(err)) {
-          setLoadState('forbidden');
-          return;
-        }
-        setLoadState('error');
-      }
-    }
-
-    void loadCompany();
-    return () => {
-      cancelled = true;
-    };
-  }, [companyId, companyRetryTick]);
-
-  // Load company departments independently when permitted
-  useEffect(() => {
-    if (!company || !canReadDepartments) {
-      setDepartments([]);
-      setDepartmentsLoading(false);
-      setDepartmentsError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setDepartmentsLoading(true);
-    setDepartmentsError(null);
-
-    async function loadDepartments() {
-      try {
-        const fetched = await getDepartments(company?.uuid);
-        if (cancelled) {
-          return;
-        }
-        setDepartments(fetched);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setDepartmentsError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om afdelingen te bekijken.'
-            : 'De afdelingen kunnen niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setDepartmentsLoading(false);
-        }
-      }
-    }
-
-    void loadDepartments();
-    return () => {
-      cancelled = true;
-    };
-  }, [company, canReadDepartments, departmentsRetryTick]);
-
-  // Load company accounts and optional department memberships independently when permitted
-  useEffect(() => {
-    if (!company || !canReadUsers) {
-      setUsers([]);
-      setMemberships([]);
-      setAccountsLoading(false);
-      setAccountsError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setAccountsLoading(true);
-    setAccountsError(null);
-
-    async function loadAccounts() {
-      try {
-        const [fetchedUsers, fetchedMemberships] = await Promise.all([
-          getCmsUsers({ companyUuid: company?.uuid }),
-          canReadUserDepartments
-            ? getCmsUserDepartments().catch(() => [])
-            : Promise.resolve([]),
-        ]);
-        if (cancelled) {
-          return;
-        }
-        setUsers(fetchedUsers);
-        setMemberships(fetchedMemberships);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setAccountsError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om accounts te bekijken.'
-            : 'De accounts kunnen niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setAccountsLoading(false);
-        }
-      }
-    }
-
-    void loadAccounts();
-    return () => {
-      cancelled = true;
-    };
-  }, [company, canReadUsers, canReadUserDepartments, accountsRetryTick]);
-
-  // Load company roles independently when permitted
-  useEffect(() => {
-    if (!company || !canReadRoles) {
-      setRoles([]);
-      setRolesLoading(false);
-      setRolesError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setRolesLoading(true);
-    setRolesError(null);
-
-    async function loadRoles() {
-      try {
-        const fetched = await getCmsCompanyRoles(company?.uuid ?? '');
-        if (cancelled) {
-          return;
-        }
-        // Hide platform-level GENERAL_ADMIN role from non-general admins who cannot assign or manage it
-        const visibleRoles = generalAdmin
-          ? fetched
-          : fetched.filter((role) => role.type !== 'GENERAL_ADMIN');
-        setRoles(visibleRoles);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setRolesError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om rollen te bekijken.'
-            : 'De rollen kunnen niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setRolesLoading(false);
-        }
-      }
-    }
-
-    void loadRoles();
-    return () => {
-      cancelled = true;
-    };
-  }, [company, canReadRoles, generalAdmin, rolesRetryTick]);
-
-  // Load company branding independently and filter client-side by company_uuid (spec 27)
-  useEffect(() => {
-    if (!company || !canReadBranding) {
-      setBranding(null);
-      setBrandingLoading(false);
-      setBrandingError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setBrandingLoading(true);
-    setBrandingError(null);
-
-    async function loadBranding() {
-      try {
-        const allBrandings = await getCmsCompanyBrandings();
-        if (cancelled) {
-          return;
-        }
-        setBranding(findCompanyBranding(allBrandings, company?.uuid ?? ''));
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setBrandingError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om de huisstijl te bekijken.'
-            : 'De huisstijl kan niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setBrandingLoading(false);
-        }
-      }
-    }
-
-    void loadBranding();
-    return () => {
-      cancelled = true;
-    };
-  }, [company, canReadBranding, brandingRetryTick]);
-
-  // Load course reminder settings independently and filter client-side by company_uuid (spec 27)
-  useEffect(() => {
-    if (!company || !canReadReminders) {
-      setReminderSetting(null);
-      setRemindersLoading(false);
-      setRemindersError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setRemindersLoading(true);
-    setRemindersError(null);
-
-    async function loadReminders() {
-      try {
-        const allSettings = await getCmsCourseReminderSettings();
-        if (cancelled) {
-          return;
-        }
-        setReminderSetting(findCompanyReminderSetting(allSettings, company?.uuid ?? ''));
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setRemindersError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om herinneringen te bekijken.'
-            : 'De herinneringsinstellingen kunnen niet worden geladen.',
-        );
-      } finally {
-        if (!cancelled) {
-          setRemindersLoading(false);
-        }
-      }
-    }
-
-    void loadReminders();
-    return () => {
-      cancelled = true;
-    };
-  }, [company, canReadReminders, remindersRetryTick]);
-
-  const departmentNamesByUser = useMemo(
-    () => groupDepartmentNamesByUser(memberships),
-    [memberships],
-  );
+  const {
+    generalAdmin,
+    canReadUsers,
+    canReadBranding,
+    canReadReminders,
+    loadState,
+    company,
+    retryCompany,
+    departments,
+    accounts,
+    roles,
+    branding,
+    reminders,
+  } = useCmsCompanyDetail(id, user, activeTab);
 
   // Sync active tab with ?tab= without pushing extra history entries
   function handleTabChange(nextTab: CompanyDetailTab) {
@@ -395,12 +57,10 @@ export function CmsCompanyDetailScreen() {
   }
 
   const companyName = company ? getCompanyDisplayName(company) : null;
-  const headerTitle = companyName ? `Organisatie - ${companyName}` : 'Organisatie';
-
   const header = (
     <AppHeader
       variant="cms"
-      title={headerTitle}
+      title={companyName ? `Organisatie - ${companyName}` : 'Organisatie'}
       activeSection="companies"
       onLogoClick={() => navigate('/cms')}
       onModuleClick={() => navigate('/cms/modules')}
@@ -458,7 +118,7 @@ export function CmsCompanyDetailScreen() {
               type="button"
               data-testid="company-retry-button"
               className="modules-action-button modules-action-button--primary"
-              onClick={() => setCompanyRetryTick((tick) => tick + 1)}
+              onClick={retryCompany}
             >
               Opnieuw proberen
             </button>
@@ -532,9 +192,11 @@ export function CmsCompanyDetailScreen() {
                 return (
                   <button
                     key={tab}
+                    id={`company-tab-${tab}`}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    aria-controls={`company-tabpanel-${tab}`}
                     data-testid={`company-tab-${tab}`}
                     onClick={() => handleTabChange(tab)}
                     className={
@@ -547,36 +209,40 @@ export function CmsCompanyDetailScreen() {
               })}
             </div>
 
-            <div role="tabpanel" aria-label={TAB_LABELS[activeTab]}>
+            <div
+              id={`company-tabpanel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`company-tab-${activeTab}`}
+            >
               {activeTab === 'afdelingen' ? (
                 <CmsCompanyDepartmentsTab
                   companyId={company.uuid}
-                  departments={departments}
-                  isLoading={departmentsLoading}
-                  errorMessage={departmentsError}
+                  departments={departments.items}
+                  isLoading={departments.isLoading}
+                  errorMessage={departments.error}
                   canReadUsers={canReadUsers}
-                  onRetry={() => setDepartmentsRetryTick((tick) => tick + 1)}
+                  onRetry={departments.retry}
                 />
               ) : null}
 
               {activeTab === 'accounts' ? (
                 <CmsCompanyAccountsTab
                   companyId={company.uuid}
-                  users={users}
-                  departmentNamesByUser={departmentNamesByUser}
-                  isLoading={accountsLoading}
-                  errorMessage={accountsError}
-                  onRetry={() => setAccountsRetryTick((tick) => tick + 1)}
+                  users={accounts.users}
+                  departmentNamesByUser={accounts.departmentNamesByUser}
+                  isLoading={accounts.isLoading}
+                  errorMessage={accounts.error}
+                  onRetry={accounts.retry}
                 />
               ) : null}
 
               {activeTab === 'rollen' ? (
                 <CmsRolesList
-                  roles={roles}
-                  isLoading={rolesLoading}
-                  errorMessage={rolesError}
+                  roles={roles.items}
+                  isLoading={roles.isLoading}
+                  errorMessage={roles.error}
                   emptyMessage="Er zijn nog geen rollen gevonden voor deze organisatie."
-                  onRetry={() => setRolesRetryTick((tick) => tick + 1)}
+                  onRetry={roles.retry}
                   testIdPrefix="company-roles"
                 />
               ) : null}
@@ -585,15 +251,15 @@ export function CmsCompanyDetailScreen() {
                 <CmsCompanySettingsTab
                   companyName={companyName}
                   canReadBranding={canReadBranding}
-                  branding={branding}
-                  brandingLoading={brandingLoading}
-                  brandingError={brandingError}
-                  onRetryBranding={() => setBrandingRetryTick((tick) => tick + 1)}
+                  branding={branding.data}
+                  brandingLoading={branding.isLoading}
+                  brandingError={branding.error}
+                  onRetryBranding={branding.retry}
                   canReadReminders={canReadReminders}
-                  reminderSetting={reminderSetting}
-                  remindersLoading={remindersLoading}
-                  remindersError={remindersError}
-                  onRetryReminders={() => setRemindersRetryTick((tick) => tick + 1)}
+                  reminderSetting={reminders.data}
+                  remindersLoading={reminders.isLoading}
+                  remindersError={reminders.error}
+                  onRetryReminders={reminders.retry}
                 />
               ) : null}
             </div>

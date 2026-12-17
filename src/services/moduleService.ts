@@ -115,9 +115,14 @@ export function extractDepartmentsFromModules(modules: CmsModuleDto[]): CmsDepar
   return Array.from(byId.values());
 }
 
-// Detect HTTP 403 Forbidden errors so module forms can gracefully fall back when department listing is restricted (spec 22)
+// Detect HTTP 403 Forbidden errors so screens can gracefully fall back when a resource is restricted (spec 22, 25, 27)
 export function isForbiddenError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403;
+}
+
+// Detect HTTP 404 Not Found errors for detail screens (spec 25, 27)
+export function isNotFoundError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404;
 }
 
 // Map module form API errors into short, literal Dutch messages (spec 22)

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CmsUserDto } from '../services/cmsUsersService';
-import { countUsersByStatus, getUserDisplayName } from '../utils/cmsUsers';
+import { countUsersByStatus, searchCmsUsers } from '../utils/cmsUsers';
 import { CmsUserCard } from './CmsUserCard';
 
 type CmsCompanyAccountsTabProps = {
@@ -27,23 +27,10 @@ export function CmsCompanyAccountsTab({
 
   const counts = useMemo(() => countUsersByStatus(users), [users]);
 
-  const visibleUsers = useMemo(() => {
-    const normalized = searchQuery.trim().toLowerCase();
-    if (normalized.length === 0) {
-      return users;
-    }
-
-    return users.filter((account) => {
-      if (getUserDisplayName(account).toLowerCase().includes(normalized)) {
-        return true;
-      }
-      if (account.email.toLowerCase().includes(normalized)) {
-        return true;
-      }
-      const departments = departmentNamesByUser.get(account.uuid) ?? [];
-      return departments.some((name) => name.toLowerCase().includes(normalized));
-    });
-  }, [users, searchQuery, departmentNamesByUser]);
+  const visibleUsers = useMemo(
+    () => searchCmsUsers(users, searchQuery, departmentNamesByUser),
+    [users, searchQuery, departmentNamesByUser],
+  );
 
   if (isLoading) {
     return (

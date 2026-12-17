@@ -5449,14 +5449,6 @@ main[tabindex='-1']:focus {
   font-size: 14px;
 }
 
-.cms-section-heading {
-  margin: 0;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
 .cms-progress-section {
   display: flex;
   flex-direction: column;
@@ -5623,13 +5615,6 @@ main[tabindex='-1']:focus {
 
 .cms-progress-status--completed {
   color: #326330;
-}
-
-.cms-roles-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
 }
 
 .cms-role-card {

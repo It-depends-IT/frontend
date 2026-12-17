@@ -1,8 +1,10 @@
+import { ReactNode } from 'react';
+
 import {
   CmsCompanyBrandingDto,
   CmsCourseReminderSettingDto,
 } from '../services/cmsCompaniesService';
-import { formatReminderSendHour } from '../utils/cmsCompanies';
+import { formatReminderSendHour, isSafeImageUrl } from '../utils/cmsCompanies';
 
 type CmsCompanySettingsTabProps = {
   companyName: string;
@@ -18,6 +20,64 @@ type CmsCompanySettingsTabProps = {
   onRetryReminders: () => void;
 };
 
+type SettingsCardProps = {
+  title: string;
+  cardTestId: string;
+  loadingLabel: string;
+  errorTestId: string;
+  retryTestId: string;
+  emptyMessage: string;
+  isLoading: boolean;
+  error: string | null;
+  hasData: boolean;
+  onRetry: () => void;
+  children: ReactNode;
+};
+
+// Shared read-only card wrapper handling loading, error retry, and empty state consistently
+function SettingsCard({
+  title,
+  cardTestId,
+  loadingLabel,
+  errorTestId,
+  retryTestId,
+  emptyMessage,
+  isLoading,
+  error,
+  hasData,
+  onRetry,
+  children,
+}: SettingsCardProps) {
+  return (
+    <article className="cms-settings-card" data-testid={cardTestId}>
+      <h2 className="cms-entity-card-title">{title}</h2>
+
+      {isLoading ? (
+        <div className="cms-section-loading" role="status">
+          <div className="spinner" />
+          <span>{loadingLabel}</span>
+        </div>
+      ) : error ? (
+        <div className="modules-error" role="alert" data-testid={errorTestId}>
+          <p>{error}</p>
+          <button
+            type="button"
+            data-testid={retryTestId}
+            className="modules-action-button modules-action-button--primary"
+            onClick={onRetry}
+          >
+            Opnieuw proberen
+          </button>
+        </div>
+      ) : !hasData ? (
+        <p className="cms-entity-card-meta-muted">{emptyMessage}</p>
+      ) : (
+        children
+      )}
+    </article>
+  );
+}
+
 // Company View Huisstijl & herinneringen tab rendering up to two independent read-only cards (spec 27)
 export function CmsCompanySettingsTab({
   companyName,
@@ -32,44 +92,33 @@ export function CmsCompanySettingsTab({
   remindersError,
   onRetryReminders,
 }: CmsCompanySettingsTabProps) {
-  const logoUrl = branding?.logo_asset?.url?.trim() ?? '';
+  const rawLogoUrl = branding?.logo_asset?.url?.trim() ?? '';
+  const safeLogoUrl = isSafeImageUrl(rawLogoUrl) ? rawLogoUrl : '';
 
   return (
     <div className="cms-branding-grid">
       {canReadBranding ? (
-        <article className="cms-settings-card" data-testid="company-branding-card">
-          <h2 className="cms-entity-card-title">Huisstijl</h2>
-
-          {brandingLoading ? (
-            <div className="cms-section-loading" role="status">
-              <div className="spinner" />
-              <span>Huisstijl laden</span>
-            </div>
-          ) : brandingError ? (
-            <div className="modules-error" role="alert" data-testid="company-branding-error">
-              <p>{brandingError}</p>
-              <button
-                type="button"
-                data-testid="company-branding-retry-button"
-                className="modules-action-button modules-action-button--primary"
-                onClick={onRetryBranding}
-              >
-                Opnieuw proberen
-              </button>
-            </div>
-          ) : !branding ? (
-            <p className="cms-entity-card-meta-muted">
-              Er is nog geen eigen huisstijl ingesteld voor deze organisatie.
-            </p>
-          ) : (
+        <SettingsCard
+          title="Huisstijl"
+          cardTestId="company-branding-card"
+          loadingLabel="Huisstijl laden"
+          errorTestId="company-branding-error"
+          retryTestId="company-branding-retry-button"
+          emptyMessage="Er is nog geen eigen huisstijl ingesteld voor deze organisatie."
+          isLoading={brandingLoading}
+          error={brandingError}
+          hasData={Boolean(branding)}
+          onRetry={onRetryBranding}
+        >
+          {branding ? (
             <dl className="cms-settings-dl">
               <div className="cms-settings-row">
                 <dt>Logo</dt>
                 <dd>
-                  {logoUrl ? (
+                  {safeLogoUrl ? (
                     <span className="cms-branding-logo-frame">
                       <img
-                        src={logoUrl}
+                        src={safeLogoUrl}
                         alt={`Logo van ${companyName}`}
                         className="cms-branding-logo-img"
                       />
@@ -104,36 +153,24 @@ export function CmsCompanySettingsTab({
                 </dd>
               </div>
             </dl>
-          )}
-        </article>
+          ) : null}
+        </SettingsCard>
       ) : null}
 
       {canReadReminders ? (
-        <article className="cms-settings-card" data-testid="company-reminders-card">
-          <h2 className="cms-entity-card-title">Herinneringen</h2>
-
-          {remindersLoading ? (
-            <div className="cms-section-loading" role="status">
-              <div className="spinner" />
-              <span>Herinneringen laden</span>
-            </div>
-          ) : remindersError ? (
-            <div className="modules-error" role="alert" data-testid="company-reminders-error">
-              <p>{remindersError}</p>
-              <button
-                type="button"
-                data-testid="company-reminders-retry-button"
-                className="modules-action-button modules-action-button--primary"
-                onClick={onRetryReminders}
-              >
-                Opnieuw proberen
-              </button>
-            </div>
-          ) : !reminderSetting ? (
-            <p className="cms-entity-card-meta-muted">
-              Er zijn nog geen herinneringsinstellingen ingesteld voor deze organisatie.
-            </p>
-          ) : (
+        <SettingsCard
+          title="Herinneringen"
+          cardTestId="company-reminders-card"
+          loadingLabel="Herinneringen laden"
+          errorTestId="company-reminders-error"
+          retryTestId="company-reminders-retry-button"
+          emptyMessage="Er zijn nog geen herinneringsinstellingen ingesteld voor deze organisatie."
+          isLoading={remindersLoading}
+          error={remindersError}
+          hasData={Boolean(reminderSetting)}
+          onRetry={onRetryReminders}
+        >
+          {reminderSetting ? (
             <dl className="cms-settings-dl">
               <div className="cms-settings-row">
                 <dt>Status</dt>
@@ -166,8 +203,8 @@ export function CmsCompanySettingsTab({
                 <dd>{reminderSetting.max_reminders}</dd>
               </div>
             </dl>
-          )}
-        </article>
+          ) : null}
+        </SettingsCard>
       ) : null}
     </div>
   );

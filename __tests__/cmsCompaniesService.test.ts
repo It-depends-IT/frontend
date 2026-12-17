@@ -18,6 +18,7 @@ import {
   getCompanyDescriptionPreview,
   getCompanyDisplayName,
   getCompanyDomainLabel,
+  isSafeImageUrl,
   parseCompanyDetailTabParam,
 } from '../src/utils/cmsCompanies';
 import { getCmsCompaniesNavProps } from '../src/utils/cmsHeaderNav';
@@ -144,6 +145,11 @@ describe('cmsCompanies services, utils & header nav helper', () => {
     expect(findCompanyReminderSetting(reminders, 'comp-1')?.uuid).toBe('r1');
     expect(findCompanyReminderSetting(reminders, 'comp-2')).toBeNull();
     expect(formatReminderSendHour(9)).toBe('Vanaf 9:00 uur (Nederlandse tijd)');
+    expect(isSafeImageUrl('https://cdn.example.test/logo.png')).toBe(true);
+    expect(isSafeImageUrl('/assets/logo.png')).toBe(true);
+    expect(isSafeImageUrl('//evil.example/logo.png')).toBe(false);
+    expect(isSafeImageUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeImageUrl('data:image/svg+xml,<svg/>')).toBe(false);
     expect(parseCompanyDetailTabParam('instellingen')).toBe('instellingen');
     expect(parseCompanyDetailTabParam('unknown')).toBeNull();
 

@@ -53,7 +53,7 @@ Rules:
 
 ## Implementing
 
-- Do only what `task.md` lists. Do not invent extra work from the plan or spec.
+- Do only what `task.md` lists. Do not invent extra features or change planned behavior, though small local extractions (a private hook, sub-component, or shared helper) to avoid duplication or oversized files are allowed.
 - Follow numbered sections and items in order.
 - After each item is actually done, mark it `[x]` in `task.md`. Do not check an item ahead of the work.
 - Match the checkbox style already in that file (`- [x] `).
@@ -91,7 +91,11 @@ If a task would clearly break one of these (layout jump, silent data loss, surpr
 Run every remaining **Verify** item as written (commands, checks, confirmations). Also review your diff against:
 
 - **Code comments:** every new function and non-obvious logic block has a short, clear comment (see **Code comments**).
-- **React/TypeScript & `AGENTS.md` conventions:** layers stay separate, no duplicated endpoints/helpers/status logic/CSS across sibling files, no unused code or unsafe type casts, race-safe async `useEffect` fetches, no hidden side effects in pure helpers, and tests cover RBAC/403/404/empty/error states while cleaning up shared state (`localStorage`, mocks).
+- **React/TypeScript & `AGENTS.md` self-review** (run per spec if executing multiple specs):
+  - Check line counts of new/changed components (~150 lines soft check) and logic functions (~30–40 lines) and split if a file mixes unrelated jobs.
+  - Check for duplicated helpers/effects, dead branches, `eslint-disable` comments, stale comments, unsafe type casts, and unused CSS/exports.
+  - Check for unnecessary or eager API calls (e.g. fetching inactive tabs on mount) and layout shifts during async loading.
+  - Confirm layers stay separate, async `useEffect` fetches are race-safe, pure helpers have no hidden side effects, and tests cover RBAC/403/404/empty/error states while cleaning up shared state (`localStorage`, mocks).
 - **`AGENTS.md` required checks:** run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` if not already covered by `task.md`.
 
 Do not treat the skill as done until those items are checked off. If a check cannot be run here (for example it needs a browser), say so plainly and leave it unchecked with a one-line "how to check by hand".
