@@ -46,10 +46,18 @@ export async function getModuleById(moduleId: string): Promise<CmsModuleDto> {
   });
 }
 
-export async function getDepartments(): Promise<CmsDepartmentDto[]> {
-  const response = await apiRequest<CmsDepartmentDto[] | null>('/api/cms/company-departments', {
-    method: 'GET',
-  });
+// Fetch existing company departments, optionally scoped to one company UUID, normalizing null to [] (spec 22, 24, 27)
+export async function getDepartments(companyUuid?: string): Promise<CmsDepartmentDto[]> {
+  const trimmedCompanyId = companyUuid?.trim() ?? '';
+  const query = trimmedCompanyId
+    ? `?company_uuid=${encodeURIComponent(trimmedCompanyId)}`
+    : '';
+  const response = await apiRequest<CmsDepartmentDto[] | null>(
+    `/api/cms/company-departments${query}`,
+    {
+      method: 'GET',
+    },
+  );
   return Array.isArray(response) ? response : [];
 }
 

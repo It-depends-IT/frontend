@@ -16,6 +16,7 @@ import {
   mapCmsCasesError,
   updateCmsCase,
 } from '../services/cmsCasesService';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { useUnsavedFormGuard } from '../utils/useUnsavedFormGuard';
 import {
   CaseFormErrors,
@@ -377,6 +378,7 @@ export function CmsCaseFormScreen({ mode }: CmsCaseFormScreenProps) {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
       <main className="cms-form-page">

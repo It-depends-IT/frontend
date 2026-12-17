@@ -26,6 +26,7 @@ import {
 } from '../services/cmsCaseEditorService';
 import { isNotFoundError } from '../services/cmsCasesService';
 import { buildOrderedStepSequence } from '../utils/caseGraph';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import {
   clearStepDraft,
   loadCaseStepMetadata,
@@ -476,6 +477,7 @@ export function CmsCaseStepEditorScreen() {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
 

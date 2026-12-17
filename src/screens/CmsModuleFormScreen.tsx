@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { AppHeader } from '../components/AppHeader';
 import { CmsModuleForm } from '../components/CmsModuleForm';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { useAuth } from '../context/AuthContext';
 import { isNotFoundError } from '../services/cmsCasesService';
 import {
   CmsDepartmentDto,
@@ -17,6 +18,7 @@ import {
   mapModuleFormError,
   updateModule,
 } from '../services/moduleService';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { useUnsavedFormGuard } from '../utils/useUnsavedFormGuard';
 import {
   hasErrors,
@@ -94,6 +96,7 @@ async function loadDepartmentsWithFallback(): Promise<CmsDepartmentDto[]> {
 
 export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
   const { id: moduleId } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -313,6 +316,7 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
       <main className="cms-form-page">

@@ -37,6 +37,7 @@ import {
 } from '../utils/caseGraph';
 import { setCmsCaseLocalState } from '../utils/caseLocalStateStorage';
 import { CmsItemStatus } from '../utils/cmsCases';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { useIsDesktop } from '../utils/useMediaQuery';
 
 type LoadState = 'loading' | 'ready' | 'not_found' | 'error';
@@ -589,6 +590,7 @@ export function CmsCaseEditorScreen() {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
       <main className="cms-editor-page">{renderMainContent()}</main>

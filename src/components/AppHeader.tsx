@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import umcgLogo from '../assets/images/umcg-logo.png';
 import { useAuth } from '../context/AuthContext';
 
-export type CmsHeaderSection = 'module' | 'accounts';
+export type CmsHeaderSection = 'module' | 'accounts' | 'companies';
 
 type BaseAppHeaderProps = {
   title: string;
@@ -22,6 +22,8 @@ type CmsAppHeaderProps = BaseAppHeaderProps & {
   activeSection?: CmsHeaderSection;
   onModuleClick?: () => void;
   onAccountsClick?: () => void;
+  onCompaniesClick?: () => void;
+  companiesLabel?: string;
 };
 
 // Discriminated union ensures nurse-only and CMS-only props cannot be mixed (spec 13)
@@ -31,12 +33,21 @@ type CmsNavProps = {
   activeSection?: CmsHeaderSection;
   onModuleClick?: () => void;
   onAccountsClick?: () => void;
+  onCompaniesClick?: () => void;
+  companiesLabel?: string;
 };
 
-// Render CMS center navigation buttons in fixed order: Module then Accounts (spec 13)
-function CmsCenterNav({ activeSection, onModuleClick, onAccountsClick }: CmsNavProps) {
+// Render CMS center navigation buttons in fixed order: Modules, Accounts, and optional Organisaties (spec 13, 26)
+function CmsCenterNav({
+  activeSection,
+  onModuleClick,
+  onAccountsClick,
+  onCompaniesClick,
+  companiesLabel = 'Organisaties',
+}: CmsNavProps) {
   const isModuleActive = activeSection === 'module';
   const isAccountsActive = activeSection === 'accounts';
+  const isCompaniesActive = activeSection === 'companies';
 
   return (
     <nav className="app-header-center" aria-label="CMS navigatie">
@@ -62,6 +73,21 @@ function CmsCenterNav({ activeSection, onModuleClick, onAccountsClick }: CmsNavP
       >
         Accounts
       </button>
+      {onCompaniesClick ? (
+        <button
+          type="button"
+          data-testid="cms-companies-button"
+          aria-current={isCompaniesActive ? 'page' : undefined}
+          onClick={onCompaniesClick}
+          className={
+            isCompaniesActive
+              ? 'app-header-nav-button app-header-nav-button--active'
+              : 'app-header-nav-button'
+          }
+        >
+          {companiesLabel}
+        </button>
+      ) : null}
     </nav>
   );
 }
@@ -168,6 +194,8 @@ export function AppHeader(props: AppHeaderProps) {
           activeSection={props.activeSection}
           onModuleClick={props.onModuleClick}
           onAccountsClick={props.onAccountsClick}
+          onCompaniesClick={props.onCompaniesClick}
+          companiesLabel={props.companiesLabel}
         />
       ) : null}
 

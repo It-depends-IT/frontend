@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AppHeader } from '../components/AppHeader';
 import { ArrowSelector } from '../components/ArrowSelector';
 import { useAuth } from '../context/AuthContext';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import {
   computeDashboardCounts,
   DashboardResponse,
@@ -99,6 +100,7 @@ export function DashboardScreen() {
       onLogoClick={() => navigate('/cms')}
       onModuleClick={() => navigate('/cms/modules')}
       onAccountsClick={() => navigate('/cms/users')}
+      {...getCmsCompaniesNavProps(user, navigate)}
       onSettingsClick={() => navigate('/leesinstellingen')}
     />
   );

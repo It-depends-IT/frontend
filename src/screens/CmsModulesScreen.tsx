@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AppHeader } from '../components/AppHeader';
 import { DeleteModuleDialog } from '../components/DeleteModuleDialog';
 import { useAuth } from '../context/AuthContext';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { hasModuleWriteAccess } from '../services/authService';
 import {
   CmsModuleDto,
@@ -169,6 +170,7 @@ export function CmsModulesScreen() {
       onLogoClick={() => navigate('/cms')}
       onModuleClick={() => navigate('/cms/modules')}
       onAccountsClick={() => navigate('/cms/users')}
+      {...getCmsCompaniesNavProps(user, navigate)}
       onSettingsClick={() => navigate('/leesinstellingen')}
     />
   );

@@ -240,4 +240,32 @@ describe('AppHeader', () => {
       expect(logoutButton).toHaveTextContent('Uitloggen');
     });
   });
+
+  it('renders optional Organisaties button in fixed order with active state when onCompaniesClick is provided', async () => {
+    const onCompaniesClick = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <AppHeader
+          variant="cms"
+          title="Organisaties"
+          activeSection="companies"
+          onCompaniesClick={onCompaniesClick}
+          companiesLabel="Organisatie"
+        />
+      </MemoryRouter>,
+    );
+
+    const cmsNav = screen.getByRole('navigation', { name: 'CMS navigatie' });
+    const navButtons = Array.from(cmsNav.querySelectorAll('button')).map((btn) => btn.textContent);
+    expect(navButtons).toEqual(['Modules', 'Accounts', 'Organisatie']);
+
+    const companiesButton = screen.getByTestId('cms-companies-button');
+    expect(companiesButton).toHaveAttribute('aria-current', 'page');
+    expect(companiesButton).toHaveClass('app-header-nav-button--active');
+
+    await user.click(companiesButton);
+    expect(onCompaniesClick).toHaveBeenCalledTimes(1);
+  });
 });

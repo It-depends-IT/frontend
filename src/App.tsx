@@ -6,10 +6,13 @@ import { CasePracticeScreen } from './screens/CasePracticeScreen';
 import { CmsCaseEditorScreen } from './screens/CmsCaseEditorScreen';
 import { CmsCaseFormScreen } from './screens/CmsCaseFormScreen';
 import { CmsCaseStepEditorScreen } from './screens/CmsCaseStepEditorScreen';
+import { CmsCompaniesScreen } from './screens/CmsCompaniesScreen';
+import { CmsCompanyDetailScreen } from './screens/CmsCompanyDetailScreen';
 import { CmsModuleCasesScreen } from './screens/CmsModuleCasesScreen';
 import { CmsModuleFormScreen } from './screens/CmsModuleFormScreen';
 import { CmsModulesScreen } from './screens/CmsModulesScreen';
-import { CmsScreen } from './screens/CmsScreen';
+import { CmsUserDetailScreen } from './screens/CmsUserDetailScreen';
+import { CmsUsersScreen } from './screens/CmsUsersScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -19,11 +22,28 @@ import { RegisterScreen } from './screens/RegisterScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
 import {
+  AuthUser,
+  canAccessAnyCompanyView,
+  canAccessCompany,
   getDefaultRouteForUser,
   hasCaseWriteAccess,
   hasCmsAccess,
   hasModuleWriteAccess,
+  hasUsersReadAccess,
+  isGeneralAdmin,
 } from './services/authService';
+
+// Guard company detail route so non-general_admin users can only ever view their own company_uuid (spec 27)
+function GuardedCmsCompanyDetailRoute({ user }: { user: AuthUser | null }) {
+  const { id } = useParams<{ id: string }>();
+  if (!user || !canAccessAnyCompanyView(user)) {
+    return <Navigate to="/cms" replace />;
+  }
+  if (!id || !canAccessCompany(user, id)) {
+    return <Navigate to={`/cms/companies/${encodeURIComponent(user.company_uuid)}`} replace />;
+  }
+  return <CmsCompanyDetailScreen />;
+}
 
 // Guard case create/edit routes so CMS users without CASES write access redirect back to the module list (spec 22)
 function GuardedCmsCaseFormRoute({
@@ -56,6 +76,7 @@ function AppRoutes() {
   const canAccessCms = hasCmsAccess(user);
   const canWriteModules = hasModuleWriteAccess(user);
   const canWriteCases = hasCaseWriteAccess(user);
+  const canReadUsers = hasUsersReadAccess(user);
   const defaultRoute = getDefaultRouteForUser(user);
 
   // Guard CMS routes with shared auth, 2FA, CMS role, and optional write-permission checks
@@ -139,10 +160,28 @@ function AppRoutes() {
       />
       <Route path="/cms/modules/:id" element={requireCms(<CmsModuleCasesScreen />)} />
       <Route
-        path="/cms/users"
+        path="/cms/companies/:id"
+        element={requireCms(<GuardedCmsCompanyDetailRoute user={user} />)}
+      />
+      <Route
+        path="/cms/companies"
         element={requireCms(
-          user ? <CmsScreen user={user} displayName={displayName} section="accounts" /> : null,
+          isGeneralAdmin(user) ? (
+            <CmsCompaniesScreen />
+          ) : user && canAccessAnyCompanyView(user) ? (
+            <Navigate to={`/cms/companies/${encodeURIComponent(user.company_uuid)}`} replace />
+          ) : (
+            <Navigate to="/cms" replace />
+          ),
         )}
+      />
+      <Route
+        path="/cms/users/:id"
+        element={requireCms(<CmsUserDetailScreen />, canReadUsers, '/cms')}
+      />
+      <Route
+        path="/cms/users"
+        element={requireCms(<CmsUsersScreen />, canReadUsers, '/cms')}
       />
       <Route
         path="/menu"
