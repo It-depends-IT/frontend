@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
-import { CmsRolesList } from '../components/CmsRolesList';
 import { CmsUserProgressSection } from '../components/CmsUserProgressSection';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -51,10 +50,7 @@ export function CmsUserDetailScreen() {
   const [progressError, setProgressError] = useState<string | null>(null);
   const [progressRetryTick, setProgressRetryTick] = useState(0);
 
-  const [roles, setRoles] = useState<CmsRoleDto[]>([]);
-  const [rolesLoading, setRolesLoading] = useState(false);
-  const [rolesError, setRolesError] = useState<string | null>(null);
-  const [rolesRetryTick, setRolesRetryTick] = useState(0);
+  const [roles, setRoles] = useState<CmsRoleDto[] | null>(null);
 
   const canReadDepartments = hasUserDepartmentsReadAccess(currentUser);
   const canReadProgress = hasUserCaseProgressReadAccess(currentUser);
@@ -184,18 +180,14 @@ export function CmsUserDetailScreen() {
     };
   }, [account, canReadProgress, progressRetryTick]);
 
-  // Load optional assigned roles independently when the signed-in admin has ROLES read access (spec 25)
+  // Load assigned roles for the compact Rol header line; omit gracefully on 403 or error (spec 25)
   useEffect(() => {
     if (!account || !canReadRoles) {
-      setRoles([]);
-      setRolesLoading(false);
-      setRolesError(null);
+      setRoles(null);
       return;
     }
 
     let cancelled = false;
-    setRolesLoading(true);
-    setRolesError(null);
 
     async function loadRoles() {
       try {
@@ -207,18 +199,9 @@ export function CmsUserDetailScreen() {
           return;
         }
         setRoles(fetchedRoles);
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setRolesError(
-          isForbiddenError(err)
-            ? 'Je hebt geen rechten om de rollen van dit account te bekijken.'
-            : 'De rollen kunnen niet worden geladen.',
-        );
-      } finally {
+      } catch {
         if (!cancelled) {
-          setRolesLoading(false);
+          setRoles(null);
         }
       }
     }
@@ -227,7 +210,7 @@ export function CmsUserDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [account, canReadRoles, rolesRetryTick]);
+  }, [account, canReadRoles]);
 
   // Sync the active Figma progress filter with ?progress= without pushing history entries
   function handleProgressFilterChange(nextFilter: UserProgressFilter) {
@@ -314,6 +297,12 @@ export function CmsUserDetailScreen() {
 
   const companyName = account.company?.name?.trim() ?? null;
   const showCompanyLink = Boolean(companyName && canAccessCompany(currentUser, account.company_uuid));
+  const roleSummaryText =
+    roles !== null
+      ? roles.length > 0
+        ? roles.map((role) => role.name).join(', ')
+        : 'Verpleegkundige'
+      : null;
 
   return (
     <div className="modules-shell">
@@ -353,6 +342,13 @@ export function CmsUserDetailScreen() {
               <span>{getUserStatusLabel(account.status)}</span>
             </p>
 
+            {roleSummaryText !== null ? (
+              <p className="cms-profile-meta-line" data-testid="account-role-line">
+                <span>Rol: </span>
+                <span>{roleSummaryText}</span>
+              </p>
+            ) : null}
+
             {showCompanyLink && companyName ? (
               <p className="cms-profile-meta-line" data-testid="account-company-line">
                 <span>Organisatie: </span>
@@ -377,22 +373,6 @@ export function CmsUserDetailScreen() {
             onFilterChange={handleProgressFilterChange}
             onRetry={() => setProgressRetryTick((tick) => tick + 1)}
           />
-        ) : null}
-
-        {canReadRoles ? (
-          <section className="cms-roles-section" aria-labelledby="account-roles-heading">
-            <h2 id="account-roles-heading" className="cms-section-heading">
-              Rollen
-            </h2>
-            <CmsRolesList
-              roles={roles}
-              isLoading={rolesLoading}
-              errorMessage={rolesError}
-              emptyMessage="Dit account heeft geen beheerdersrollen (standaard verpleegkundige)."
-              onRetry={() => setRolesRetryTick((tick) => tick + 1)}
-              testIdPrefix="account-roles"
-            />
-          </section>
         ) : null}
       </main>
     </div>

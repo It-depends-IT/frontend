@@ -271,7 +271,11 @@ export function CmsCompanyDetailScreen() {
         if (cancelled) {
           return;
         }
-        setRoles(fetched);
+        // Hide platform-level GENERAL_ADMIN role from non-general admins who cannot assign or manage it
+        const visibleRoles = generalAdmin
+          ? fetched
+          : fetched.filter((role) => role.type !== 'GENERAL_ADMIN');
+        setRoles(visibleRoles);
       } catch (err) {
         if (cancelled) {
           return;
@@ -292,7 +296,7 @@ export function CmsCompanyDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [company, canReadRoles, rolesRetryTick]);
+  }, [company, canReadRoles, generalAdmin, rolesRetryTick]);
 
   // Load company branding independently and filter client-side by company_uuid (spec 27)
   useEffect(() => {

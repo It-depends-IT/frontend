@@ -188,9 +188,22 @@ describe('CmsUserDetailScreen', () => {
     expect(screen.getByTestId('progress-card-case-2')).toBeInTheDocument();
     expect(screen.queryByTestId('progress-card-case-1')).not.toBeInTheDocument();
 
-    // Roles section renders for admins with ROLES read access
-    expect(screen.getByTestId('account-roles-card-role-1')).toBeInTheDocument();
-    expect(screen.getByText('Modules (Bewerken)')).toBeInTheDocument();
+    // Compact Rol header line renders with no bottom Rollen card
+    expect(await screen.findByTestId('account-role-line')).toHaveTextContent(
+      'Rol: Inhoudsbeheerder',
+    );
+    expect(screen.queryByRole('heading', { name: 'Rollen' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('account-roles-card-role-1')).not.toBeInTheDocument();
+  });
+
+  it('shows compact Rol: Verpleegkundige in header when user has no CMS roles', async () => {
+    mockedGetCmsUserRoles.mockResolvedValue([]);
+    renderScreen();
+
+    expect(await screen.findByTestId('account-role-line')).toHaveTextContent(
+      'Rol: Verpleegkundige',
+    );
+    expect(screen.queryByRole('heading', { name: 'Rollen' })).not.toBeInTheDocument();
   });
 
   it('hides optional progress and roles sections when the user only has USERS: READ', async () => {

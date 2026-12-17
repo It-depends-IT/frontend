@@ -279,4 +279,52 @@ describe('CmsCompanyDetailScreen', () => {
     });
     expect(screen.getByTestId('company-detail-heading')).toHaveTextContent('UMCG');
   });
+
+  it('hides GENERAL_ADMIN role from company_admin on the Rollen tab', async () => {
+    const user = userEvent.setup();
+    mockedUseAuth.mockReturnValue({
+      user: makeAuthUser({ general_admin: false, company_admin: true }),
+      isLoading: false,
+      pendingChallengeToken: null,
+      signIn: vi.fn(),
+      verifyTwoFactor: vi.fn(),
+      cancelTwoFactor: vi.fn(),
+      registerAccount: vi.fn(),
+      signOut: vi.fn(),
+    });
+    mockedGetCmsCompanyRoles.mockResolvedValue([
+      {
+        uuid: 'role-ga',
+        company_uuid: null,
+        name: 'General Admin',
+        description: null,
+        type: 'GENERAL_ADMIN',
+        is_default: false,
+        permissions: null,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        uuid: 'role-ca',
+        company_uuid: null,
+        name: 'Organisatiebeheerder',
+        description: null,
+        type: 'COMPANY_ADMIN',
+        is_default: false,
+        permissions: null,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('company-tab-rollen')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId('company-tab-rollen'));
+    expect(screen.getByTestId('company-roles-card-role-ca')).toBeInTheDocument();
+    expect(screen.queryByTestId('company-roles-card-role-ga')).not.toBeInTheDocument();
+  });
 });
