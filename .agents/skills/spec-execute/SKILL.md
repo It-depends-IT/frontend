@@ -4,7 +4,7 @@ description: >-
   Implements remaining unchecked tasks from a colocated task.md. Marks items
   done as it goes. Does not commit. Use when the user says "spec-execute",
   @-mentions this skill, or asks to implement a task list.
-argument-hint: "path to a spec folder, e.g. specs/<id>"
+argument-hint: "path to a spec folder, e.g. specs/features/<id>"
 disable-model-invocation: true
 ---
 
@@ -28,7 +28,7 @@ If anything is unclear, ask instead of guessing.
 
 Write every question in this shape:
 
-1. **Number and title** in plain words, e.g. `1. Wat moet er gebeuren als je op een dag klikt?`
+1. **Number and title** in plain words, e.g. `1. Wat moet er gebeuren als je op een rij klikt?`
 2. **Why you ask**, one short sentence: what this decides in the app.
 3. **Options**, each on its own line, as `A`, `B`, `C` (max 3, or 4 if really needed). For each option write in plain words **what the user will see or what will happen** and, if useful, a tiny concrete example. Never use an option label alone.
 4. **Recommended:** name one option and give one short reason.
@@ -38,13 +38,13 @@ Rules:
 - One decision per question. Never combine two questions in one.
 - No jargon. If a technical word is unavoidable, explain it in half a sentence the first time.
 - Be literal and concrete. No "it depends", "maybe", idioms or hints. Say exactly what you mean.
-- Prefer an example from the app ("in de Week-weergave zie je dan ...") over abstract descriptions.
+- Prefer an example from the app ("in het Modules-overzicht zie je dan ...") over abstract descriptions.
 - I can answer with just a letter. Accept "ok" as the recommended option.
 - If I answer something unexpected, check back in one short sentence what you understood before continuing.
 
 ## When invoked
 
-1. Identify the spec (`@` mention, path, or `specs/<id>/task.md`). If none is clear, ask which spec to execute.
+1. Identify the spec (`@` mention, path, or `specs/features/<id>/task.md`). If none is clear, ask which spec to execute.
 2. Read `task.md`, `plan.md`, `spec.md`, `AGENTS.md` (including any design principles it lists, such as **ADHD & autism design principles**), and the code they depend on.
 3. If `task.md` is missing, or too vague to implement without guessing, stop. Tell the user to run **spec-plan** first. Do not implement.
 4. If every item is already checked, stop. Tell the user there is nothing left to execute.
@@ -59,18 +59,22 @@ Rules:
 - Match the checkbox style already in that file (`- [x] `).
 - If a remaining item would still force guessing (missing path, API, behavior), stop. Ask, or tell the user to run **spec-plan**. Do not improvise.
 - If a task contradicts `AGENTS.md` or the spec, ask before choosing a side.
-- Follow `AGENTS.md` code conventions while implementing: keep layers separate, keep functions and components focused on one job, reuse existing helpers/endpoints/types instead of duplicating them across sibling files, and avoid hidden side effects in pure helpers (such as reading storage inside per-item loops). If following `task.md` literally would introduce clear duplication or break `AGENTS.md` conventions, stop and ask.
+- Follow React & TypeScript best practices and `AGENTS.md` conventions while implementing:
+  - Keep layers separate (`screens`/`components`, `context`, `services`, `utils`, `styles`/`theme`), reuse existing helpers/endpoints/components/CSS instead of duplicating them, and leave out unused exports, dead branches, or speculative code.
+  - Keep components and functions focused on one job, flatten deep nesting with early returns, use focused prop/parameter types, and keep pure helpers free of hidden side effects (such as reading `localStorage` inside loops).
+  - Keep React state/effects and types clean: guard async `useEffect` fetches against unmount/stale-response races, derive values instead of duplicating them in `useState`, avoid unsafe type casts (`as`), and avoid unnecessary wrapper `<div>`/`<section>` elements.
+  - If following `task.md` literally would introduce clear duplication or break `AGENTS.md` conventions, stop and ask.
 - Edit existing files with targeted changes. Never regenerate a whole file.
-- Code should be clear and readable, but also make it easy to understand, it doesn't have to be super compact or optimized. For example, you could just have a variable with clear name, instead of having an entire function in a parameter. If one extra line is needed to make the code easier to understand, use that. Make the code as understandable as possible, even if it is a bit longer. If you are unsure, ask.
+- Code should be clear and readable, not overly compact or clever. For example, use a clearly named intermediate variable instead of cramming an entire function call into a parameter. If one extra line makes the code easier to understand, use it. If you are unsure, ask.
 
 ## Code comments
 
-Add comments to all code you write or change, so I can follow it later.
+Add concise comments to the code you write or change so it is easy to follow later (matching `AGENTS.md`):
 
-- One short comment above every new function or logical block saying **what it is for and why**, in plain words.
-- Comment non-obvious logic: date math, DST handling, week/ISO rules, sorting, edge cases, and anything that looks odd but is on purpose.
-- Where code exists because of a spec rule, name it, e.g. `// spec 002: only today rolls overdue tasks forward`.
-- Do not comment obvious lines (`i++`, simple assignments). Do not leave commented-out code.
+- One short comment above every new function and non-obvious logical block saying **what it is for and why**, in plain words.
+- Comment non-obvious logic: permission/RBAC checks, status mapping, sorting, fallback rules, edge cases, and anything that looks odd but is on purpose.
+- Where code exists because of a spec rule, name it, e.g. `// spec 22: editing a published case creates a new concept copy`.
+- Do not comment obvious lines (`i++`, simple assignments, self-explanatory JSX). Do not leave commented-out code.
 - Keep existing comments. If you change code a comment describes, update that comment.
 - Write comments in English (as in `AGENTS.md`). Keep each to one or two short lines.
 
@@ -86,9 +90,9 @@ If a task would clearly break one of these (layout jump, silent data loss, surpr
 
 Run every remaining **Verify** item as written (commands, checks, confirmations). Also review your diff against:
 
-- **Code comments:** every function you added or changed has a short, clear comment (see **Code comments**).
-- **`AGENTS.md` code conventions:** layers stay separate, no duplicated endpoints/helpers/status logic across sibling files, no unnecessary re-fetches or hidden side effects, and tests clean up any shared state (such as `localStorage` or mocks).
-- **`AGENTS.md` required checks:** run the repo's required verification commands (e.g. lint, typecheck, tests, build) if not already covered by `task.md`.
+- **Code comments:** every new function and non-obvious logic block has a short, clear comment (see **Code comments**).
+- **React/TypeScript & `AGENTS.md` conventions:** layers stay separate, no duplicated endpoints/helpers/status logic/CSS across sibling files, no unused code or unsafe type casts, race-safe async `useEffect` fetches, no hidden side effects in pure helpers, and tests cover RBAC/403/404/empty/error states while cleaning up shared state (`localStorage`, mocks).
+- **`AGENTS.md` required checks:** run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` if not already covered by `task.md`.
 
 Do not treat the skill as done until those items are checked off. If a check cannot be run here (for example it needs a browser), say so plainly and leave it unchecked with a one-line "how to check by hand".
 

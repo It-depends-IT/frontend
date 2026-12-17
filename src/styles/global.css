@@ -4620,3 +4620,713 @@ input {
   color: var(--color-brand-primary);
   text-decoration: underline;
 }
+
+/* Specs 24-27: CMS Accounts & Companies cards, filters, detail views, and roles */
+.cms-accounts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cms-accounts-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cms-account-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cms-account-pill {
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border-strong);
+  background-color: var(--color-surface-card);
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.cms-account-pill:hover {
+  background-color: var(--color-brand-hero);
+}
+
+.cms-account-pill:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-account-pill--active {
+  background-color: var(--color-brand-primary);
+  border-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+}
+
+.cms-account-pill--active:hover {
+  background-color: var(--color-brand-primary-pressed);
+}
+
+.cms-filter-select {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cms-filter-select:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-accounts-search {
+  min-width: 260px;
+  flex: 0 1 320px;
+}
+
+.cms-inline-loading {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.cms-empty-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.cms-card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cms-card-list-item {
+  margin: 0;
+  padding: 0;
+}
+
+.cms-entity-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  min-height: 124px;
+  padding: 16px 24px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.cms-entity-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cms-entity-card-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cms-entity-card-subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cms-entity-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cms-entity-card-meta-item {
+  color: var(--color-text-primary);
+}
+
+.cms-entity-card-meta-muted {
+  color: var(--color-text-secondary);
+}
+
+.cms-account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.cms-account-status--active {
+  color: #326330;
+}
+
+.cms-account-status--onboarding {
+  color: #a95a08;
+}
+
+.cms-account-status--inactive {
+  color: #b42318;
+}
+
+.cms-account-status-icon {
+  flex-shrink: 0;
+}
+
+.cms-entity-card-divider {
+  width: 1px;
+  background-color: var(--color-border-default);
+  align-self: stretch;
+  flex-shrink: 0;
+}
+
+.cms-entity-card-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cms-entity-card-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cms-entity-card-cta:hover {
+  background-color: var(--color-brand-primary-pressed);
+}
+
+.cms-entity-card-cta:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .cms-accounts-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cms-accounts-search {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .cms-entity-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .cms-entity-card-divider {
+    width: 100%;
+    height: 1px;
+  }
+
+  .cms-entity-card-cta {
+    width: 100%;
+  }
+}
+
+/* Spec 25: Account detail open profile header, Figma color-coded progress buttons & cards, and roles list */
+.cms-detail-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--color-brand-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  align-self: flex-start;
+}
+
+.cms-detail-back-link:hover {
+  text-decoration: underline;
+}
+
+.cms-detail-back-link:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.cms-profile-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cms-profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cms-profile-meta-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cms-inline-link {
+  color: var(--color-brand-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.cms-inline-link:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cms-section-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.cms-section-heading {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.cms-progress-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.cms-progress-filters {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cms-progress-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  border-width: 3px;
+  border-style: solid;
+  background-color: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.cms-progress-filter-btn:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cms-progress-filter-btn--all {
+  border-color: #d9c8b9;
+}
+
+.cms-progress-filter-btn--all.cms-progress-filter-btn--active {
+  background-color: #d9c8b9;
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.cms-progress-filter-btn--not_started {
+  border-color: #8d8c8c;
+}
+
+.cms-progress-filter-btn--not_started.cms-progress-filter-btn--active {
+  background-color: #f3f2f2;
+  font-weight: 600;
+}
+
+.cms-progress-filter-btn--in_progress {
+  border-color: #d97706;
+}
+
+.cms-progress-filter-btn--in_progress.cms-progress-filter-btn--active {
+  background-color: #fff3df;
+  font-weight: 600;
+}
+
+.cms-progress-filter-btn--completed {
+  border-color: #31862f;
+}
+
+.cms-progress-filter-btn--completed.cms-progress-filter-btn--active {
+  background-color: #eef7ee;
+  font-weight: 600;
+}
+
+.cms-progress-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.cms-progress-icon-wrap--not_started {
+  color: #8d8c8c;
+}
+
+.cms-progress-icon-wrap--in_progress {
+  color: #d97706;
+}
+
+.cms-progress-icon-wrap--completed {
+  color: #31862f;
+}
+
+.cms-progress-icon {
+  flex-shrink: 0;
+}
+
+.cms-progress-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  min-height: 101px;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cms-progress-card--not_started {
+  border-color: #8d8c8c;
+}
+
+.cms-progress-card--in_progress {
+  border-color: #d97706;
+}
+
+.cms-progress-card--completed {
+  border-color: #326330;
+}
+
+.cms-progress-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cms-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background-color: #fff3df;
+  color: #a95a08;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cms-progress-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cms-progress-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.cms-progress-status--not_started {
+  color: #685a50;
+}
+
+.cms-progress-status--in_progress {
+  color: #b45309;
+}
+
+.cms-progress-status--completed {
+  color: #326330;
+}
+
+.cms-roles-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.cms-role-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cms-role-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.cms-role-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cms-role-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--color-brand-hero);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cms-role-default-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: #f3ece6;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cms-role-description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.cms-permission-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cms-permission-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-page);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 900px) {
+  .cms-progress-filter-btn {
+    flex: 1 1 calc(50% - 6px);
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+
+  .cms-progress-card {
+    padding: 16px;
+  }
+}
+
+/* Spec 26: Single-line description preview inside company cards */
+.cms-company-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* Spec 27: Company View tab panels, summary counts, and branding/reminder settings cards */
+.cms-tab-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cms-tab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cms-summary-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cms-summary-count-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cms-branding-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cms-settings-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cms-settings-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cms-settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cms-settings-row dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.cms-settings-row dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+}
+
+.cms-branding-logo-frame {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-page);
+}
+
+.cms-branding-logo-img {
+  max-height: 44px;
+  max-width: 180px;
+  object-fit: contain;
+}
+
+.cms-branding-swatch-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cms-branding-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-strong);
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .cms-branding-grid {
+    grid-template-columns: 1fr;
+  }
+}

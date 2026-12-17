@@ -16,7 +16,10 @@ export type PermissionResource =
   | 'QUESTIONS'
   | 'OPTIONS'
   | 'USER_CASE_PROGRESS'
-  | 'ROLES';
+  | 'ROLES'
+  | 'ASSETS'
+  | 'COMPANY_BRANDING'
+  | 'COURSE_REMINDERS';
 
 export type RolePermission = {
   resource: PermissionResource;
@@ -46,6 +49,23 @@ export function hasCmsAccess(user: AuthUser | null): boolean {
   );
 }
 
+// Shared helper to check whether the signed-in CMS user can read a given resource (WRITE includes READ per Auth OpenAPI)
+function hasResourceReadAccess(user: AuthUser | null, resource: PermissionResource): boolean {
+  if (!user) {
+    return false;
+  }
+  if (user.general_admin || user.company_admin) {
+    return true;
+  }
+  return Boolean(
+    user.permissions?.some(
+      (permission) =>
+        permission.resource === resource &&
+        (permission.access === 'READ' || permission.access === 'WRITE'),
+    ),
+  );
+}
+
 // Shared helper to check whether the signed-in CMS user can write to a given resource (spec 19, spec 20)
 function hasResourceWriteAccess(user: AuthUser | null, resource: PermissionResource): boolean {
   if (!user) {
@@ -59,6 +79,73 @@ function hasResourceWriteAccess(user: AuthUser | null, resource: PermissionResou
       (permission) => permission.resource === resource && permission.access === 'WRITE',
     ),
   );
+}
+
+// Check whether the signed-in user has platform-wide general admin access across all organizations (spec 24, 26)
+export function isGeneralAdmin(user: AuthUser | null): boolean {
+  return Boolean(user?.general_admin);
+}
+
+// Check whether the signed-in CMS user may read user accounts (spec 24, 25)
+export function hasUsersReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'USERS');
+}
+
+// Check whether the signed-in CMS user may read company departments (spec 24, 27)
+export function hasDepartmentsReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'DEPARTMENTS');
+}
+
+// Check whether the signed-in CMS user may read user-department memberships (spec 24, 25)
+export function hasUserDepartmentsReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'USER_DEPARTMENTS');
+}
+
+// Check whether the signed-in CMS user may read nurse case progress statuses (spec 25)
+export function hasUserCaseProgressReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'USER_CASE_PROGRESS');
+}
+
+// Check whether the signed-in CMS user may read organization or user roles (spec 25, 27)
+export function hasRolesReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'ROLES');
+}
+
+// Check whether the signed-in CMS user may read organization branding settings (spec 27)
+export function hasCompanyBrandingReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'COMPANY_BRANDING');
+}
+
+// Check whether the signed-in CMS user may read course reminder settings (spec 27)
+export function hasCourseRemindersReadAccess(user: AuthUser | null): boolean {
+  return hasResourceReadAccess(user, 'COURSE_REMINDERS');
+}
+
+// Check whether the signed-in user can open any organization detail view (spec 26, 27)
+export function canAccessAnyCompanyView(user: AuthUser | null): boolean {
+  if (!user) {
+    return false;
+  }
+  if (user.general_admin || user.company_admin) {
+    return true;
+  }
+  return (
+    hasDepartmentsReadAccess(user) ||
+    hasRolesReadAccess(user) ||
+    hasCompanyBrandingReadAccess(user) ||
+    hasCourseRemindersReadAccess(user)
+  );
+}
+
+// Enforce multi-tenant company access: general_admin sees any company, others only their own company_uuid (spec 25, 27)
+export function canAccessCompany(user: AuthUser | null, companyId: string): boolean {
+  if (!user || !companyId) {
+    return false;
+  }
+  if (user.general_admin) {
+    return true;
+  }
+  return canAccessAnyCompanyView(user) && user.company_uuid === companyId;
 }
 
 // Check whether the signed-in CMS user may create, edit, or delete modules (spec 19)

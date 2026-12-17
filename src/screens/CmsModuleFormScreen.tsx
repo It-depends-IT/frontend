@@ -18,6 +18,7 @@ import {
   mapModuleFormError,
   updateModule,
 } from '../services/moduleService';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { useUnsavedFormGuard } from '../utils/useUnsavedFormGuard';
 import {
   hasErrors,
@@ -97,7 +98,7 @@ async function loadDepartmentsWithFallback(token?: string): Promise<CmsDepartmen
 // CMS screen for creating (/cms/modules/nieuw) and editing (/cms/modules/:id/bewerken) a learning module (spec 22)
 export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
   const { id: moduleId } = useParams<{ id: string }>();
-  const { token } = useAuth();
+  const { user, token } = useAuth();
   const navigate = useNavigate();
 
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -322,6 +323,7 @@ export function CmsModuleFormScreen({ mode }: CmsModuleFormScreenProps) {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
       <main className="cms-form-page">

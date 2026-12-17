@@ -51,12 +51,22 @@ export async function getModuleById(moduleId: string, token?: string): Promise<C
   });
 }
 
-// Fetch existing company departments for the module form dropdown, normalizing null to [] (spec 22)
-export async function getDepartments(token?: string): Promise<CmsDepartmentDto[]> {
-  const response = await apiRequest<CmsDepartmentDto[] | null>('/api/cms/company-departments', {
-    method: 'GET',
-    token,
-  });
+// Fetch existing company departments, optionally scoped to one company UUID, normalizing null to [] (spec 22, 24, 27)
+export async function getDepartments(
+  token?: string,
+  companyUuid?: string,
+): Promise<CmsDepartmentDto[]> {
+  const trimmedCompanyId = companyUuid?.trim() ?? '';
+  const query = trimmedCompanyId
+    ? `?company_uuid=${encodeURIComponent(trimmedCompanyId)}`
+    : '';
+  const response = await apiRequest<CmsDepartmentDto[] | null>(
+    `/api/cms/company-departments${query}`,
+    {
+      method: 'GET',
+      token,
+    },
+  );
   return Array.isArray(response) ? response : [];
 }
 

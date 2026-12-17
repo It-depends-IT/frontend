@@ -6,6 +6,7 @@ import { CmsArchiveDialog } from '../components/CmsArchiveDialog';
 import { CmsModuleCasesToolbar } from '../components/CmsModuleCasesToolbar';
 import { CmsModuleItemRow } from '../components/CmsModuleItemRow';
 import { useAuth } from '../context/AuthContext';
+import { getCmsCompaniesNavProps } from '../utils/cmsHeaderNav';
 import { hasCaseWriteAccess, hasTheoryWriteAccess } from '../services/authService';
 import {
   archiveCmsItem,
@@ -362,6 +363,7 @@ export function CmsModuleCasesScreen() {
         onLogoClick={() => navigate('/cms')}
         onModuleClick={() => navigate('/cms/modules')}
         onAccountsClick={() => navigate('/cms/users')}
+        {...getCmsCompaniesNavProps(user, navigate)}
         onSettingsClick={() => navigate('/leesinstellingen')}
       />
       <main className="modules-page">{renderPageBody()}</main>
