@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { AppHeader } from '../components/AppHeader';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../context/PreferencesContext';
+import { AppLanguage, translate } from '../i18n/translations';
 import {
   CaseProgressStatus,
   CourseCase,
@@ -30,17 +32,17 @@ type DisplayCaseItem = {
   startedAt: string | null;
 };
 
-function getStatusLabel(status: CaseProgressStatus): string {
+function getStatusLabel(status: CaseProgressStatus, language: AppLanguage): string {
   switch (status) {
     case 'DOING':
     case 'EXTENDED':
-      return 'Gestart';
+      return translate(language, 'moduleOverview.statusStarted');
     case 'COMPLETED':
-      return 'Afgerond';
+      return translate(language, 'moduleOverview.statusCompleted');
     case 'FAILED':
-      return 'Opnieuw proberen';
+      return translate(language, 'moduleOverview.statusRetry');
     default:
-      return 'Nog niet gestart';
+      return translate(language, 'moduleOverview.statusNotStarted');
   }
 }
 
@@ -58,16 +60,16 @@ function getStatusClassName(status: CaseProgressStatus): string {
   }
 }
 
-function getActionLabel(status: CaseProgressStatus): string {
+function getActionLabel(status: CaseProgressStatus, language: AppLanguage): string {
   switch (status) {
     case 'DOING':
     case 'EXTENDED':
-      return 'Hervatten';
+      return translate(language, 'moduleOverview.actionResume');
     case 'FAILED':
     case 'COMPLETED':
-      return 'Opnieuw oefenen';
+      return translate(language, 'moduleOverview.actionPracticeAgain');
     default:
-      return 'Start casus';
+      return translate(language, 'moduleOverview.actionStart');
   }
 }
 
@@ -75,10 +77,10 @@ function isPrimaryAction(status: CaseProgressStatus): boolean {
   return status === 'DOING' || status === 'EXTENDED' || status === 'FAILED';
 }
 
-function toDisplayItem(item: CourseCase): DisplayCaseItem {
+function toDisplayItem(item: CourseCase, language: AppLanguage): DisplayCaseItem {
   return {
     id: item.uuid,
-    title: item.name?.trim() || 'Naamloze casus',
+    title: item.name?.trim() || translate(language, 'moduleOverview.fallbackCaseTitle'),
     description: richTextToPlainText(item.description),
     estimatedStudyTime: item.estimated_study_time,
     category: 'inwerken',
@@ -90,6 +92,7 @@ function toDisplayItem(item: CourseCase): DisplayCaseItem {
 export function ModuleOverviewScreen() {
   const { moduleId } = useParams<{ moduleId: string }>();
   const { user } = useAuth();
+  const { language, t } = useTranslation();
   const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
@@ -99,11 +102,13 @@ export function ModuleOverviewScreen() {
     moduleId ? readLastOpenedCaseId(moduleId) : null,
   );
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [showHelpInfo, setShowHelpInfo] = useState(false);
   const [activeFilter, setActiveFilter] = useState<CaseCategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+
+  const errorMessage = loadError !== null ? mapCoursesError(loadError, language) : null;
 
   useEffect(() => {
     setLastOpenedCaseId(moduleId ? readLastOpenedCaseId(moduleId) : null);
@@ -116,7 +121,7 @@ export function ModuleOverviewScreen() {
     }
 
     setIsLoading(true);
-    setErrorMessage(null);
+    setLoadError(null);
     try {
       const [fetchedModule, fetchedCases] = await Promise.all([
         getModule(moduleId),
@@ -125,7 +130,7 @@ export function ModuleOverviewScreen() {
       setModuleData(fetchedModule);
       setCases(fetchedCases.filter((item) => item.type === 'CASE'));
     } catch (err) {
-      setErrorMessage(mapCoursesError(err));
+      setLoadError(err);
     } finally {
       setIsLoading(false);
     }
@@ -136,8 +141,8 @@ export function ModuleOverviewScreen() {
   }, [loadModuleOverview]);
 
   const allDisplayCases = useMemo<DisplayCaseItem[]>(
-    () => cases.map((item) => toDisplayItem(item)),
-    [cases],
+    () => cases.map((item) => toDisplayItem(item, language)),
+    [cases, language],
   );
 
   const shortcutBanner = useMemo(() => {
@@ -153,8 +158,11 @@ export function ModuleOverviewScreen() {
         return {
           mode: 'resume' as const,
           item: lastOpened,
-          prefix: 'Verder met:',
-          buttonLabel: lastOpened.status === 'FAILED' ? 'Opnieuw oefenen' : 'Hervatten',
+          prefix: t('moduleOverview.resumePrefix'),
+          buttonLabel:
+            lastOpened.status === 'FAILED'
+              ? t('moduleOverview.actionPracticeAgain')
+              : t('moduleOverview.actionResume'),
         };
       }
     }
@@ -169,8 +177,8 @@ export function ModuleOverviewScreen() {
       return {
         mode: 'resume' as const,
         item: mostRecentActive,
-        prefix: 'Verder met:',
-        buttonLabel: 'Hervatten',
+        prefix: t('moduleOverview.resumePrefix'),
+        buttonLabel: t('moduleOverview.actionResume'),
       };
     }
 
@@ -182,10 +190,13 @@ export function ModuleOverviewScreen() {
     return {
       mode: 'suggest' as const,
       item: suggested,
-      prefix: 'Starten met:',
-      buttonLabel: suggested.status === 'FAILED' ? 'Opnieuw oefenen' : 'Start casus',
+      prefix: t('moduleOverview.startPrefix'),
+      buttonLabel:
+        suggested.status === 'FAILED'
+          ? t('moduleOverview.actionPracticeAgain')
+          : t('moduleOverview.actionStart'),
     };
-  }, [allDisplayCases, lastOpenedCaseId]);
+  }, [allDisplayCases, lastOpenedCaseId, t]);
 
   const counts = useMemo(() => {
     let inwerken = 0;
@@ -248,14 +259,14 @@ export function ModuleOverviewScreen() {
   }
 
   function handleHelpClick() {
-    setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.');
+    setShowHelpInfo(true);
   }
 
   function handleSettingsClick() {
     navigate('/instellingen');
   }
 
-  const headerTitle = moduleData?.title?.trim() || 'Mijn casussen';
+  const headerTitle = moduleData?.title?.trim() || t('moduleOverview.defaultHeaderTitle');
 
   return (
     <div className="overview-page">
@@ -273,38 +284,45 @@ export function ModuleOverviewScreen() {
           onClick={() => navigate('/modules')}
           className="menu-back-button"
         >
-          ← Terug naar modules
+          {t('common.backToModules')}
         </button>
 
         <div className="overview-heading">
           <h1 data-testid="module-overview-heading" className="overview-title">
-            Jouw oefencasussen
+            {t('moduleOverview.heading')}
           </h1>
-          <p className="overview-subtitle">
-            Oefen in je eigen tempo. De tijden zijn een schatting.
-          </p>
+          <p className="overview-subtitle">{t('moduleOverview.subtitle')}</p>
           <div className="overview-category-legend">
             <p className="overview-legend-line">
-              <strong className="overview-legend-label">Inwerken:</strong> onderdeel van je
-              inwerkprogramma.
+              <strong className="overview-legend-label">
+                {t('moduleOverview.legendOnboardingLabel')}
+              </strong>{' '}
+              {t('moduleOverview.legendOnboardingText')}
             </p>
             <p className="overview-legend-line">
-              <strong className="overview-legend-label">Verdieping:</strong> extra casussen, naar
-              eigen keuze.
+              <strong className="overview-legend-label">
+                {t('moduleOverview.legendInDepthLabel')}
+              </strong>{' '}
+              {t('moduleOverview.legendInDepthText')}
             </p>
           </div>
         </div>
 
-        {infoMessage ? (
+        {showHelpInfo ? (
           <div data-testid="overview-info" role="status" className="alert-info overview-alert">
-            {infoMessage}
+            {t('help.comingSoon')}
           </div>
         ) : null}
 
         {isLoading ? (
-          <div data-testid="overview-loading" className="overview-empty" role="status" aria-label="Casussen laden">
+          <div
+            data-testid="overview-loading"
+            className="overview-empty"
+            role="status"
+            aria-label={t('moduleOverview.loading')}
+          >
             <div className="spinner" />
-            <p className="overview-empty-text">Oefencasussen laden…</p>
+            <p className="overview-empty-text">{t('moduleOverview.loadingText')}</p>
           </div>
         ) : errorMessage ? (
           <div data-testid="overview-error" className="overview-empty">
@@ -317,7 +335,7 @@ export function ModuleOverviewScreen() {
               onClick={() => void loadModuleOverview()}
               className="overview-filter-button"
             >
-              Opnieuw proberen
+              {t('common.retry')}
             </button>
           </div>
         ) : (
@@ -326,7 +344,7 @@ export function ModuleOverviewScreen() {
               <section
                 data-testid="resume-banner"
                 className="overview-resume-banner"
-                aria-label="Snelkoppeling casus"
+                aria-label={t('moduleOverview.resumeBannerAriaLabel')}
               >
                 <p className="overview-resume-text">
                   {shortcutBanner.prefix} {shortcutBanner.item.title}
@@ -342,9 +360,13 @@ export function ModuleOverviewScreen() {
               </section>
             ) : null}
 
-            <section className="overview-catalogue" aria-label="Oefencasussen">
+            <section className="overview-catalogue" aria-label={t('moduleOverview.catalogueAriaLabel')}>
               <div className="overview-toolbar">
-                <div className="overview-filters" role="group" aria-label="Filter op categorie">
+                <div
+                  className="overview-filters"
+                  role="group"
+                  aria-label={t('moduleOverview.filtersAriaLabel')}
+                >
                   <button
                     type="button"
                     data-testid="filter-all-button"
@@ -356,7 +378,7 @@ export function ModuleOverviewScreen() {
                         : 'overview-filter-button'
                     }
                   >
-                    Alle ({counts.all})
+                    {t('common.allCount', { count: counts.all })}
                   </button>
                   <button
                     type="button"
@@ -369,7 +391,7 @@ export function ModuleOverviewScreen() {
                         : 'overview-filter-button'
                     }
                   >
-                    Inwerken ({counts.inwerken})
+                    {t('moduleOverview.onboardingCount', { count: counts.inwerken })}
                   </button>
                   <button
                     type="button"
@@ -382,11 +404,15 @@ export function ModuleOverviewScreen() {
                         : 'overview-filter-button'
                     }
                   >
-                    Verdieping ({counts.verdieping})
+                    {t('moduleOverview.inDepthCount', { count: counts.verdieping })}
                   </button>
                   <span data-testid="cases-count" className="overview-count">
-                    {visibleCases.length} van {filteredCases.length}{' '}
-                    {filteredCases.length === 1 ? 'casus' : 'casussen'}
+                    {t(
+                      filteredCases.length === 1
+                        ? 'moduleOverview.countSingular'
+                        : 'moduleOverview.countPlural',
+                      { visible: visibleCases.length, total: filteredCases.length },
+                    )}
                   </span>
                 </div>
 
@@ -394,8 +420,8 @@ export function ModuleOverviewScreen() {
                   <input
                     type="search"
                     data-testid="cases-search-input"
-                    aria-label="Zoek op casusnaam"
-                    placeholder="Zoek op casusnaam…"
+                    aria-label={t('moduleOverview.searchLabel')}
+                    placeholder={t('moduleOverview.searchPlaceholder')}
                     value={searchQuery}
                     onChange={(event) => handleSearchChange(event.target.value)}
                     className="overview-search-input"
@@ -422,10 +448,12 @@ export function ModuleOverviewScreen() {
                                   : 'overview-badge overview-badge--default'
                               }
                             >
-                              {caseItem.category === 'verdieping' ? 'Verdieping' : 'Inwerken'}
+                              {caseItem.category === 'verdieping'
+                                ? t('moduleOverview.categoryInDepth')
+                                : t('moduleOverview.categoryOnboarding')}
                             </span>
                             <span className={getStatusClassName(caseItem.status)}>
-                              {getStatusLabel(caseItem.status)}
+                              {getStatusLabel(caseItem.status, language)}
                             </span>
                           </div>
 
@@ -433,7 +461,7 @@ export function ModuleOverviewScreen() {
 
                           {caseItem.estimatedStudyTime !== null ? (
                             <p className="overview-card-time">
-                              Geschatte tijd: {caseItem.estimatedStudyTime} min
+                              {t('common.estimatedTime', { minutes: caseItem.estimatedStudyTime })}
                             </p>
                           ) : null}
                         </div>
@@ -448,7 +476,7 @@ export function ModuleOverviewScreen() {
                               : 'overview-card-action'
                           }
                         >
-                          {getActionLabel(caseItem.status)}
+                          {getActionLabel(caseItem.status, language)}
                         </button>
                       </article>
                     );
@@ -456,9 +484,7 @@ export function ModuleOverviewScreen() {
                 </div>
               ) : (
                 <div data-testid="cases-empty" className="overview-empty">
-                  <p className="overview-empty-text">
-                    Geen casussen gevonden voor deze filter of zoekopdracht.
-                  </p>
+                  <p className="overview-empty-text">{t('moduleOverview.empty')}</p>
                   <button
                     type="button"
                     data-testid="clear-cases-filter-button"
@@ -469,13 +495,16 @@ export function ModuleOverviewScreen() {
                     }}
                     className="overview-filter-button"
                   >
-                    Filters wissen
+                    {t('common.clearFilters')}
                   </button>
                 </div>
               )}
 
               {totalPages > 1 ? (
-                <nav className="overview-pagination" aria-label="Paginering casussen">
+                <nav
+                  className="overview-pagination"
+                  aria-label={t('moduleOverview.paginationAriaLabel')}
+                >
                   <button
                     type="button"
                     data-testid="pagination-prev"
@@ -483,7 +512,7 @@ export function ModuleOverviewScreen() {
                     onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
                     className="overview-page-button"
                   >
-                    Vorige
+                    {t('common.previous')}
                   </button>
 
                   {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
@@ -510,7 +539,7 @@ export function ModuleOverviewScreen() {
                     onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
                     className="overview-page-button"
                   >
-                    Volgende
+                    {t('common.next')}
                   </button>
                 </nav>
               ) : null}

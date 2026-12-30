@@ -1,10 +1,13 @@
+import { AppLanguage, DEFAULT_LANGUAGE, localizeErrorMessage, translate } from '../i18n/translations';
 import { ApiError, apiRequest } from './apiClient';
 
 export type CourseCaseType = 'CASE' | 'TEST';
 
+export type CourseItemStatus = 'PUBLISHED' | 'CONCEPT' | 'ARCHIVED';
+
 export type CaseProgressStatus = 'NOT_STARTED' | 'DOING' | 'COMPLETED' | 'EXTENDED' | 'FAILED';
 
-export type QuestionType = 'MULTIPLE_CHOICE' | 'IMAGE' | 'TRUE_FALSE';
+export type QuestionType = 'MULTIPLE_CHOICE' | 'IMAGE' | 'TRUE_FALSE' | 'MULTIPLE_ANSWER';
 
 export type CourseModule = {
   uuid: string;
@@ -38,6 +41,18 @@ export type CourseCase = {
   progress: UserCaseProgress;
 };
 
+export type CourseTheory = {
+  uuid: string;
+  module_uuid: string;
+  name: string | null;
+  description: string | null;
+  estimated_study_time: number | null;
+  sort_index: number;
+  status: CourseItemStatus;
+  created_at: string;
+  updated_at: string;
+};
+
 export type CourseTerm = {
   uuid: string;
   case_uuid: string;
@@ -49,7 +64,8 @@ export type CourseAsset = {
   uuid: string;
   filename: string | null;
   mimetype: string | null;
-  path: string | null;
+  path?: string | null;
+  url?: string | null;
 };
 
 export type QuestionOption = {
@@ -63,6 +79,7 @@ export type CourseQuestion = {
   case_uuid: string;
   description: string | null;
   type: QuestionType;
+  image?: CourseAsset | null;
   options: QuestionOption[];
 };
 
@@ -74,15 +91,38 @@ export type SubmitQuestionResponse = {
 };
 
 export async function listModules(): Promise<CourseModule[]> {
-  return apiRequest<CourseModule[]>('/api/courses/modules', {
+  const response = await apiRequest<CourseModule[] | null>('/api/courses/modules', {
     method: 'GET',
   });
+  return Array.isArray(response) ? response : [];
 }
 
 export async function getModule(moduleId: string): Promise<CourseModule> {
   return apiRequest<CourseModule>(`/api/courses/modules/${encodeURIComponent(moduleId)}`, {
     method: 'GET',
   });
+}
+
+export async function listModuleTheories(moduleId: string): Promise<CourseTheory[]> {
+  const response = await apiRequest<CourseTheory[] | null>(
+    `/api/courses/modules/${encodeURIComponent(moduleId)}/theory`,
+    {
+      method: 'GET',
+    },
+  );
+  return Array.isArray(response) ? response : [];
+}
+
+export async function getModuleTheory(
+  moduleId: string,
+  theoryId: string,
+): Promise<CourseTheory> {
+  return apiRequest<CourseTheory>(
+    `/api/courses/modules/${encodeURIComponent(moduleId)}/theory/${encodeURIComponent(theoryId)}`,
+    {
+      method: 'GET',
+    },
+  );
 }
 
 export async function listModuleCases(moduleId: string): Promise<CourseCase[]> {
@@ -155,37 +195,43 @@ export async function submitQuestionAnswer(
   moduleId: string,
   caseId: string,
   questionId: string,
-  optionUuid: string,
+  selection: string | string[],
 ): Promise<SubmitQuestionResponse> {
+  const body = Array.isArray(selection)
+    ? { option_uuids: selection }
+    : { option_uuid: selection };
   return apiRequest<SubmitQuestionResponse>(
     `/api/courses/modules/${encodeURIComponent(moduleId)}/cases/${encodeURIComponent(caseId)}/questions/${encodeURIComponent(questionId)}/submit`,
     {
       method: 'POST',
-      body: { option_uuid: optionUuid },
+      body,
     },
   );
 }
 
-export function mapCoursesError(err: unknown): string {
+export function mapCoursesError(
+  err: unknown,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): string {
   if (err instanceof ApiError) {
     if (err.status === 0) {
-      return err.message;
+      return localizeErrorMessage(err.message, language);
     }
     if (err.status === 401) {
-      return 'Je sessie is verlopen. Log opnieuw in.';
+      return translate(language, 'error.sessionExpired');
     }
     if (err.status === 403) {
-      return 'Je hebt geen toegang tot deze module of casus.';
+      return translate(language, 'error.coursesForbidden');
     }
     if (err.status === 404) {
-      return 'Deze module of casus kon niet worden gevonden.';
+      return translate(language, 'error.coursesNotFound');
     }
     if (err.status === 409) {
-      return 'Deze stap kan op dit moment niet worden uitgevoerd. Ververs de pagina en probeer opnieuw.';
+      return translate(language, 'error.coursesConflict');
     }
-    return err.detail || err.message || 'Er is een onbekende fout opgetreden.';
+    return err.detail || err.message || translate(language, 'error.unknown');
   }
-  return 'Er is een onbekende fout opgetreden. Probeer het opnieuw.';
+  return translate(language, 'error.unknownRetry');
 }
 
 export function getLastOpenedCaseStorageKey(moduleId: string): string {

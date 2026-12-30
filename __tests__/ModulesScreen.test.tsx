@@ -63,7 +63,7 @@ describe('ModulesScreen', () => {
     });
   });
 
-  it('loads modules from the Courses API and navigates to the chosen module', async () => {
+  it('loads only live module cards, filters with search, and navigates to the chosen module', async () => {
     mockedListModules.mockResolvedValueOnce([
       {
         uuid: 'mod-kraam',
@@ -79,7 +79,7 @@ describe('ModulesScreen', () => {
         title: 'Basic Life Support',
         description: 'Recognising and responding to cardiac arrest',
         estimated_study_time: 45,
-        certificate_enabled: true,
+        certificate_enabled: false,
       },
     ]);
 
@@ -89,16 +89,37 @@ describe('ModulesScreen', () => {
     const brandButton = screen.getByTestId('header-brand-button');
     expect(within(brandButton).getByText('Modules')).toBeInTheDocument();
     expect(screen.getByTestId('modules-heading')).toHaveTextContent('Kies een module');
+    expect(
+      screen.getByText('Kies een module om te oefenen met casussen in je eigen tempo.'),
+    ).toBeInTheDocument();
 
-    const kraamButton = await screen.findByTestId('module-button-mod-kraam');
-    expect(kraamButton).toHaveTextContent('Inwerken kraamafdeling');
-    expect(screen.getByTestId('module-button-mod-bls')).toHaveTextContent('Basic Life Support');
-    expect(screen.getByTestId('module-button-draft-module-3')).toHaveTextContent('Module 3');
-    expect(screen.getByTestId('module-button-draft-module-8')).toHaveTextContent('Module 8');
+    const kraamCard = await screen.findByTestId('modules-card-mod-kraam');
+    expect(screen.getByTestId('modules-grid')).toHaveClass('overview-grid');
+    expect(within(kraamCard).getByText('Module')).toBeInTheDocument();
+    expect(within(kraamCard).getByText('Met certificaat')).toBeInTheDocument();
+    expect(within(kraamCard).getByText('Inwerken kraamafdeling')).toBeInTheDocument();
+    expect(
+      within(kraamCard).getByText('Inwerkprogramma voor nieuwe verpleegkundigen op de kraamafdeling'),
+    ).toBeInTheDocument();
+    expect(within(kraamCard).getByText('Geschatte tijd: 30 min')).toBeInTheDocument();
 
-    await user.click(screen.getByTestId('module-button-draft-module-3'));
-    expect(screen.queryByTestId('modules-info')).not.toBeInTheDocument();
-    expect(screen.getByTestId('modules-heading')).toBeInTheDocument();
+    const blsCard = screen.getByTestId('modules-card-mod-bls');
+    expect(within(blsCard).getByText('Basic Life Support')).toBeInTheDocument();
+    expect(within(blsCard).queryByText('Met certificaat')).not.toBeInTheDocument();
+
+    for (let index = 3; index <= 8; index += 1) {
+      expect(screen.queryByTestId(`module-button-draft-module-${index}`)).not.toBeInTheDocument();
+      expect(screen.queryByText(`Module ${index}`)).not.toBeInTheDocument();
+    }
+
+    await user.type(screen.getByTestId('modules-search-input'), 'cardiac');
+    expect(screen.queryByTestId('modules-card-mod-kraam')).not.toBeInTheDocument();
+    expect(screen.getByTestId('modules-card-mod-bls')).toBeInTheDocument();
+
+    await user.clear(screen.getByTestId('modules-search-input'));
+    const kraamButton = screen.getByTestId('module-button-mod-kraam');
+    expect(kraamButton).toHaveTextContent('Bekijk casussen');
+    expect(kraamButton).toHaveClass('overview-card-action--primary');
 
     await user.click(kraamButton);
     expect(screen.getByTestId('module-overview-placeholder')).toBeInTheDocument();

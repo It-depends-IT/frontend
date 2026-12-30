@@ -71,7 +71,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
           <button
             type="button"
             data-testid="menu-theory-button"
-            onClick={() => setInfoMessage('Theorie bekijken wordt in een volgende sprint toegevoegd.')}
+            onClick={() => navigate('/theorie')}
             className="menu-option menu-option--secondary"
           >
             Theorie bekijken
