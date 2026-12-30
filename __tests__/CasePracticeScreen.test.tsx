@@ -9,6 +9,7 @@ import {
   getCurrentQuestion,
   getModuleCase,
   listCaseTerms,
+  listModuleCases,
   resetCase,
   startCase,
   submitQuestionAnswer,
@@ -26,6 +27,7 @@ vi.mock('../src/services/coursesService', async () => {
     ...actual,
     getModuleCase: vi.fn(),
     listCaseTerms: vi.fn(),
+    listModuleCases: vi.fn(),
     startCase: vi.fn(),
     resetCase: vi.fn(),
     getCurrentQuestion: vi.fn(),
@@ -36,6 +38,7 @@ vi.mock('../src/services/coursesService', async () => {
 const mockedUseAuth = vi.mocked(useAuth);
 const mockedGetModuleCase = vi.mocked(getModuleCase);
 const mockedListCaseTerms = vi.mocked(listCaseTerms);
+const mockedListModuleCases = vi.mocked(listModuleCases);
 const mockedStartCase = vi.mocked(startCase);
 const mockedResetCase = vi.mocked(resetCase);
 const mockedGetCurrentQuestion = vi.mocked(getCurrentQuestion);
@@ -195,6 +198,7 @@ describe('CasePracticeScreen', () => {
     );
     await user.click(screen.getByTestId('completed-overview-button'));
     expect(screen.getByTestId('overview-screen')).toBeInTheDocument();
+    expect(mockedListModuleCases).not.toHaveBeenCalled();
   });
 
   it('shows explanation on wrong answer and allows restarting the case', async () => {
@@ -300,5 +304,497 @@ describe('CasePracticeScreen', () => {
     await user.click(await screen.findByTestId('case-next-step-button'));
 
     expect(screen.getByTestId('question-text')).toHaveTextContent('Mw C belt.');
+  });
+
+  it('skips empty background in TEST mode, supports MULTIPLE_ANSWER and images via url ?? path', async () => {
+    const examCase: CourseCase = {
+      ...makePphCase('NOT_STARTED'),
+      uuid: 'exam-1',
+      name: 'Eindtoets kraamzorg',
+      description: 'Controleer je kennis.',
+      background_text: null,
+      type: 'TEST',
+      progress: {
+        user_uuid: 'u-1',
+        case_uuid: 'exam-1',
+        status: 'NOT_STARTED',
+        current_question_uuid: null,
+        started_at: null,
+        completed_at: null,
+        deadline: null,
+      },
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedListModuleCases.mockResolvedValueOnce([]);
+    mockedStartCase.mockResolvedValueOnce({ ...examCase.progress, status: 'DOING' });
+    mockedGetCurrentQuestion.mockResolvedValueOnce({
+      uuid: 'q-multi',
+      case_uuid: 'exam-1',
+      description: 'Welke twee controles doe je eerst?',
+      type: 'MULTIPLE_ANSWER',
+      image: {
+        uuid: 'img-q',
+        filename: 'Situatie foto',
+        mimetype: 'image/png',
+        url: 'https://cdn.example.nl/situatie.png',
+      },
+      options: [
+        {
+          uuid: 'opt-a',
+          text: 'Bloeddruk meten',
+          image: {
+            uuid: 'img-a',
+            filename: 'Bloeddruk',
+            mimetype: 'image/png',
+            url: '/api/courses/assets/img-a',
+          },
+        },
+        {
+          uuid: 'opt-b',
+          text: 'Pols meten',
+          image: {
+            uuid: 'img-b',
+            filename: 'Pols',
+            mimetype: 'image/png',
+            url: null,
+            path: '/api/courses/assets/img-b',
+          },
+        },
+        {
+          uuid: 'opt-c',
+          text: 'Niets doen',
+          image: {
+            uuid: 'img-c',
+            filename: 'Unsafe',
+            mimetype: 'image/png',
+            url: 'javascript:alert(1)',
+          },
+        },
+      ],
+    });
+    mockedSubmitQuestionAnswer.mockResolvedValueOnce({
+      progress: { ...examCase.progress, status: 'COMPLETED' },
+      correct: true,
+      explanation: 'Beide controles zijn direct nodig.',
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/eindtoets/exam-1']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId/eindtoets"
+            element={<div data-testid="exam-overview-screen">Eindtoets overzicht</div>}
+          />
+          <Route
+            path="/modules/:moduleId/eindtoets/:caseId"
+            element={<CasePracticeScreen routeMode="exam" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('EINDTOETS')).toBeInTheDocument();
+    expect(screen.getByTestId('case-intro-next-button')).toHaveTextContent('Start eindtoets');
+
+    await user.click(screen.getByTestId('case-intro-next-button'));
+    expect(mockedStartCase).toHaveBeenCalledWith('mod-kraam', 'exam-1');
+    expect(await screen.findByTestId('question-text')).toHaveTextContent(
+      'Welke twee controles doe je eerst?',
+    );
+    expect(screen.queryByTestId('review-case-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('question-instruction')).toHaveTextContent(
+      'Kies alle juiste antwoorden.',
+    );
+    expect(screen.getByTestId('question-options')).toHaveAttribute('role', 'group');
+    expect(screen.getByTestId('question-image')).toHaveAttribute(
+      'src',
+      'https://cdn.example.nl/situatie.png',
+    );
+    expect(screen.getByTestId('option-image-opt-a')).toHaveAttribute(
+      'src',
+      '/api/courses/assets/img-a',
+    );
+    expect(screen.getByTestId('option-image-opt-b')).toHaveAttribute(
+      'src',
+      '/api/courses/assets/img-b',
+    );
+    expect(screen.queryByTestId('option-image-opt-c')).not.toBeInTheDocument();
+
+    const optA = screen.getByTestId('option-button-opt-a');
+    const optB = screen.getByTestId('option-button-opt-b');
+    expect(optA).toHaveAttribute('role', 'checkbox');
+    expect(optA).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(optA);
+    await user.click(optB);
+    expect(optA).toHaveAttribute('aria-checked', 'true');
+    expect(optB).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('submit-answer-button')).toBeEnabled();
+
+    await user.click(optB);
+    expect(optB).toHaveAttribute('aria-checked', 'false');
+    await user.click(optB);
+
+    await user.click(screen.getByTestId('submit-answer-button'));
+    expect(mockedSubmitQuestionAnswer).toHaveBeenCalledWith('mod-kraam', 'exam-1', 'q-multi', [
+      'opt-a',
+      'opt-b',
+    ]);
+    expect(await screen.findByTestId('answer-feedback')).toHaveTextContent(
+      'Beide controles zijn direct nodig.',
+    );
+
+    await user.click(screen.getByTestId('case-next-step-button'));
+    expect(screen.getByTestId('case-completed-heading')).toHaveTextContent('Eindtoets behaald');
+    expect(screen.queryByTestId('review-case-button')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-kraam')).toBeNull();
+
+    await user.click(screen.getByTestId('completed-overview-button'));
+    expect(screen.getByTestId('exam-overview-screen')).toBeInTheDocument();
+  });
+
+  it('shows calm FAILED and COMPLETED states in TEST mode with review modal and direct resetCase', async () => {
+    const examCase: CourseCase = {
+      ...makePphCase('DOING'),
+      uuid: 'exam-2',
+      name: 'Eindtoets acute zorg',
+      background_text: '<p>Achtergrond bij deze eindtoets.</p>',
+      type: 'TEST',
+      progress: {
+        user_uuid: 'u-1',
+        case_uuid: 'exam-2',
+        status: 'DOING',
+        current_question_uuid: 'q-1',
+        started_at: '2026-12-05T10:00:00Z',
+        completed_at: null,
+        deadline: null,
+      },
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([
+      { uuid: 't-1', case_uuid: 'exam-2', term: 'Saturatie', description: 'Zuurstofgehalte.' },
+    ]);
+    mockedListModuleCases.mockResolvedValueOnce([makePphCase('COMPLETED')]);
+    mockedGetCurrentQuestion
+      .mockResolvedValueOnce({
+        uuid: 'q-1',
+        case_uuid: 'exam-2',
+        description: 'Wat doe je eerst?',
+        type: 'MULTIPLE_CHOICE',
+        options: [
+          { uuid: 'opt-wrong', text: 'Wachten' },
+          { uuid: 'opt-right', text: 'Direct handelen' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        uuid: 'q-1',
+        case_uuid: 'exam-2',
+        description: 'Wat doe je eerst?',
+        type: 'MULTIPLE_CHOICE',
+        options: [
+          { uuid: 'opt-wrong', text: 'Wachten' },
+          { uuid: 'opt-right', text: 'Direct handelen' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        uuid: 'q-1',
+        case_uuid: 'exam-2',
+        description: 'Wat doe je eerst?',
+        type: 'MULTIPLE_CHOICE',
+        options: [
+          { uuid: 'opt-wrong', text: 'Wachten' },
+          { uuid: 'opt-right', text: 'Direct handelen' },
+        ],
+      });
+    mockedSubmitQuestionAnswer
+      .mockResolvedValueOnce({
+        progress: { ...examCase.progress, status: 'FAILED' },
+        correct: false,
+        explanation: 'Wachten geeft extra risico.',
+      })
+      .mockResolvedValueOnce({
+        progress: { ...examCase.progress, status: 'COMPLETED' },
+        correct: true,
+      });
+    mockedStartCase.mockResolvedValueOnce({ ...examCase.progress, status: 'DOING' });
+    mockedResetCase.mockResolvedValueOnce({ ...examCase.progress, status: 'DOING' });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/eindtoets/exam-2']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId/eindtoets"
+            element={<div data-testid="exam-overview-screen">Eindtoets overzicht</div>}
+          />
+          <Route
+            path="/modules/:moduleId/eindtoets/:caseId"
+            element={<CasePracticeScreen routeMode="exam" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('review-case-button')).toHaveTextContent(
+      'Achtergrond teruglezen',
+    );
+    await user.click(screen.getByTestId('option-button-opt-wrong'));
+    await user.click(screen.getByTestId('submit-answer-button'));
+
+    const failedFeedback = await screen.findByTestId('answer-feedback');
+    expect(failedFeedback).toHaveTextContent('Nog niet behaald');
+    expect(failedFeedback).toHaveTextContent('Wachten geeft extra risico.');
+    expect(failedFeedback.textContent?.toLowerCase()).not.toContain('gezakt');
+    expect(failedFeedback.textContent?.toLowerCase()).not.toContain('gefaald');
+
+    await user.click(screen.getByTestId('case-restart-button'));
+    expect(mockedStartCase).toHaveBeenCalledWith('mod-kraam', 'exam-2');
+
+    await user.click(await screen.findByTestId('option-button-opt-right'));
+    await user.click(screen.getByTestId('submit-answer-button'));
+    await user.click(await screen.findByTestId('case-next-step-button'));
+
+    expect(screen.getByTestId('case-completed-heading')).toHaveTextContent('Eindtoets behaald');
+    await user.click(screen.getByTestId('review-case-button'));
+    expect(screen.getByTestId('review-case-modal')).toHaveTextContent('Saturatie');
+    await user.click(screen.getByTestId('close-review-modal-button'));
+
+    expect(screen.getByTestId('completed-retry-button')).toHaveTextContent('Opnieuw maken');
+    await user.click(screen.getByTestId('completed-retry-button'));
+    expect(mockedResetCase).toHaveBeenCalledWith('mod-kraam', 'exam-2');
+    expect(await screen.findByTestId('question-text')).toHaveTextContent('Wat doe je eerst?');
+  });
+
+  it('blocks direct exam URL access without calling startCase or getCurrentQuestion when practice cases are incomplete', async () => {
+    const examCase: CourseCase = {
+      ...makePphCase('DOING'),
+      uuid: 'exam-locked',
+      name: 'Eindtoets kraamzorg',
+      type: 'TEST',
+      progress: {
+        user_uuid: 'u-1',
+        case_uuid: 'exam-locked',
+        status: 'DOING',
+        current_question_uuid: 'q-1',
+        started_at: '2026-12-05T10:00:00Z',
+        completed_at: null,
+        deadline: null,
+      },
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedListModuleCases.mockResolvedValueOnce([makePphCase('DOING'), examCase]);
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/eindtoets/exam-locked']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId"
+            element={<div data-testid="module-cases-screen">Oefencasussen</div>}
+          />
+          <Route
+            path="/modules/:moduleId/eindtoets"
+            element={<div data-testid="exam-overview-screen">Eindtoets overzicht</div>}
+          />
+          <Route
+            path="/modules/:moduleId/eindtoets/:caseId"
+            element={<CasePracticeScreen routeMode="exam" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const lockedState = await screen.findByTestId('exam-locked-state');
+    expect(lockedState).toHaveTextContent('Eindtoets nog vergrendeld');
+    expect(lockedState).toHaveTextContent(
+      'Rond eerst alle oefencasussen van deze module af (0 van 1 afgerond) voordat je de eindtoets start.',
+    );
+    expect(mockedStartCase).not.toHaveBeenCalled();
+    expect(mockedGetCurrentQuestion).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-kraam')).toBeNull();
+
+    await user.click(screen.getByTestId('exam-locked-cases-button'));
+    expect(screen.getByTestId('module-cases-screen')).toBeInTheDocument();
+  });
+
+  it('blocks direct /cases/:caseId URL access for a TEST item when practice cases are incomplete', async () => {
+    const examCase: CourseCase = {
+      ...makePphCase('NOT_STARTED'),
+      uuid: 'exam-direct',
+      name: 'Eindtoets kraamzorg',
+      type: 'TEST',
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedListModuleCases.mockResolvedValueOnce([makePphCase('NOT_STARTED'), examCase]);
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/cases/exam-direct']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId/eindtoets"
+            element={<div data-testid="exam-overview-screen">Eindtoets overzicht</div>}
+          />
+          <Route path="/modules/:moduleId/cases/:caseId" element={<CasePracticeScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('exam-locked-state')).toHaveTextContent(
+      'Eindtoets nog vergrendeld',
+    );
+    expect(mockedStartCase).not.toHaveBeenCalled();
+    expect(mockedGetCurrentQuestion).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('umcg_last_opened_case_mod-kraam')).toBeNull();
+
+    await user.click(screen.getByTestId('exam-locked-overview-button'));
+    expect(screen.getByTestId('exam-overview-screen')).toBeInTheDocument();
+  });
+
+  it('allows CMS admins to preview a locked exam with a calm preview banner', async () => {
+    mockedUseAuth.mockReturnValue({
+      user: {
+        ...nurseUser,
+        uuid: 'u-cms',
+        permissions: [{ resource: 'CASES', access: 'READ' }],
+      },
+      isLoading: false,
+      pendingChallengeToken: null,
+      signIn: vi.fn(),
+      verifyTwoFactor: vi.fn(),
+      cancelTwoFactor: vi.fn(),
+      registerAccount: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const examCase: CourseCase = {
+      ...makePphCase('NOT_STARTED'),
+      uuid: 'exam-preview',
+      name: 'Eindtoets kraamzorg',
+      background_text: null,
+      type: 'TEST',
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedListModuleCases.mockResolvedValueOnce([makePphCase('NOT_STARTED'), examCase]);
+    mockedStartCase.mockResolvedValueOnce({ ...examCase.progress, status: 'DOING' });
+    mockedGetCurrentQuestion.mockResolvedValueOnce({
+      uuid: 'q-1',
+      case_uuid: 'exam-preview',
+      description: 'Eerste toetsvraag?',
+      type: 'TRUE_FALSE',
+      options: [
+        { uuid: 'opt-ja', text: 'Ja' },
+        { uuid: 'opt-nee', text: 'Nee' },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/eindtoets/exam-preview']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId/eindtoets/:caseId"
+            element={<CasePracticeScreen routeMode="exam" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('exam-admin-preview-banner')).toHaveTextContent(
+      'Beheerdervoorvertoning: voor verpleegkundigen is deze eindtoets pas beschikbaar na het afronden van alle oefencasussen.',
+    );
+    expect(screen.queryByTestId('exam-locked-state')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('case-intro-next-button'));
+    expect(mockedStartCase).toHaveBeenCalledWith('mod-kraam', 'exam-preview');
+    expect(await screen.findByTestId('question-text')).toHaveTextContent('Eerste toetsvraag?');
+    expect(screen.getByTestId('exam-admin-preview-banner')).toBeInTheDocument();
+  });
+
+  it('shows short confirmation for intermediate correct exam answers while keeping backend explanation on wrong answers', async () => {
+    const examCase: CourseCase = {
+      ...makePphCase('DOING'),
+      uuid: 'exam-feedback',
+      name: 'Eindtoets kraamzorg',
+      background_text: null,
+      type: 'TEST',
+    };
+
+    mockedGetModuleCase.mockResolvedValueOnce(examCase);
+    mockedListCaseTerms.mockResolvedValueOnce([]);
+    mockedListModuleCases.mockResolvedValueOnce([makePphCase('COMPLETED'), examCase]);
+    mockedGetCurrentQuestion.mockResolvedValueOnce({
+      uuid: 'q-1',
+      case_uuid: 'exam-feedback',
+      description: 'Vraag 1?',
+      type: 'TRUE_FALSE',
+      options: [
+        { uuid: 'opt-ja', text: 'Ja' },
+        { uuid: 'opt-nee', text: 'Nee' },
+      ],
+    });
+    mockedSubmitQuestionAnswer
+      .mockResolvedValueOnce({
+        progress: { ...examCase.progress, current_question_uuid: 'q-2' },
+        correct: true,
+        explanation: 'Uitgebreide coachinguitleg die verborgen blijft tijdens de toets.',
+        next_question: {
+          uuid: 'q-2',
+          case_uuid: 'exam-feedback',
+          description: 'Vraag 2?',
+          type: 'TRUE_FALSE',
+          options: [
+            { uuid: 'opt-1', text: 'Optie 1' },
+            { uuid: 'opt-2', text: 'Optie 2' },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        progress: { ...examCase.progress, status: 'FAILED' },
+        correct: false,
+        explanation: 'Dit beleid past niet bij de richtlijn.',
+      });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/modules/mod-kraam/eindtoets/exam-feedback']}>
+        <Routes>
+          <Route
+            path="/modules/:moduleId/eindtoets/:caseId"
+            element={<CasePracticeScreen routeMode="exam" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByTestId('option-button-opt-ja'));
+    await user.click(screen.getByTestId('submit-answer-button'));
+
+    const correctFeedback = await screen.findByTestId('answer-feedback');
+    expect(correctFeedback).toHaveTextContent('Antwoord goedgekeurd');
+    expect(correctFeedback).toHaveTextContent(
+      'Je antwoord is juist. Ga door naar de volgende vraag.',
+    );
+    expect(correctFeedback).not.toHaveTextContent('Uitgebreide coachinguitleg');
+
+    await user.click(screen.getByTestId('case-next-step-button'));
+    expect(screen.getByTestId('question-text')).toHaveTextContent('Vraag 2?');
+
+    await user.click(screen.getByTestId('option-button-opt-2'));
+    await user.click(screen.getByTestId('submit-answer-button'));
+
+    const wrongFeedback = await screen.findByTestId('answer-feedback');
+    expect(wrongFeedback).toHaveTextContent('Nog niet behaald');
+    expect(wrongFeedback).toHaveTextContent('Dit beleid past niet bij de richtlijn.');
   });
 });

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import babyIllustration from '../assets/images/baby-illustration.png';
 import motherIllustration from '../assets/images/mother-illustration.png';
 import { AppHeader } from '../components/AppHeader';
+import { useTranslation } from '../context/PreferencesContext';
 
 type Props = {
   email: string;
@@ -13,16 +14,15 @@ type Props = {
 
 export function HomeScreen({ email, displayName, canAccessCms = false }: Props) {
   const navigate = useNavigate();
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const [showHelpInfo, setShowHelpInfo] = useState(false);
 
   const greetingName = displayName && displayName.trim() !== '' ? displayName.trim() : email;
 
-  // Show placeholder notice until the Help screen is built in a later sprint
   function handleHelpClick() {
-    setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.');
+    setShowHelpInfo(true);
   }
 
-  // Show placeholder notice until the Reading Settings screen is built in a later sprint
   function handleSettingsClick() {
     navigate('/instellingen');
   }
@@ -31,7 +31,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
     <div className="menu-page">
       <AppHeader
         variant="nurse"
-        title="Menu"
+        title={t('menu.title')}
         onHelpClick={handleHelpClick}
         onSettingsClick={handleSettingsClick}
       />
@@ -44,17 +44,17 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
             onClick={() => navigate('/cms')}
             className="menu-back-button"
           >
-            ← Terug naar CMS
+            {t('menu.backToCms')}
           </button>
         ) : null}
 
         <h1 data-testid="welcome-text" className="menu-greeting">
-          Welkom terug {greetingName}!
+          {t('menu.greeting', { name: greetingName })}
         </h1>
 
-        {infoMessage ? (
+        {showHelpInfo ? (
           <div data-testid="menu-info" role="status" className="alert-info">
-            {infoMessage}
+            {t('help.comingSoon')}
           </div>
         ) : null}
 
@@ -65,7 +65,7 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
             onClick={() => navigate('/modules')}
             className="menu-option menu-option--primary"
           >
-            Oefenen met een casus
+            {t('menu.casesButton')}
           </button>
 
           <button
@@ -74,16 +74,16 @@ export function HomeScreen({ email, displayName, canAccessCms = false }: Props) 
             onClick={() => navigate('/theorie')}
             className="menu-option menu-option--secondary"
           >
-            Theorie bekijken
+            {t('menu.theoryButton')}
           </button>
 
           <button
             type="button"
             data-testid="menu-exam-button"
-            onClick={() => setInfoMessage('Eindtoets wordt in een volgende sprint toegevoegd.')}
+            onClick={() => navigate('/eindtoets')}
             className="menu-option menu-option--secondary"
           >
-            Eindtoets
+            {t('menu.examButton')}
           </button>
         </div>
 

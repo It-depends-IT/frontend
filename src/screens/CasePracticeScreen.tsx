@@ -3,74 +3,77 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import babyIllustration from '../assets/images/baby-illustration.png';
 import { AppHeader } from '../components/AppHeader';
+import { PracticeModals } from '../components/PracticeModals';
+import { PracticeQuestionStep } from '../components/PracticeQuestionStep';
 import { RichTextContent } from '../components/RichTextContent';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../context/PreferencesContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { hasCmsAccess } from '../services/authService';
 import {
   CourseCase,
   CourseQuestion,
   CourseTerm,
-  QuestionType,
   getCurrentQuestion,
   getModuleCase,
   listCaseTerms,
+  listModuleCases,
   mapCoursesError,
   resetCase,
   saveLastOpenedCaseId,
   startCase,
   submitQuestionAnswer,
 } from '../services/coursesService';
-import { sanitizeAssetUrl } from '../utils/urlSecurity';
+import {
+  PracticeCasePrerequisite,
+  getPracticeCasePrerequisite,
+} from '../utils/exams';
+import {
+  AnsweredStep,
+  PracticeFeedback,
+  PracticePhase,
+  PracticeRouteMode,
+  getPracticeCopy,
+  hasBackgroundText,
+} from '../utils/practiceRunner';
 
-type PracticePhase = 'intro' | 'background' | 'question' | 'completed';
-
-type AnswerFeedback =
-  | { outcome: 'next'; nextQuestion: CourseQuestion; explanation?: string }
-  | { outcome: 'completed'; explanation?: string }
-  | { outcome: 'failed'; explanation?: string };
-
-type AnsweredStep = {
-  question: CourseQuestion;
-  selectedOptionId: string;
-  feedback: AnswerFeedback;
+type CasePracticeScreenProps = {
+  routeMode?: PracticeRouteMode;
 };
 
-function getQuestionTypeLabel(type: QuestionType): string {
-  switch (type) {
-    case 'TRUE_FALSE':
-      return 'Ja / Nee';
-    case 'IMAGE':
-      return 'Kies de juiste handeling';
-    default:
-      return 'Kies een antwoord';
-  }
-}
-
-export function CasePracticeScreen() {
+export function CasePracticeScreen({ routeMode = 'case' }: CasePracticeScreenProps) {
   const { moduleId, caseId } = useParams<{ moduleId: string; caseId: string }>();
   const { user } = useAuth();
+  const { language, t } = useTranslation();
   const userId = user?.uuid ?? null;
+  const canPreviewAsCms = hasCmsAccess(user);
   const navigate = useNavigate();
 
   const [caseData, setCaseData] = useState<CourseCase | null>(null);
   const [terms, setTerms] = useState<CourseTerm[]>([]);
+  const [examPrerequisite, setExamPrerequisite] = useState<PracticeCasePrerequisite | null>(null);
   const [phase, setPhase] = useState<PracticePhase>('intro');
   const [currentQuestion, setCurrentQuestion] = useState<CourseQuestion | null>(null);
   const [questionHistory, setQuestionHistory] = useState<AnsweredStep[]>([]);
   const [stepNumber, setStepNumber] = useState(1);
-  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
+  const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<PracticeFeedback | null>(null);
   const [previousAttemptFailed, setPreviousAttemptFailed] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [actionErrorSource, setActionErrorSource] = useState<unknown>(null);
+  const [showHelpInfo, setShowHelpInfo] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showInterruptModal, setShowInterruptModal] = useState(false);
+  const requestIdRef = useRef(0);
   const reviewModalRef = useRef<HTMLDivElement | null>(null);
   const interruptModalRef = useRef<HTMLDivElement | null>(null);
+
+  const errorMessage = loadError !== null ? mapCoursesError(loadError, language) : null;
+  const actionError =
+    actionErrorSource !== null ? mapCoursesError(actionErrorSource, language) : null;
 
   const closeReviewModal = useCallback(() => setShowReviewModal(false), []);
   const closeInterruptModal = useCallback(() => setShowInterruptModal(false), []);
@@ -79,27 +82,60 @@ export function CasePracticeScreen() {
   useFocusTrap(interruptModalRef, showInterruptModal, closeInterruptModal);
 
   const loadCase = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+
     if (!userId || !moduleId || !caseId) {
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
-    setErrorMessage(null);
-    setActionError(null);
+    setLoadError(null);
+    setActionErrorSource(null);
     setFeedback(null);
-    setSelectedOptionId(null);
+    setSelectedOptionIds([]);
     setCurrentQuestion(null);
     setQuestionHistory([]);
+    setExamPrerequisite(null);
 
     try {
-      const [fetchedCase, fetchedTerms] = await Promise.all([
+      const baseRequests = Promise.all([
         getModuleCase(moduleId, caseId),
         listCaseTerms(moduleId, caseId),
       ]);
-      setCaseData(fetchedCase);
-      setTerms(fetchedTerms);
-      saveLastOpenedCaseId(moduleId, caseId);
+      const moduleCasesRequest =
+        routeMode === 'exam' ? listModuleCases(moduleId) : Promise.resolve(null);
+      const [[fetchedCase, fetchedTerms], prefetchedModuleCases] = await Promise.all([
+        baseRequests,
+        moduleCasesRequest,
+      ]);
+      if (requestIdRef.current !== requestId) {
+        return;
+      }
+
+      const shouldCheckPrerequisite = routeMode === 'exam' || fetchedCase.type === 'TEST';
+      if (shouldCheckPrerequisite) {
+        const moduleCases = prefetchedModuleCases ?? (await listModuleCases(moduleId));
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
+        const prerequisite = getPracticeCasePrerequisite(moduleCases, canPreviewAsCms);
+        setExamPrerequisite(prerequisite);
+        setCaseData(fetchedCase);
+        setTerms(fetchedTerms);
+        if (fetchedCase.type === 'CASE' && prerequisite.isUnlocked) {
+          saveLastOpenedCaseId(moduleId, caseId);
+        }
+        if (!prerequisite.isUnlocked) {
+          setPreviousAttemptFailed(false);
+          return;
+        }
+      } else {
+        setCaseData(fetchedCase);
+        setTerms(fetchedTerms);
+        saveLastOpenedCaseId(moduleId, caseId);
+      }
 
       const status = fetchedCase.progress.status;
       if (status === 'COMPLETED') {
@@ -107,6 +143,9 @@ export function CasePracticeScreen() {
         setPhase('completed');
       } else if (status === 'DOING' || status === 'EXTENDED') {
         const question = await getCurrentQuestion(moduleId, caseId);
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
         setCurrentQuestion(question);
         setStepNumber(1);
         setPreviousAttemptFailed(false);
@@ -116,20 +155,42 @@ export function CasePracticeScreen() {
         setPhase('intro');
       }
     } catch (err) {
-      setErrorMessage(mapCoursesError(err));
+      if (requestIdRef.current !== requestId) {
+        return;
+      }
+      setLoadError(err);
     } finally {
-      setIsLoading(false);
+      if (requestIdRef.current === requestId) {
+        setIsLoading(false);
+      }
     }
-  }, [userId, moduleId, caseId]);
+  }, [userId, moduleId, caseId, routeMode, canPreviewAsCms]);
 
   useEffect(() => {
     void loadCase();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [loadCase]);
 
+  const isExam = routeMode === 'exam' || caseData?.type === 'TEST';
+  const hasBackground = hasBackgroundText(caseData);
+  const showBackgroundStep = !isExam || hasBackground;
+  const showReviewButton = !isExam || hasBackground || terms.length > 0;
+  const copy = getPracticeCopy(isExam, { hasBackground }, language);
+  const backToOverviewPath = isExam
+    ? moduleId
+      ? `/modules/${moduleId}/eindtoets`
+      : '/eindtoets'
+    : moduleId
+      ? `/modules/${moduleId}`
+      : '/modules';
+  const caseName = caseData?.name?.trim() || copy.defaultTitle;
+
   function handleRetryCompletedCase() {
-    setActionError(null);
+    setActionErrorSource(null);
     setFeedback(null);
-    setSelectedOptionId(null);
+    setSelectedOptionIds([]);
     setCurrentQuestion(null);
     setQuestionHistory([]);
     setPreviousAttemptFailed(false);
@@ -137,18 +198,23 @@ export function CasePracticeScreen() {
   }
 
   async function handleStartOrRestart() {
-    if (!userId || !moduleId || !caseId || isBusy) {
+    if (!userId || !moduleId || !caseId || isBusy || (isExam && examPrerequisite && !examPrerequisite.isUnlocked)) {
       return;
     }
 
-    if (phase === 'background' && currentQuestion && !previousAttemptFailed && feedback?.outcome !== 'failed') {
-      setActionError(null);
+    if (
+      phase === 'background' &&
+      currentQuestion &&
+      !previousAttemptFailed &&
+      feedback?.outcome !== 'failed'
+    ) {
+      setActionErrorSource(null);
       setPhase('question');
       return;
     }
 
     setIsBusy(true);
-    setActionError(null);
+    setActionErrorSource(null);
     try {
       const progress =
         caseData?.progress.status === 'COMPLETED'
@@ -159,30 +225,79 @@ export function CasePracticeScreen() {
       setCurrentQuestion(question);
       setQuestionHistory([]);
       setStepNumber(1);
-      setSelectedOptionId(null);
+      setSelectedOptionIds([]);
       setFeedback(null);
       setPreviousAttemptFailed(false);
       setPhase('question');
     } catch (err) {
-      setActionError(mapCoursesError(err));
+      setActionErrorSource(err);
     } finally {
       setIsBusy(false);
     }
   }
 
-  async function handleSubmitAnswer() {
-    if (!userId || !moduleId || !caseId || !currentQuestion || !selectedOptionId || isBusy) {
+  async function handleResetCompletedExam() {
+    if (!userId || !moduleId || !caseId || isBusy || (isExam && examPrerequisite && !examPrerequisite.isUnlocked)) {
       return;
     }
 
     setIsBusy(true);
-    setActionError(null);
+    setActionErrorSource(null);
     try {
+      const progress = await resetCase(moduleId, caseId);
+      const question = await getCurrentQuestion(moduleId, caseId);
+      setCaseData((prev) => (prev ? { ...prev, progress } : prev));
+      setCurrentQuestion(question);
+      setQuestionHistory([]);
+      setStepNumber(1);
+      setSelectedOptionIds([]);
+      setFeedback(null);
+      setPreviousAttemptFailed(false);
+      setPhase('question');
+    } catch (err) {
+      setActionErrorSource(err);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function handleToggleOption(optionId: string) {
+    if (!currentQuestion || feedback !== null || isBusy) {
+      return;
+    }
+
+    if (currentQuestion.type === 'MULTIPLE_ANSWER') {
+      setSelectedOptionIds((prev) =>
+        prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId],
+      );
+      return;
+    }
+
+    setSelectedOptionIds([optionId]);
+  }
+
+  async function handleSubmitAnswer() {
+    if (
+      !userId ||
+      !moduleId ||
+      !caseId ||
+      !currentQuestion ||
+      selectedOptionIds.length === 0 ||
+      isBusy
+    ) {
+      return;
+    }
+
+    setIsBusy(true);
+    setActionErrorSource(null);
+    try {
+      const selection =
+        currentQuestion.type === 'MULTIPLE_ANSWER' ? selectedOptionIds : selectedOptionIds[0];
       const result = await submitQuestionAnswer(
         moduleId,
         caseId,
         currentQuestion.uuid,
-        selectedOptionId,
+        selection,
       );
       setCaseData((prev) => (prev ? { ...prev, progress: result.progress } : prev));
 
@@ -198,7 +313,7 @@ export function CasePracticeScreen() {
         });
       }
     } catch (err) {
-      setActionError(mapCoursesError(err));
+      setActionErrorSource(err);
     } finally {
       setIsBusy(false);
     }
@@ -214,18 +329,18 @@ export function CasePracticeScreen() {
         ...prev,
         {
           question: currentQuestion,
-          selectedOptionId: selectedOptionId ?? '',
+          selectedOptionIds,
           feedback,
         },
       ]);
       setCurrentQuestion(feedback.nextQuestion);
       setStepNumber((prev) => prev + 1);
-      setSelectedOptionId(null);
+      setSelectedOptionIds([]);
       setFeedback(null);
-      setActionError(null);
+      setActionErrorSource(null);
     } else if (feedback.outcome === 'completed') {
       setFeedback(null);
-      setSelectedOptionId(null);
+      setSelectedOptionIds([]);
       setPhase('completed');
     }
   }
@@ -235,30 +350,27 @@ export function CasePracticeScreen() {
       return;
     }
 
-    setActionError(null);
+    setActionErrorSource(null);
     if (questionHistory.length > 0) {
       const previous = questionHistory[questionHistory.length - 1];
       setQuestionHistory((prev) => prev.slice(0, -1));
       setCurrentQuestion(previous.question);
-      setSelectedOptionId(previous.selectedOptionId);
+      setSelectedOptionIds(previous.selectedOptionIds);
       setFeedback(previous.feedback);
       setStepNumber((prev) => Math.max(1, prev - 1));
       return;
     }
 
-    setPhase('background');
+    setPhase(showBackgroundStep ? 'background' : 'intro');
   }
 
   function handleHelpClick() {
-    setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.');
+    setShowHelpInfo(true);
   }
 
   function handleSettingsClick() {
     navigate('/instellingen');
   }
-
-  const backToOverviewPath = moduleId ? `/modules/${moduleId}` : '/modules';
-  const caseName = caseData?.name?.trim() || 'Oefencasus';
 
   return (
     <div className="overview-page">
@@ -270,21 +382,26 @@ export function CasePracticeScreen() {
       />
 
       <main id="main-content" tabIndex={-1} className="case-main">
-        {infoMessage ? (
+        {showHelpInfo ? (
           <div data-testid="case-info" role="status" className="alert-info overview-alert">
-            {infoMessage}
+            {t('help.comingSoon')}
           </div>
         ) : null}
 
         {isLoading ? (
-          <div data-testid="case-loading" className="overview-empty" role="status" aria-label="Casus laden">
+          <div
+            data-testid="case-loading"
+            className="overview-empty"
+            role="status"
+            aria-label={copy.loadingLabel}
+          >
             <div className="spinner" />
-            <p className="overview-empty-text">Casus laden…</p>
+            <p className="overview-empty-text">{copy.loadingLabel}…</p>
           </div>
         ) : errorMessage || !caseData ? (
           <div data-testid="case-error" className="overview-empty">
             <div role="alert" className="alert-error overview-alert">
-              {errorMessage || 'Deze casus kon niet worden geladen.'}
+              {errorMessage || copy.errorFallback}
             </div>
             <div className="case-error-actions">
               <button
@@ -293,7 +410,7 @@ export function CasePracticeScreen() {
                 onClick={() => void loadCase()}
                 className="case-secondary-button"
               >
-                Opnieuw proberen
+                {t('common.retry')}
               </button>
               <button
                 type="button"
@@ -301,511 +418,305 @@ export function CasePracticeScreen() {
                 onClick={() => navigate(backToOverviewPath)}
                 className="case-primary-button"
               >
-                Naar overzicht
+                {t('common.toOverview')}
               </button>
             </div>
           </div>
-        ) : phase === 'intro' ? (
-          <section data-testid="case-intro-step" className="case-step">
-            <div className="case-heading">
-              <span className="case-eyebrow">CASUS · OEFENEN</span>
-              <h1 data-testid="case-title" className="overview-title">
-                {caseName}
-              </h1>
-              {caseData.description?.trim() ? (
-                <RichTextContent html={caseData.description} className="overview-subtitle" />
-              ) : null}
-            </div>
-
-            {previousAttemptFailed ? (
-              <div data-testid="case-failed-notice" role="status" className="alert-info overview-alert">
-                Je vorige poging is niet afgerond. Lees de casus rustig door en probeer het opnieuw.
-              </div>
-            ) : null}
-
-            <div className="case-two-col">
-              <div className="case-intro-card">
-                <h2 className="case-card-heading">Oefen stap voor stap</h2>
-                <ol className="case-step-list">
-                  <li>Lees de achtergrond en de actuele situatie.</li>
-                  <li>Maak keuzes bij de vragen in deze casus.</li>
-                  <li>Bekijk de feedback en uitleg bij je keuze.</li>
-                  <li>Reflecteer op je aanpak.</li>
-                </ol>
-                <p className="case-privacy-note">
-                  Je antwoorden blijven privé. Je leidinggevende ziet alleen of je de casus hebt
-                  gestart of afgerond.
-                </p>
-              </div>
-
-              <div className="case-meta-card">
-                <img src={babyIllustration} alt="" aria-hidden="true" className="case-meta-img" />
-                <p className="case-meta-title">
-                  {caseData.estimated_study_time !== null
-                    ? `Geschatte tijd: ${caseData.estimated_study_time} min`
-                    : 'Oefencasus'}
-                </p>
-                <p className="case-meta-note">
-                  Onderwijsconcept · handelen volgens het lokale protocol.
-                </p>
-              </div>
-            </div>
-
-            <div className="case-footer">
+        ) : isExam && examPrerequisite && !examPrerequisite.isUnlocked ? (
+          <section data-testid="exam-locked-state" className="exam-locked-card">
+            <h1 className="exam-locked-title">{t('practice.locked.title')}</h1>
+            <p className="exam-locked-text">
+              {t('practice.locked.text', {
+                completed: examPrerequisite.completedPracticeCount,
+                total: examPrerequisite.totalPracticeCount,
+              })}
+            </p>
+            <div className="exam-locked-actions">
               <button
                 type="button"
-                data-testid="case-intro-back-button"
+                data-testid="exam-locked-overview-button"
                 onClick={() => navigate(backToOverviewPath)}
                 className="case-secondary-button"
               >
-                Vorige
+                {t('common.toOverview')}
               </button>
               <button
                 type="button"
-                data-testid="case-intro-next-button"
-                onClick={() => setPhase('background')}
+                data-testid="exam-locked-cases-button"
+                onClick={() => navigate(moduleId ? `/modules/${moduleId}` : '/modules')}
                 className="case-primary-button"
               >
-                Volgende
+                {t('practice.locked.goToCases')}
               </button>
             </div>
           </section>
-        ) : phase === 'background' ? (
-          <section data-testid="case-background-step" className="case-step">
-            <div className="case-heading">
-              <span className="case-eyebrow">DE SITUATIE · ACHTERGROND</span>
-              <h1 className="overview-title">Achtergrond van de casus</h1>
-              <p className="overview-subtitle">
-                Lees de achtergrond voordat je de vragen beantwoordt.
-              </p>
-            </div>
-
-            {actionError ? (
-              <div data-testid="case-action-error" role="alert" className="alert-error overview-alert">
-                {actionError}
-              </div>
-            ) : null}
-
-            <div className={terms.length > 0 ? 'case-two-col' : 'case-single-col'}>
-              <div className="case-surface-card">
-                <h2 className="case-card-heading">{caseName}</h2>
-                <RichTextContent
-                  testId="case-background-text"
-                  className="case-body-text"
-                  html={
-                    caseData.background_text?.trim() ||
-                    caseData.description?.trim() ||
-                    'Geen aanvullende achtergrondtekst beschikbaar.'
-                  }
-                />
-              </div>
-
-              {terms.length > 0 ? (
-                <aside data-testid="case-terms-box" className="case-surface-card" aria-label="Begrippenlijst">
-                  <h2 className="case-card-heading">Begrippenlijst</h2>
-                  <dl className="case-terms-list">
-                    {terms.map((item) => (
-                      <div key={item.uuid} className="case-term-item">
-                        <dt className="case-term-name">{item.term}</dt>
-                        <dd className="case-term-description">{item.description}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </aside>
-              ) : null}
-            </div>
-
-            <div className="case-footer">
-              <button
-                type="button"
-                data-testid="case-background-back-button"
-                disabled={isBusy}
-                onClick={() => setPhase('intro')}
-                className="case-secondary-button"
-              >
-                Vorige
-              </button>
-              <button
-                type="button"
-                data-testid="case-start-button"
-                disabled={isBusy}
-                onClick={() => void handleStartOrRestart()}
-                className="case-primary-button"
-              >
-                {currentQuestion && !previousAttemptFailed
-                  ? 'Verder met casus'
-                  : isBusy
-                    ? 'Starten…'
-                    : 'Start casus'}
-              </button>
-            </div>
-          </section>
-        ) : phase === 'question' && currentQuestion ? (
-          <section data-testid="case-question-step" className="case-step case-step--question">
-            <div className="case-question-header">
-              <span data-testid="case-step-label" className="case-eyebrow">
-                VRAAG {stepNumber} · {getQuestionTypeLabel(currentQuestion.type).toUpperCase()}
-              </span>
-              <button
-                type="button"
-                data-testid="review-case-button"
-                onClick={() => setShowReviewModal(true)}
-                className="case-secondary-button case-secondary-button--compact"
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M2 4h7a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
-                  <path d="M22 4h-7a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h8z" />
-                </svg>
-                <span>Casus teruglezen</span>
-              </button>
-            </div>
-
-            <h1 data-testid="question-text" className="case-question-title">
-              {currentQuestion.description?.trim() || 'Kies het beste antwoord.'}
-            </h1>
-
-            {actionError ? (
-              <div data-testid="case-action-error" role="alert" className="alert-error overview-alert">
-                {actionError}
-              </div>
-            ) : null}
-
-            <div
-              data-testid="question-options"
-              className="case-options-list"
-              role="radiogroup"
-              aria-label="Antwoordopties"
-            >
-              {currentQuestion.options.map((option, index) => {
-                const letter = String.fromCharCode(65 + index);
-                const isSelected = selectedOptionId === option.uuid;
-                const isLocked = feedback !== null || isBusy;
-                const isKnowledgeQuestion =
-                  currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE';
-                let stateClass = '';
-                if (isSelected && feedback) {
-                  stateClass =
-                    feedback.outcome === 'failed'
-                      ? 'case-option--wrong'
-                      : feedback.outcome === 'completed' || isKnowledgeQuestion
-                        ? 'case-option--correct'
-                        : 'case-option--selected';
-                } else if (isSelected) {
-                  stateClass = 'case-option--selected';
-                }
-
-                const safeImageUrl = sanitizeAssetUrl(option.image?.path);
-
-                return (
-                  <button
-                    key={option.uuid}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    data-testid={`option-button-${option.uuid}`}
-                    disabled={isLocked}
-                    onClick={() => setSelectedOptionId(option.uuid)}
-                    className={`case-option ${stateClass}`.trim()}
-                  >
-                    <span className="case-option-letter" aria-hidden="true">
-                      {letter}
-                    </span>
-                    <span className="case-option-body">
-                      {safeImageUrl ? (
-                        <img
-                          src={safeImageUrl}
-                          alt={option.text?.trim() || `Optie ${letter}`}
-                          className="case-option-image"
-                        />
-                      ) : null}
-                      <span className="case-option-text">{option.text?.trim() || `Optie ${letter}`}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {feedback ? (
+        ) : (
+          <>
+            {isExam && examPrerequisite?.isCmsBypass ? (
               <div
-                data-testid="answer-feedback"
+                data-testid="exam-admin-preview-banner"
                 role="status"
-                className={
-                  feedback.outcome === 'failed'
-                    ? 'case-feedback case-feedback--error'
-                    : feedback.outcome === 'completed' ||
-                        currentQuestion.type === 'TRUE_FALSE' ||
-                        currentQuestion.type === 'IMAGE'
-                      ? 'case-feedback case-feedback--success'
-                      : 'case-feedback case-feedback--warning'
-                }
+                className="alert-info overview-alert"
               >
-                <p className="case-feedback-title">
-                  {feedback.outcome === 'failed'
-                    ? currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
-                      ? 'Onjuist antwoord'
-                      : 'Niet de beste keuze in deze situatie'
-                    : currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
-                      ? feedback.outcome === 'completed'
-                        ? 'Juist gekozen - casus afgerond'
-                        : 'Juist gekozen'
-                      : feedback.outcome === 'completed'
-                        ? 'Optimale handeling'
-                        : 'Minder optimale handeling'}
-                </p>
-                <RichTextContent
-                  className="case-feedback-text"
-                  html={
-                    feedback.outcome === 'failed'
-                      ? feedback.explanation?.trim() ||
-                        'Deze keuze past niet bij het juiste beleid in deze situatie. Probeer het scenario opnieuw.'
-                      : currentQuestion.type === 'TRUE_FALSE' || currentQuestion.type === 'IMAGE'
-                        ? feedback.outcome === 'completed'
-                          ? feedback.explanation?.trim() ||
-                            'Je hebt de laatste stap van deze casus succesvol afgerond.'
-                          : feedback.explanation?.trim() ||
-                            'Je antwoord is juist. Ga door naar de volgende stap.'
-                        : feedback.outcome === 'completed'
-                          ? feedback.explanation?.trim() ||
-                            'Je hebt de casus met deze keuze succesvol afgerond.'
-                          : feedback.explanation?.trim() ||
-                            'Er is nog een vervolgstap nodig in deze situatie. Bekijk het vervolg om verder te gaan.'
-                  }
-                />
+                {t('practice.adminPreviewBanner')}
               </div>
             ) : null}
+            {phase === 'intro' ? (
+              <section data-testid="case-intro-step" className="case-step">
+                <div className="case-heading">
+                  <span className="case-eyebrow">{copy.introEyebrow}</span>
+                  <h1 data-testid="case-title" className="overview-title">
+                    {caseName}
+                  </h1>
+                  {caseData.description?.trim() ? (
+                    <RichTextContent html={caseData.description} className="overview-subtitle" />
+                  ) : null}
+                </div>
 
-            <div className={feedback?.outcome === 'failed' ? 'case-footer' : 'case-footer case-footer--question'}>
-              {feedback?.outcome === 'failed' ? (
-                <>
+                {previousAttemptFailed ? (
+                  <div data-testid="case-failed-notice" role="status" className="alert-info overview-alert">
+                    {copy.introFailedNotice}
+                  </div>
+                ) : null}
+
+                {actionError ? (
+                  <div data-testid="case-action-error" role="alert" className="alert-error overview-alert">
+                    {actionError}
+                  </div>
+                ) : null}
+
+                <div className="case-two-col">
+                  <div className="case-intro-card">
+                    <h2 className="case-card-heading">{copy.introCardHeading}</h2>
+                    <ol className="case-step-list">
+                      {copy.introSteps.map((stepText) => (
+                        <li key={stepText}>{stepText}</li>
+                      ))}
+                    </ol>
+                    <p className="case-privacy-note">{copy.introPrivacyNote}</p>
+                  </div>
+
+                  <div className="case-meta-card">
+                    <img src={babyIllustration} alt="" aria-hidden="true" className="case-meta-img" />
+                    <p className="case-meta-title">
+                      {caseData.estimated_study_time !== null
+                        ? t('common.estimatedTime', { minutes: caseData.estimated_study_time })
+                        : copy.introMetaFallbackTitle}
+                    </p>
+                    <p className="case-meta-note">{copy.introMetaNote}</p>
+                  </div>
+                </div>
+
+                <div className="case-footer">
                   <button
                     type="button"
-                    data-testid="case-failed-overview-button"
+                    data-testid="case-intro-back-button"
+                    disabled={isBusy}
                     onClick={() => navigate(backToOverviewPath)}
                     className="case-secondary-button"
                   >
-                    Naar overzicht
+                    {t('common.previous')}
                   </button>
                   <button
                     type="button"
-                    data-testid="case-restart-button"
+                    data-testid="case-intro-next-button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      if (showBackgroundStep) {
+                        setPhase('background');
+                      } else {
+                        void handleStartOrRestart();
+                      }
+                    }}
+                    className="case-primary-button"
+                  >
+                    {!showBackgroundStep && isBusy ? t('common.starting') : copy.introNextLabel}
+                  </button>
+                </div>
+              </section>
+            ) : phase === 'background' ? (
+              <section data-testid="case-background-step" className="case-step">
+                <div className="case-heading">
+                  <span className="case-eyebrow">{copy.backgroundEyebrow}</span>
+                  <h1 className="overview-title">{copy.backgroundHeading}</h1>
+                  <p className="overview-subtitle">{copy.backgroundSubtitle}</p>
+                </div>
+
+                {actionError ? (
+                  <div data-testid="case-action-error" role="alert" className="alert-error overview-alert">
+                    {actionError}
+                  </div>
+                ) : null}
+
+                <div className={terms.length > 0 ? 'case-two-col' : 'case-single-col'}>
+                  <div className="case-surface-card">
+                    <h2 className="case-card-heading">{caseName}</h2>
+                    <RichTextContent
+                      testId="case-background-text"
+                      className="case-body-text"
+                      html={
+                        caseData.background_text?.trim() ||
+                        caseData.description?.trim() ||
+                        t('practice.noBackgroundText')
+                      }
+                    />
+                  </div>
+
+                  {terms.length > 0 ? (
+                    <aside
+                      data-testid="case-terms-box"
+                      className="case-surface-card"
+                      aria-label={t('practice.glossary')}
+                    >
+                      <h2 className="case-card-heading">{t('practice.glossary')}</h2>
+                      <dl className="case-terms-list">
+                        {terms.map((item) => (
+                          <div key={item.uuid} className="case-term-item">
+                            <dt className="case-term-name">{item.term}</dt>
+                            <dd className="case-term-description">{item.description}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </aside>
+                  ) : null}
+                </div>
+
+                <div className="case-footer">
+                  <button
+                    type="button"
+                    data-testid="case-background-back-button"
+                    disabled={isBusy}
+                    onClick={() => setPhase('intro')}
+                    className="case-secondary-button"
+                  >
+                    {t('common.previous')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="case-start-button"
                     disabled={isBusy}
                     onClick={() => void handleStartOrRestart()}
                     className="case-primary-button"
                   >
-                    {isBusy ? 'Opnieuw starten…' : 'Opnieuw proberen'}
+                    {currentQuestion && !previousAttemptFailed
+                      ? copy.backgroundResumeLabel
+                      : isBusy
+                        ? t('common.starting')
+                        : copy.backgroundStartLabel}
                   </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    data-testid="case-previous-button"
-                    disabled={isBusy}
-                    onClick={handlePreviousStep}
-                    className="case-secondary-button"
-                  >
-                    Vorige
-                  </button>
+                </div>
+              </section>
+            ) : phase === 'question' && currentQuestion ? (
+              <PracticeQuestionStep
+                copy={copy}
+                isExam={isExam}
+                stepNumber={stepNumber}
+                currentQuestion={currentQuestion}
+                selectedOptionIds={selectedOptionIds}
+                feedback={feedback}
+                actionError={actionError}
+                isBusy={isBusy}
+                showReviewButton={showReviewButton}
+                onOpenReview={() => setShowReviewModal(true)}
+                onToggleOption={handleToggleOption}
+                onSubmitAnswer={() => void handleSubmitAnswer()}
+                onAdvanceStep={handleAdvanceStep}
+                onPreviousStep={handlePreviousStep}
+                onOpenInterrupt={() => setShowInterruptModal(true)}
+                onRestart={() => void handleStartOrRestart()}
+                onBackToOverview={() => navigate(backToOverviewPath)}
+              />
+            ) : (
+              <section data-testid="case-completed-step" className="case-step">
+                <div className="case-heading">
+                  <span className="case-eyebrow">{t('practice.completedEyebrow')}</span>
+                  <h1 data-testid="case-completed-heading" className="overview-title">
+                    {copy.completedHeading}
+                  </h1>
+                  <p className="overview-subtitle">{copy.completedSubtitle}</p>
+                </div>
 
-                  <div className="case-footer-actions">
-                    <button
-                      type="button"
-                      data-testid="submit-answer-button"
-                      disabled={!selectedOptionId || feedback !== null || isBusy}
-                      onClick={() => void handleSubmitAnswer()}
-                      className="case-secondary-button case-check-button"
-                    >
-                      {isBusy ? 'Controleren…' : 'Controleer antwoord'}
-                    </button>
+                {actionError ? (
+                  <div data-testid="case-action-error" role="alert" className="alert-error overview-alert">
+                    {actionError}
+                  </div>
+                ) : null}
 
-                    <div className="case-footer-actions-row">
+                <div className="case-completion-banner">
+                  <p className="case-completion-title">{copy.completedBannerTitle}</p>
+                  <p className="case-completion-text">{copy.completedBannerText}</p>
+                </div>
+
+                {isExam ? (
+                  showReviewButton ? (
+                    <div className="case-completed-review-row">
                       <button
                         type="button"
-                        data-testid="case-interrupt-button"
-                        disabled={isBusy}
-                        onClick={() => setShowInterruptModal(true)}
+                        data-testid="review-case-button"
+                        onClick={() => setShowReviewModal(true)}
                         className="case-secondary-button"
                       >
-                        Onderbreken
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="case-next-step-button"
-                        disabled={!feedback || isBusy}
-                        onClick={handleAdvanceStep}
-                        className="case-primary-button"
-                      >
-                        {feedback?.outcome === 'completed'
-                          ? 'Bekijk afronding'
-                          : feedback?.outcome === 'next' &&
-                              currentQuestion.type !== 'TRUE_FALSE' &&
-                              currentQuestion.type !== 'IMAGE'
-                            ? 'Bekijk vervolg'
-                            : 'Volgende'}
+                        {copy.reviewButtonLabel}
                       </button>
                     </div>
+                  ) : null
+                ) : (
+                  <div className="case-surface-card">
+                    <h2 className="case-card-heading">{t('practice.reflectionHeading')}</h2>
+                    <ul className="case-reflection-list">
+                      <li>{t('practice.reflectionItem1')}</li>
+                      <li>{t('practice.reflectionItem2')}</li>
+                      <li>{t('practice.reflectionItem3')}</li>
+                    </ul>
                   </div>
-                </>
-              )}
-            </div>
-          </section>
-        ) : (
-          <section data-testid="case-completed-step" className="case-step">
-            <div className="case-heading">
-              <span className="case-eyebrow">AFRONDING</span>
-              <h1 data-testid="case-completed-heading" className="overview-title">
-                Je hebt deze casus doorlopen
-              </h1>
-              <p className="overview-subtitle">
-                Neem je inzichten mee naar een gesprek met je begeleider.
-              </p>
-            </div>
+                )}
 
-            <div className="case-completion-banner">
-              <p className="case-completion-title">Afgerond is niet hetzelfde als bekwaam</p>
-              <p className="case-completion-text">
-                Deze oefencasus helpt je redeneren en reflecteren. Bespreek klinische keuzes en
-                handelingen met je begeleider en volg het lokale protocol.
-              </p>
-            </div>
-
-            <div className="case-surface-card">
-              <h2 className="case-card-heading">Wat neem je mee?</h2>
-              <ul className="case-reflection-list">
-                <li>Welke signalen bepaalden jouw prioriteit?</li>
-                <li>Wanneer organiseerde je extra hulp?</li>
-                <li>Hoe verdeelde je de vervolgstappen binnen het team?</li>
-              </ul>
-            </div>
-
-            <div className="case-footer">
-              <button
-                type="button"
-                data-testid="completed-retry-button"
-                onClick={handleRetryCompletedCase}
-                className="case-secondary-button"
-              >
-                Opnieuw oefenen
-              </button>
-              <button
-                type="button"
-                data-testid="completed-overview-button"
-                onClick={() => navigate(backToOverviewPath)}
-                className="case-primary-button"
-              >
-                Naar overzicht
-              </button>
-            </div>
-          </section>
+                <div className="case-footer">
+                  <button
+                    type="button"
+                    data-testid="completed-retry-button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      if (isExam) {
+                        void handleResetCompletedExam();
+                      } else {
+                        handleRetryCompletedCase();
+                      }
+                    }}
+                    className="case-secondary-button"
+                  >
+                    {isExam && isBusy ? t('common.restarting') : copy.completedRetryLabel}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="completed-overview-button"
+                    onClick={() => navigate(backToOverviewPath)}
+                    className="case-primary-button"
+                  >
+                    {t('common.toOverview')}
+                  </button>
+                </div>
+              </section>
+            )}
+          </>
         )}
       </main>
 
-      {showReviewModal && caseData ? (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="review-modal-title"
-          data-testid="review-case-modal"
-          onClick={closeReviewModal}
-        >
-          <div
-            ref={reviewModalRef}
-            tabIndex={-1}
-            className="modal-card case-modal-card"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 id="review-modal-title" className="modal-title">
-              {caseName}
-            </h2>
-            <RichTextContent
-              className="case-body-text"
-              html={
-                caseData.background_text?.trim() ||
-                caseData.description?.trim() ||
-                'Geen aanvullende achtergrondtekst beschikbaar.'
-              }
-            />
-            {terms.length > 0 ? (
-              <div className="case-modal-terms">
-                <h3 className="case-modal-subheading">Begrippenlijst</h3>
-                <dl className="case-terms-list">
-                  {terms.map((item) => (
-                    <div key={item.uuid} className="case-term-item">
-                      <dt className="case-term-name">{item.term}</dt>
-                      <dd className="case-term-description">{item.description}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ) : null}
-            <div className="case-modal-actions">
-              <button
-                type="button"
-                data-testid="close-review-modal-button"
-                onClick={() => setShowReviewModal(false)}
-                className="case-primary-button"
-              >
-                Sluiten
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {showInterruptModal ? (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="interrupt-modal-title"
-          data-testid="interrupt-case-modal"
-          onClick={closeInterruptModal}
-        >
-          <div
-            ref={interruptModalRef}
-            tabIndex={-1}
-            className="modal-card"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 id="interrupt-modal-title" className="modal-title">
-              Casus onderbreken?
-            </h2>
-            <p className="modal-helper">
-              Je voortgang blijft bewaard. Je kunt deze casus later hervatten vanaf het overzicht.
-            </p>
-            <div className="case-modal-actions">
-              <button
-                type="button"
-                data-testid="cancel-interrupt-button"
-                onClick={() => setShowInterruptModal(false)}
-                className="case-secondary-button"
-              >
-                Verder oefenen
-              </button>
-              <button
-                type="button"
-                data-testid="confirm-interrupt-button"
-                onClick={() => navigate(backToOverviewPath)}
-                className="case-primary-button"
-              >
-                Naar overzicht
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <PracticeModals
+        copy={copy}
+        isExam={isExam}
+        hasBackground={hasBackground}
+        caseName={caseName}
+        caseData={caseData}
+        terms={terms}
+        showReviewModal={showReviewModal}
+        showInterruptModal={showInterruptModal}
+        reviewModalRef={reviewModalRef}
+        interruptModalRef={interruptModalRef}
+        onCloseReview={closeReviewModal}
+        onCloseInterrupt={closeInterruptModal}
+        onConfirmInterrupt={() => navigate(backToOverviewPath)}
+      />
     </div>
   );
 }

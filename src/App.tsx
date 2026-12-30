@@ -15,6 +15,8 @@ import { CmsModulesScreen } from './screens/CmsModulesScreen';
 import { CmsUserDetailScreen } from './screens/CmsUserDetailScreen';
 import { CmsUsersScreen } from './screens/CmsUsersScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
+import { FinalExamModulesScreen } from './screens/FinalExamModulesScreen';
+import { FinalExamOverviewScreen } from './screens/FinalExamOverviewScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { ModuleOverviewScreen } from './screens/ModuleOverviewScreen';
@@ -269,6 +271,42 @@ function AppRoutes() {
         element={
           user ? (
             <TheoryReaderScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/eindtoets"
+        element={
+          user ? (
+            <FinalExamModulesScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId/eindtoets"
+        element={
+          user ? (
+            <FinalExamOverviewScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId/eindtoets/:caseId"
+        element={
+          user ? (
+            <CasePracticeScreen routeMode="exam" />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (
