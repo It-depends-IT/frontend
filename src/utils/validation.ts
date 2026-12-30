@@ -1,3 +1,5 @@
+import { AppLanguage, DEFAULT_LANGUAGE, translate } from '../i18n/translations';
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOTP_PATTERN = /^[0-9]{6}$/;
 
@@ -14,16 +16,17 @@ export type RegisterInputValues = {
   nameFirst: string;
   nameLast: string;
   email: string;
-  password: string;
-  passwordConfirm: string;
+};
+
+export type PasswordFieldsErrors = {
+  password?: string;
+  passwordConfirm?: string;
 };
 
 export type RegisterFieldErrors = {
   nameFirst?: string;
   nameLast?: string;
   email?: string;
-  password?: string;
-  passwordConfirm?: string;
 };
 
 export function isValidEmail(email: string): boolean {
@@ -44,64 +47,94 @@ export function validateLogin(email: string, password: string): string | null {
   return null;
 }
 
-export function validateLoginFields(email: string, password: string): LoginFieldErrors {
+export function validateLoginFields(
+  email: string,
+  password: string,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): LoginFieldErrors {
   const errors: LoginFieldErrors = {};
   const trimmedEmail = email.trim();
 
   if (trimmedEmail === '') {
-    errors.email = 'Vul je e-mailadres in.';
+    errors.email = translate(language, 'validation.emailRequired');
   } else if (!isValidEmail(trimmedEmail)) {
-    errors.email = 'Vul een geldig e-mailadres in.';
+    errors.email = translate(language, 'validation.emailInvalid');
   }
 
   if (password === '') {
-    errors.password = 'Vul je wachtwoord in.';
+    errors.password = translate(language, 'validation.passwordRequired');
   } else if (password.length > MAX_PASSWORD_LENGTH) {
-    errors.password = `Wachtwoord mag maximaal ${MAX_PASSWORD_LENGTH} tekens lang zijn.`;
+    errors.password = translate(language, 'validation.passwordMax', {
+      max: MAX_PASSWORD_LENGTH,
+    });
   }
 
   return errors;
 }
 
-export function validateRegisterFields(values: RegisterInputValues): RegisterFieldErrors {
+export function validateNewPasswordFields(
+  password: string,
+  passwordConfirm: string,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): PasswordFieldsErrors {
+  const errors: PasswordFieldsErrors = {};
+
+  if (password === '') {
+    errors.password = translate(language, 'validation.passwordChoose');
+  } else if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = translate(language, 'validation.passwordMin', {
+      min: MIN_PASSWORD_LENGTH,
+    });
+  } else if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.password = translate(language, 'validation.passwordMax', {
+      max: MAX_PASSWORD_LENGTH,
+    });
+  }
+
+  if (passwordConfirm === '') {
+    errors.passwordConfirm = translate(language, 'validation.passwordRepeat');
+  } else if (password !== passwordConfirm) {
+    errors.passwordConfirm = translate(language, 'validation.passwordMismatch');
+  }
+
+  return errors;
+}
+
+export function validateRegisterFields(
+  values: RegisterInputValues,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): RegisterFieldErrors {
   const errors: RegisterFieldErrors = {};
   const first = values.nameFirst.trim();
   const last = values.nameLast.trim();
   const email = values.email.trim();
 
   if (first.length > MAX_FIELD_LENGTH) {
-    errors.nameFirst = `Voornaam mag maximaal ${MAX_FIELD_LENGTH} tekens lang zijn.`;
+    errors.nameFirst = translate(language, 'validation.firstNameMax', {
+      max: MAX_FIELD_LENGTH,
+    });
   }
   if (last.length > MAX_FIELD_LENGTH) {
-    errors.nameLast = `Achternaam mag maximaal ${MAX_FIELD_LENGTH} tekens lang zijn.`;
+    errors.nameLast = translate(language, 'validation.lastNameMax', {
+      max: MAX_FIELD_LENGTH,
+    });
   }
 
   if (email === '') {
-    errors.email = 'Vul je werkmailadres in.';
+    errors.email = translate(language, 'validation.workEmailRequired');
   } else if (!isValidEmail(email)) {
-    errors.email = 'Vul een geldig e-mailadres in.';
-  }
-
-  if (values.password === '') {
-    errors.password = 'Kies een wachtwoord.';
-  } else if (values.password.length < MIN_PASSWORD_LENGTH) {
-    errors.password = `Wachtwoord moet minimaal ${MIN_PASSWORD_LENGTH} tekens lang zijn.`;
-  } else if (values.password.length > MAX_PASSWORD_LENGTH) {
-    errors.password = `Wachtwoord mag maximaal ${MAX_PASSWORD_LENGTH} tekens lang zijn.`;
-  }
-
-  if (values.passwordConfirm === '') {
-    errors.passwordConfirm = 'Herhaal je wachtwoord.';
-  } else if (values.password !== values.passwordConfirm) {
-    errors.passwordConfirm = 'De wachtwoorden komen niet overeen.';
+    errors.email = translate(language, 'validation.emailInvalid');
   }
 
   return errors;
 }
 
-export function validateTotpCode(code: string): string | null {
+export function validateTotpCode(
+  code: string,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): string | null {
   if (!TOTP_PATTERN.test(code.trim())) {
-    return 'Vul een geldige 6-cijferige verificatiecode in.';
+    return translate(language, 'validation.totpInvalid');
   }
   return null;
 }
@@ -144,7 +177,6 @@ export type ParsedStudyTimeResult =
 
 const NON_NEGATIVE_INTEGER_PATTERN = /^\d+$/;
 
-// Parse optional study time input in minutes, accepting empty string as null or non-negative integers (spec 22)
 export function parseOptionalStudyTime(rawValue: string): ParsedStudyTimeResult {
   const trimmed = rawValue.trim();
   if (trimmed === '') {
@@ -163,7 +195,6 @@ export function parseOptionalStudyTime(rawValue: string): ParsedStudyTimeResult 
   return { valid: true, value: parsed };
 }
 
-// Validate module create/edit form values and return literal Dutch field errors (spec 22)
 export function validateModuleForm(values: ModuleFormValues): ModuleFormErrors {
   const errors: ModuleFormErrors = {};
   const trimmedTitle = values.title.trim();
@@ -186,7 +217,6 @@ export function validateModuleForm(values: ModuleFormValues): ModuleFormErrors {
   return errors;
 }
 
-// Validate case create/edit form values and return literal Dutch field errors (spec 22)
 export function validateCaseForm(values: CaseFormValues): CaseFormErrors {
   const errors: CaseFormErrors = {};
   const trimmedName = values.name.trim();

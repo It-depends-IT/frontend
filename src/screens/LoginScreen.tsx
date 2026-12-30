@@ -6,6 +6,7 @@ import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../context/PreferencesContext';
 import { mapSecurityError } from '../services/accountSecurityService';
 import { mapAuthError } from '../services/authService';
 import { TurnstileError } from '../services/turnstile';
@@ -18,27 +19,39 @@ type LoginScreenProps = {
   onTwoFactorRequired?: () => void;
 };
 
+type SubmitErrorState =
+  | { kind: 'auth'; error: unknown }
+  | { kind: 'security'; error: unknown }
+  | null;
+
 export function LoginScreen({
   onNavigateToRegister,
   onForgotPassword,
   onTwoFactorRequired,
 }: LoginScreenProps) {
   const { signIn, signInWithPasskey } = useAuth();
+  const { language, t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitErrorState, setSubmitErrorState] = useState<SubmitErrorState>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const turnstileRef = useRef<TurnstileHandle | null>(null);
   const passkeyAvailable = isWebAuthnSupported() && Boolean(signInWithPasskey);
 
+  const submitError = submitErrorState
+    ? submitErrorState.kind === 'auth'
+      ? mapAuthError(submitErrorState.error, 'login', language)
+      : mapSecurityError(submitErrorState.error, language)
+    : null;
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setSubmitError(null);
+    setSubmitErrorState(null);
 
-    const errors = validateLoginFields(email, password);
+    const errors = validateLoginFields(email, password, language);
     setFieldErrors(errors);
     if (hasErrors(errors)) {
       return;
@@ -48,7 +61,7 @@ export function LoginScreen({
     try {
       const handle = turnstileRef.current;
       if (!handle) {
-        throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+        throw new TurnstileError(t('error.turnstileNotLoaded'));
       }
       const turnstileToken = await handle.requestToken();
       const result = await signIn(email, password, turnstileToken);
@@ -56,14 +69,14 @@ export function LoginScreen({
         onTwoFactorRequired?.();
       }
     } catch (err) {
-      setSubmitError(mapAuthError(err, 'login'));
+      setSubmitErrorState({ kind: 'auth', error: err });
     } finally {
       setIsSubmitting(false);
     }
   }
 
   function handleForgotPasswordPress() {
-    setSubmitError(null);
+    setSubmitErrorState(null);
     if (onForgotPassword) {
       onForgotPassword();
       return;
@@ -72,7 +85,7 @@ export function LoginScreen({
   }
 
   function handleRegisterPress() {
-    setSubmitError(null);
+    setSubmitErrorState(null);
     onNavigateToRegister?.();
   }
 
@@ -80,17 +93,17 @@ export function LoginScreen({
     if (!signInWithPasskey || isSubmitting || isPasskeyLoading) {
       return;
     }
-    setSubmitError(null);
+    setSubmitErrorState(null);
     setFieldErrors({});
     setIsPasskeyLoading(true);
     try {
       const handle = turnstileRef.current;
       if (!handle) {
-        throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+        throw new TurnstileError(t('error.turnstileNotLoaded'));
       }
       await signInWithPasskey(() => handle.requestToken());
     } catch (err) {
-      setSubmitError(mapSecurityError(err));
+      setSubmitErrorState({ kind: 'security', error: err });
     } finally {
       setIsPasskeyLoading(false);
     }
@@ -98,20 +111,20 @@ export function LoginScreen({
 
   return (
     <AuthSplitLayout
-      heroTitle={'Oefen voor de momenten\ndie je nog niet hebt\nmeegemaakt.'}
-      heroSubtitle="Verken situaties rond kraamvrouwen en pasgeborenen. Kies je antwoord, krijg uitleg en reflecteer op je aanpak."
+      heroTitle={t('auth.heroTitle')}
+      heroSubtitle={t('auth.heroSubtitle')}
     >
       <form className="form-stack" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="form-header">
-          <h2 className="form-title">Inloggen</h2>
-          <p className="form-subtitle">Log in om verder te gaan.</p>
+          <h2 className="form-title">{t('auth.login.title')}</h2>
+          <p className="form-subtitle">{t('auth.login.subtitle')}</p>
         </div>
 
         <div className="form-fields">
           <FormField
             testID="email-input"
-            label="E-mailadres"
-            placeholder="voorbeeld@umcg.nl"
+            label={t('auth.emailLabel')}
+            placeholder={t('auth.emailPlaceholder')}
             type="email"
             autoComplete="email"
             value={email}
@@ -127,8 +140,8 @@ export function LoginScreen({
           <div className="password-group">
             <FormField
               testID="password-input"
-              label="Wachtwoord"
-              placeholder="Voer je wachtwoord in"
+              label={t('auth.passwordLabel')}
+              placeholder={t('auth.passwordPlaceholder')}
               value={password}
               onChangeText={(value) => {
                 setPassword(value);
@@ -147,7 +160,7 @@ export function LoginScreen({
               onClick={handleForgotPasswordPress}
               className="link-button forgot-link-wrap"
             >
-              Wachtwoord vergeten?
+              {t('auth.login.forgotPassword')}
             </button>
           </div>
         </div>
@@ -164,7 +177,7 @@ export function LoginScreen({
           <PrimaryButton
             testID="login-button"
             type="submit"
-            label="Inloggen"
+            label={t('auth.login.submit')}
             loading={isSubmitting}
             disabled={isPasskeyLoading}
           />
@@ -175,8 +188,8 @@ export function LoginScreen({
             onClick={handleRegisterPress}
             className="link-button footer-link-wrap"
           >
-            <span>Nog geen account?</span>
-            <span className="footer-link-bold">Registreren</span>
+            <span>{t('auth.login.noAccount')}</span>
+            <span className="footer-link-bold">{t('auth.login.register')}</span>
           </button>
 
           {passkeyAvailable ? (
@@ -187,7 +200,7 @@ export function LoginScreen({
               onClick={() => void handlePasskeySignIn()}
               className="link-button passkey-login-link"
             >
-              {isPasskeyLoading ? 'Verifiëren met passkey…' : 'Inloggen met een passkey'}
+              {isPasskeyLoading ? t('auth.login.passkeyLoading') : t('auth.login.passkey')}
             </button>
           ) : null}
         </div>

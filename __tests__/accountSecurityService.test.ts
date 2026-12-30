@@ -155,4 +155,28 @@ describe('accountSecurityService', () => {
       'Onjuist wachtwoord',
     );
   });
+
+  it('maps API and WebAuthn errors to clear English messages when language is en', () => {
+    expect(
+      mapSecurityError(new WebAuthnError('Passkey-verificatie is geannuleerd of verlopen.'), 'en'),
+    ).toBe('Passkey verification was cancelled or expired.');
+    expect(
+      mapSecurityError(new ApiError(409, 'cannot disable 2fa while passkeys exist'), 'en'),
+    ).toBe('Remove all your passkeys first before turning off two-factor authentication.');
+    expect(mapSecurityError(new ApiError(409, 'totp must be enabled first'), 'en')).toBe(
+      'Turn on two-factor authentication (2FA) first to add a passkey.',
+    );
+    expect(mapSecurityError(new ApiError(401, 'invalid totp code'), 'en')).toBe(
+      'This verification code is not valid. Check your authenticator app.',
+    );
+    expect(mapSecurityError(new ApiError(401, 'invalid password'), 'en')).toBe(
+      'Incorrect password. Please try again.',
+    );
+    expect(mapSecurityError(new ApiError(422, 'invalid'), 'en')).toBe(
+      'Check the details you entered (a 2FA code has 6 digits).',
+    );
+    expect(mapSecurityError(new Error('unexpected'), 'en')).toBe(
+      'Something went wrong. Please try again.',
+    );
+  });
 });

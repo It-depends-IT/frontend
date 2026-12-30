@@ -33,12 +33,14 @@ function TestConsumer() {
       <button
         type="button"
         onClick={() =>
-          void registerAccount({
-            email: 'nina@umcg.nl',
-            password: 'password123',
-            name_first: 'Nina',
-            name_last: 'Nurse',
-          })
+          void registerAccount?.(
+            {
+              email: 'nina@umcg.nl',
+              name_first: 'Nina',
+              name_last: 'Nurse',
+            },
+            'ts-register',
+          )
         }
       >
         Register
@@ -124,13 +126,11 @@ describe('AuthContext', () => {
     expect(window.localStorage.getItem('umcg_last_opened_case_mod-1')).toBeNull();
   });
 
-  it('supports registerAccount via registerAndLogin', async () => {
+  it('supports registerAccount without auto-logging in', async () => {
     const user = userEvent.setup();
     vi.spyOn(authService, 'getCurrentUser').mockRejectedValue(new Error('401'));
-    vi.spyOn(authService, 'registerAndLogin').mockResolvedValue({
-      two_factor_required: false,
-      user: demoUser,
-    });
+    const registerSpy = vi.spyOn(authService, 'register').mockResolvedValue(demoUser);
+    const loginSpy = vi.spyOn(authService, 'login');
 
     render(
       <AuthProvider>
@@ -141,6 +141,15 @@ describe('AuthContext', () => {
     await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('ready'));
 
     await user.click(screen.getByText('Register'));
-    expect(screen.getByTestId('user')).toHaveTextContent('nina@umcg.nl');
+    expect(registerSpy).toHaveBeenCalledWith(
+      {
+        email: 'nina@umcg.nl',
+        name_first: 'Nina',
+        name_last: 'Nurse',
+      },
+      'ts-register',
+    );
+    expect(loginSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('user')).toHaveTextContent('none');
   });
 });

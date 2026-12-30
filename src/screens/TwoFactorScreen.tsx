@@ -5,6 +5,7 @@ import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../context/PreferencesContext';
 import { mapAuthError } from '../services/authService';
 import { TurnstileError } from '../services/turnstile';
 import { validateTotpCode } from '../utils/validation';
@@ -15,17 +16,21 @@ type TwoFactorScreenProps = {
 
 export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
   const { verifyTwoFactor, cancelTwoFactor } = useAuth();
+  const { language, t } = useTranslation();
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitErrorSource, setSubmitErrorSource] = useState<unknown>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const turnstileRef = useRef<TurnstileHandle | null>(null);
 
+  const submitError =
+    submitErrorSource !== null ? mapAuthError(submitErrorSource, 'twoFactor', language) : null;
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setSubmitError(null);
+    setSubmitErrorSource(null);
 
-    const error = validateTotpCode(code);
+    const error = validateTotpCode(code, language);
     if (error) {
       setFieldError(error);
       return;
@@ -36,12 +41,12 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
     try {
       const handle = turnstileRef.current;
       if (!handle) {
-        throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+        throw new TurnstileError(t('error.turnstileNotLoaded'));
       }
       const turnstileToken = await handle.requestToken();
       await verifyTwoFactor(code, turnstileToken);
     } catch (err) {
-      setSubmitError(mapAuthError(err, 'twoFactor'));
+      setSubmitErrorSource(err);
     } finally {
       setIsSubmitting(false);
     }
@@ -54,22 +59,20 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
 
   return (
     <AuthSplitLayout
-      heroTitle={'Oefen voor de momenten\ndie je nog niet hebt\nmeegemaakt.'}
-      heroSubtitle="Verken situaties rond kraamvrouwen en pasgeborenen. Kies je antwoord, krijg uitleg en reflecteer op je aanpak."
+      heroTitle={t('auth.heroTitle')}
+      heroSubtitle={t('auth.heroSubtitle')}
     >
       <form className="form-stack" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="form-header">
-          <h2 className="form-title">Tweestapsverificatie (2FA)</h2>
-          <p className="form-subtitle">
-            Voer de 6-cijferige code uit je authenticator-app in.
-          </p>
+          <h2 className="form-title">{t('auth.twoFactor.title')}</h2>
+          <p className="form-subtitle">{t('auth.twoFactor.subtitle')}</p>
         </div>
 
         <div className="form-fields">
           <FormField
             testID="totp-input"
-            label="Verificatiecode"
-            placeholder="000000"
+            label={t('auth.twoFactor.codeLabel')}
+            placeholder={t('auth.twoFactor.codePlaceholder')}
             value={code}
             onChangeText={(value) => {
               setCode(value.replace(/\D/g, '').slice(0, 6));
@@ -96,7 +99,7 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
           <PrimaryButton
             testID="verify-button"
             type="submit"
-            label="Verifiëren"
+            label={t('auth.twoFactor.submit')}
             loading={isSubmitting}
           />
 
@@ -106,7 +109,7 @@ export function TwoFactorScreen({ onBackToLogin }: TwoFactorScreenProps) {
             onClick={handleBackPress}
             className="link-button footer-link-wrap footer-link-bold"
           >
-            Terug naar inloggen
+            {t('auth.backToLogin')}
           </button>
         </div>
       </form>

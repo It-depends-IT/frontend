@@ -1,3 +1,4 @@
+import { AppLanguage, DEFAULT_LANGUAGE, localizeErrorMessage, translate } from '../i18n/translations';
 import { ApiError, apiRequest } from './apiClient';
 import { LoginResponse } from './authService';
 import { TurnstileError } from './turnstile';
@@ -144,63 +145,66 @@ export function revokeSession(sessionId: string): Promise<void> {
   });
 }
 
-export function mapSecurityError(error: unknown): string {
+export function mapSecurityError(
+  error: unknown,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): string {
   if (error instanceof TurnstileError || error instanceof WebAuthnError) {
-    return error.message;
+    return localizeErrorMessage(error.message, language);
   }
 
   if (!(error instanceof ApiError)) {
-    return 'Er is iets misgegaan. Probeer het opnieuw.';
+    return translate(language, 'error.genericRetry');
   }
 
   if (error.status === 0) {
-    return error.message;
+    return localizeErrorMessage(error.message, language);
   }
 
   const detail = (error.detail || error.message).toLowerCase();
 
   if (error.status === 400 && detail.includes('turnstile')) {
-    return 'De beveiligingscontrole is mislukt. Probeer het opnieuw.';
+    return translate(language, 'error.turnstileFailed');
   }
 
   if (error.status === 503 && detail.includes('turnstile')) {
-    return 'De beveiligingscontrole is tijdelijk niet bereikbaar. Probeer het later opnieuw.';
+    return translate(language, 'error.turnstileUnavailable');
   }
 
   if (error.status === 401) {
     if (detail.includes('password')) {
-      return 'Onjuist wachtwoord. Probeer het opnieuw.';
+      return translate(language, 'error.securityInvalidPassword');
     }
     if (detail.includes('code') || detail.includes('totp')) {
-      return 'Ongeldige verificatiecode. Controleer je authenticator-app.';
+      return translate(language, 'error.securityInvalidCode');
     }
     if (detail.includes('challenge') || detail.includes('passkey')) {
-      return 'Passkey-verificatie is verlopen of ongeldig. Probeer het opnieuw.';
+      return translate(language, 'error.securityInvalidPasskey');
     }
-    return 'Je sessie is verlopen of je gegevens zijn onjuist.';
+    return translate(language, 'error.securityUnauthorized');
   }
 
   if (error.status === 403) {
-    return 'Je hebt geen toestemming voor deze actie.';
+    return translate(language, 'error.securityForbidden');
   }
 
   if (error.status === 404) {
-    return 'Dit onderdeel kon niet worden gevonden.';
+    return translate(language, 'error.securityNotFound');
   }
 
   if (error.status === 409) {
     if (detail.includes('passkey')) {
-      return 'Verwijder eerst al je passkeys voordat je tweefactorauthenticatie uitschakelt.';
+      return translate(language, 'error.securityRemovePasskeysFirst');
     }
     if (detail.includes('totp') || detail.includes('2fa')) {
-      return 'Schakel eerst tweefactorauthenticatie (2FA) in om een passkey toe te voegen.';
+      return translate(language, 'error.securityEnableTotpFirst');
     }
-    return 'Deze beveiligingsactie kan nu niet worden uitgevoerd.';
+    return translate(language, 'error.securityConflict');
   }
 
   if (error.status === 422) {
-    return 'Controleer de ingevulde gegevens (een 2FA-code bestaat uit 6 cijfers).';
+    return translate(language, 'error.securityValidation');
   }
 
-  return 'Er is iets misgegaan. Probeer het later opnieuw.';
+  return translate(language, 'error.generic');
 }
