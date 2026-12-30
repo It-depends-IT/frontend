@@ -96,4 +96,22 @@ describe('HomeScreen', () => {
     await user.click(screen.getByTestId('menu-cases-button'));
     expect(screen.getByTestId('modules-screen')).toBeInTheDocument();
   });
+
+  it('navigates to /theorie when clicking Theorie bekijken', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/menu']}>
+        <Routes>
+          <Route
+            path="/menu"
+            element={<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />}
+          />
+          <Route path="/theorie" element={<div data-testid="theory-screen">Theorie scherm</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByTestId('menu-theory-button'));
+    expect(screen.getByTestId('theory-screen')).toBeInTheDocument();
+  });
 });

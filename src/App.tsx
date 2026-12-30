@@ -21,6 +21,9 @@ import { ModuleOverviewScreen } from './screens/ModuleOverviewScreen';
 import { ModulesScreen } from './screens/ModulesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { TheoryModulesScreen } from './screens/TheoryModulesScreen';
+import { TheoryOverviewScreen } from './screens/TheoryOverviewScreen';
+import { TheoryReaderScreen } from './screens/TheoryReaderScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
 import {
   AuthUser,
@@ -230,6 +233,42 @@ function AppRoutes() {
         element={
           user ? (
             <CasePracticeScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/theorie"
+        element={
+          user ? (
+            <TheoryModulesScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId/theories"
+        element={
+          user ? (
+            <TheoryOverviewScreen />
+          ) : pendingChallengeToken ? (
+            <Navigate to="/login/2fa" replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/modules/:moduleId/theories/:theoryId"
+        element={
+          user ? (
+            <TheoryReaderScreen />
           ) : pendingChallengeToken ? (
             <Navigate to="/login/2fa" replace />
           ) : (

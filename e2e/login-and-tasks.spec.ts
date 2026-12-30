@@ -230,7 +230,7 @@ test('user can log in, open Inwerken kraamafdeling, complete a case, and log out
 
   await page.getByTestId('menu-cases-button').click();
   await expect(page).toHaveURL(/\/modules$/);
-  await expect(page.getByTestId('module-button-mod-kraam')).toHaveText('Inwerken kraamafdeling');
+  await expect(page.getByTestId('modules-card-mod-kraam')).toContainText('Inwerken kraamafdeling');
 
   await page.getByTestId('module-button-mod-kraam').click();
   await expect(page).toHaveURL(/\/modules\/mod-kraam$/);
