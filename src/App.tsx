@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PreferencesProvider, useTranslation } from './context/PreferencesContext';
 import { CasePracticeScreen } from './screens/CasePracticeScreen';
 import { CmsCaseEditorScreen } from './screens/CmsCaseEditorScreen';
 import { CmsCaseFormScreen } from './screens/CmsCaseFormScreen';
@@ -62,11 +63,12 @@ function GuardedCmsCaseFormRoute({
 
 function AppRoutes() {
   const { user, isLoading, pendingChallengeToken } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   if (isLoading) {
     return (
-      <div className="app-loading" role="status" aria-label="Laden">
+      <div className="app-loading" role="status" aria-label={t('app.loading')}>
         <div className="spinner" />
       </div>
     );
@@ -274,9 +276,11 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
+    <PreferencesProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </PreferencesProvider>
   );
 }
 
