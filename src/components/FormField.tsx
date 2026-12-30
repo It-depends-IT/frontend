@@ -1,5 +1,7 @@
 import { InputHTMLAttributes, useId, useState } from 'react';
 
+import { useTranslation } from '../context/PreferencesContext';
+
 type FormFieldProps = {
   label: string;
   value: string;
@@ -27,6 +29,7 @@ export function FormField({
   maxLength,
   testID,
 }: FormFieldProps) {
+  const { t } = useTranslation();
   const inputId = useId();
   const errorId = `${inputId}-error`;
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -60,11 +63,13 @@ export function FormField({
           <button
             type="button"
             data-testid={testID ? `${testID}-toggle` : undefined}
-            aria-label={isPasswordVisible ? 'Verberg wachtwoord' : 'Toon wachtwoord'}
+            aria-label={
+              isPasswordVisible ? t('formField.hidePasswordAria') : t('formField.showPasswordAria')
+            }
             onClick={() => setIsPasswordVisible((prev) => !prev)}
             className="field-toggle"
           >
-            {isPasswordVisible ? 'Verberg' : 'Toon'}
+            {isPasswordVisible ? t('formField.hidePassword') : t('formField.showPassword')}
           </button>
         ) : null}
       </div>

@@ -2,7 +2,11 @@ import { FormEvent, useCallback, useRef, useState } from 'react';
 
 import { FormField } from './FormField';
 import { PrimaryButton } from './PrimaryButton';
+import { TurnstileField, TurnstileHandle } from './TurnstileField';
+import { useTranslation } from '../context/PreferencesContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { mapAuthError, requestPasswordReset } from '../services/authService';
+import { TurnstileError } from '../services/turnstile';
 import { isValidEmail } from '../utils/validation';
 
 type ForgotPasswordModalProps = {
@@ -11,14 +15,23 @@ type ForgotPasswordModalProps = {
 };
 
 export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalProps) {
+  const { language, t } = useTranslation();
   const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [errorKey, setErrorKey] = useState<'validation.emailRequired' | 'validation.emailInvalid' | null>(null);
+  const [submitErrorSource, setSubmitErrorSource] = useState<unknown>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const turnstileRef = useRef<TurnstileHandle | null>(null);
 
   const handleClose = useCallback(() => {
+    if (isSubmittingRef.current) {
+      return;
+    }
     setEmail('');
-    setError(undefined);
+    setErrorKey(null);
+    setSubmitErrorSource(null);
     setSubmitted(false);
     onClose();
   }, [onClose]);
@@ -29,21 +42,49 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
     return null;
   }
 
-  function handleSubmit(event: FormEvent) {
+  const error = errorKey ? t(errorKey) : undefined;
+  const submitError =
+    submitErrorSource !== null ? mapAuthError(submitErrorSource, 'forgotPassword', language) : null;
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (isSubmittingRef.current) {
+      return;
+    }
+    setSubmitErrorSource(null);
+
     const trimmed = email.trim();
     if (trimmed === '') {
-      setError('Vul je e-mailadres in.');
+      setErrorKey('validation.emailRequired');
       setSubmitted(false);
       return;
     }
     if (!isValidEmail(trimmed)) {
-      setError('Vul een geldig e-mailadres in.');
+      setErrorKey('validation.emailInvalid');
       setSubmitted(false);
       return;
     }
-    setError(undefined);
-    setSubmitted(true);
+
+    setErrorKey(null);
+    setSubmitted(false);
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const handle = turnstileRef.current;
+      if (!handle) {
+        throw new TurnstileError(t('error.turnstileNotLoaded'));
+      }
+      const turnstileToken = await handle.requestToken();
+      await requestPasswordReset(trimmed, turnstileToken);
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitted(false);
+      setSubmitErrorSource(err);
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -59,24 +100,29 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="forgot-modal-title" className="modal-title">
-          Wachtwoord vergeten?
+          {t('auth.forgot.title')}
         </h2>
-        <p className="form-subtitle">
-          Vul je e-mailadres in om een herstellink aan te vragen.
-        </p>
+        <p className="form-subtitle">{t('auth.forgot.subtitle')}</p>
 
-        <form className="form-stack form-stack--compact" onSubmit={handleSubmit} noValidate>
+        <form
+          className="form-stack form-stack--compact"
+          onSubmit={(event) => void handleSubmit(event)}
+          noValidate
+        >
           <FormField
             testID="forgot-email-input"
-            label="E-mailadres"
-            placeholder="naam@voorbeeld.nl"
+            label={t('auth.emailLabel')}
+            placeholder={t('auth.forgot.emailPlaceholder')}
             type="email"
             autoComplete="email"
             value={email}
             onChangeText={(value) => {
               setEmail(value);
-              if (error) {
-                setError(undefined);
+              if (errorKey) {
+                setErrorKey(null);
+              }
+              if (submitErrorSource !== null) {
+                setSubmitErrorSource(null);
               }
               if (submitted) {
                 setSubmitted(false);
@@ -85,29 +131,37 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
             error={error}
           />
 
-          <p className="modal-helper">
-            Als er een account bestaat, ontvang je een e-mail. Controleer ook je ongewenste e-mail.
-          </p>
+          <p className="modal-helper">{t('auth.forgot.helper')}</p>
+
+          <TurnstileField ref={turnstileRef} />
+
+          {submitError ? (
+            <div data-testid="forgot-error" role="alert" className="alert-error">
+              {submitError}
+            </div>
+          ) : null}
 
           {submitted ? (
             <div data-testid="forgot-success" role="status" className="alert-info">
-              Herstelaanvraag verwerkt. Controleer je inbox en ongewenste e-mail.
+              {t('auth.forgot.success')}
             </div>
           ) : null}
 
           <PrimaryButton
             testID="forgot-submit-button"
             type="submit"
-            label="Herstellink aanvragen"
+            label={t('auth.forgot.submit')}
+            loading={isSubmitting}
           />
 
           <button
             type="button"
             data-testid="forgot-close-link"
+            disabled={isSubmitting}
             onClick={handleClose}
             className="link-button modal-close-link"
           >
-            Terug naar inloggen
+            {t('auth.backToLogin')}
           </button>
         </form>
       </div>

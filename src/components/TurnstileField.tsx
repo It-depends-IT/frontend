@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
+import { useTranslation } from '../context/PreferencesContext';
 import {
   createTurnstileController,
   TurnstileController,
@@ -16,8 +17,14 @@ export type TurnstileFieldProps = {
 
 export const TurnstileField = forwardRef<TurnstileHandle, TurnstileFieldProps>(
   function TurnstileField({ siteKey }, ref) {
+    const { t } = useTranslation();
+    const tRef = useRef(t);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const controllerRef = useRef<TurnstileController | null>(null);
+
+    useEffect(() => {
+      tRef.current = t;
+    }, [t]);
 
     useEffect(() => {
       const element = containerRef.current;
@@ -42,11 +49,7 @@ export const TurnstileField = forwardRef<TurnstileHandle, TurnstileFieldProps>(
         requestToken: () => {
           const controller = controllerRef.current;
           if (!controller) {
-            return Promise.reject(
-              new TurnstileError(
-                'De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.',
-              ),
-            );
+            return Promise.reject(new TurnstileError(tRef.current('error.turnstileNotLoaded')));
           }
           return controller.requestToken();
         },

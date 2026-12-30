@@ -22,11 +22,13 @@ import { LoginScreen } from './screens/LoginScreen';
 import { ModuleOverviewScreen } from './screens/ModuleOverviewScreen';
 import { ModulesScreen } from './screens/ModulesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
+import { ResetPasswordScreen } from './screens/ResetPasswordScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TheoryModulesScreen } from './screens/TheoryModulesScreen';
 import { TheoryOverviewScreen } from './screens/TheoryOverviewScreen';
 import { TheoryReaderScreen } from './screens/TheoryReaderScreen';
 import { TwoFactorScreen } from './screens/TwoFactorScreen';
+import { VerifyEmailScreen } from './screens/VerifyEmailScreen';
 import {
   AuthUser,
   canAccessAnyCompanyView,
@@ -39,7 +41,6 @@ import {
   isGeneralAdmin,
 } from './services/authService';
 
-// Guard company detail route so non-general_admin users can only ever view their own company_uuid (spec 27)
 function GuardedCmsCompanyDetailRoute({ user }: { user: AuthUser | null }) {
   const { id } = useParams<{ id: string }>();
   if (!user || !canAccessAnyCompanyView(user)) {
@@ -51,7 +52,6 @@ function GuardedCmsCompanyDetailRoute({ user }: { user: AuthUser | null }) {
   return <CmsCompanyDetailScreen />;
 }
 
-// Guard case create/edit routes so CMS users without CASES write access redirect back to the module list (spec 22)
 function GuardedCmsCaseFormRoute({
   mode,
   canWriteCases,
@@ -86,7 +86,6 @@ function AppRoutes() {
   const canReadUsers = hasUsersReadAccess(user);
   const defaultRoute = getDefaultRouteForUser(user);
 
-  // Guard CMS routes with shared auth, 2FA, CMS role, and optional write-permission checks
   function requireCms(
     element: ReactNode,
     canWrite = true,
@@ -129,6 +128,14 @@ function AppRoutes() {
             <RegisterScreen onNavigateToLogin={() => navigate('/login')} />
           )
         }
+      />
+      <Route
+        path="/reset-password"
+        element={user ? <Navigate to={defaultRoute} replace /> : <ResetPasswordScreen />}
+      />
+      <Route
+        path="/verify-email"
+        element={user ? <Navigate to={defaultRoute} replace /> : <VerifyEmailScreen />}
       />
       <Route
         path="/login/2fa"

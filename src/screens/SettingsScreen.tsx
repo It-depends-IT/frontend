@@ -6,7 +6,14 @@ import { AppHeader } from '../components/AppHeader';
 import { FormField } from '../components/FormField';
 import { TurnstileField, TurnstileHandle } from '../components/TurnstileField';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../context/PreferencesContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import {
+  AppLanguage,
+  LOCALE_BY_LANGUAGE,
+  translate,
+  TranslationKey,
+} from '../i18n/translations';
 import {
   AuthSession,
   PasskeyItem,
@@ -26,7 +33,21 @@ import { hasCmsAccess } from '../services/authService';
 import { TurnstileError } from '../services/turnstile';
 import { createPasskeyCredential, isWebAuthnSupported } from '../utils/webauthn';
 
-function formatDateTime(value: string | null | undefined, fallback = 'Onbekend'): string {
+type ErrorState =
+  | { kind: 'key'; key: TranslationKey }
+  | { kind: 'error'; error: unknown }
+  | null;
+
+type PasskeyStatusState = {
+  key: 'settings.passkeys.statusAdded' | 'settings.passkeys.statusDeleted';
+  name: string;
+} | null;
+
+function formatDateTime(
+  value: string | null | undefined,
+  language: AppLanguage,
+  fallback: string,
+): string {
   if (!value) {
     return fallback;
   }
@@ -34,15 +55,15 @@ function formatDateTime(value: string | null | undefined, fallback = 'Onbekend')
   if (Number.isNaN(date.getTime())) {
     return value;
   }
-  return new Intl.DateTimeFormat('nl-NL', {
+  return new Intl.DateTimeFormat(LOCALE_BY_LANGUAGE[language], {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
 }
 
-function summarizeUserAgent(userAgent: string | null): string {
+function summarizeUserAgent(userAgent: string | null, language: AppLanguage): string {
   if (!userAgent || !userAgent.trim()) {
-    return 'Onbekend apparaat';
+    return translate(language, 'settings.unknownDevice');
   }
 
   let browser = 'Browser';
@@ -69,11 +90,12 @@ function summarizeUserAgent(userAgent: string | null): string {
     os = 'Linux';
   }
 
-  return os ? `${browser} op ${os}` : browser;
+  return os ? translate(language, 'settings.browserOnOs', { browser, os }) : browser;
 }
 
 export function SettingsScreen() {
   const { user, refreshUser } = useAuth();
+  const { language, t } = useTranslation();
   const userId = user?.uuid ?? null;
   const navigate = useNavigate();
 
@@ -83,16 +105,18 @@ export function SettingsScreen() {
   const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
   const [sessions, setSessions] = useState<AuthSession[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [loadErrorSource, setLoadErrorSource] = useState<unknown>(null);
+  const [showHelpInfo, setShowHelpInfo] = useState(false);
 
   const [totpSetup, setTotpSetup] = useState<TotpSetupResponse | null>(null);
   const [totpQrDataUrl, setTotpQrDataUrl] = useState<string | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [totpDisableCode, setTotpDisableCode] = useState('');
   const [showDisableForm, setShowDisableForm] = useState(false);
-  const [totpError, setTotpError] = useState<string | null>(null);
-  const [totpStatus, setTotpStatus] = useState<string | null>(null);
+  const [totpErrorState, setTotpErrorState] = useState<ErrorState>(null);
+  const [totpStatusKey, setTotpStatusKey] = useState<
+    'settings.twoFactor.statusEnabled' | 'settings.twoFactor.statusDisabled' | null
+  >(null);
   const [isTotpBusy, setIsTotpBusy] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
 
@@ -100,19 +124,25 @@ export function SettingsScreen() {
   const [passkeyName, setPasskeyName] = useState('');
   const [passkeyPassword, setPasskeyPassword] = useState('');
   const [passkeyTotpCode, setPasskeyTotpCode] = useState('');
-  const [passkeyError, setPasskeyError] = useState<string | null>(null);
-  const [passkeyStatus, setPasskeyStatus] = useState<string | null>(null);
+  const [passkeyErrorState, setPasskeyErrorState] = useState<ErrorState>(null);
+  const [passkeyStatusState, setPasskeyStatusState] = useState<PasskeyStatusState>(null);
   const [isPasskeyBusy, setIsPasskeyBusy] = useState(false);
   const [passkeyPendingDelete, setPasskeyPendingDelete] = useState<PasskeyItem | null>(null);
   const [deletingPasskeyId, setDeletingPasskeyId] = useState<string | null>(null);
 
-  const [sessionError, setSessionError] = useState<string | null>(null);
-  const [sessionStatus, setSessionStatus] = useState<string | null>(null);
+  const [sessionErrorSource, setSessionErrorSource] = useState<unknown>(null);
+  const [sessionRevoked, setSessionRevoked] = useState(false);
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   const deleteModalRef = useRef<HTMLDivElement | null>(null);
   const turnstileRef = useRef<TurnstileHandle | null>(null);
   const loadRequestIdRef = useRef(0);
+  const tRef = useRef(t);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
   const closeDeleteModal = useCallback(() => {
     if (!deletingPasskeyId) {
       setPasskeyPendingDelete(null);
@@ -120,10 +150,28 @@ export function SettingsScreen() {
   }, [deletingPasskeyId]);
   useFocusTrap(deleteModalRef, passkeyPendingDelete !== null, closeDeleteModal);
 
+  const resolveError = (state: ErrorState) => {
+    if (!state) {
+      return null;
+    }
+    return state.kind === 'key' ? t(state.key) : mapSecurityError(state.error, language);
+  };
+
+  const loadError = loadErrorSource !== null ? mapSecurityError(loadErrorSource, language) : null;
+  const totpError = resolveError(totpErrorState);
+  const totpStatus = totpStatusKey ? t(totpStatusKey) : null;
+  const passkeyError = resolveError(passkeyErrorState);
+  const passkeyStatus = passkeyStatusState
+    ? t(passkeyStatusState.key, { name: passkeyStatusState.name })
+    : null;
+  const sessionError =
+    sessionErrorSource !== null ? mapSecurityError(sessionErrorSource, language) : null;
+  const sessionStatus = sessionRevoked ? t('settings.sessions.statusRevoked') : null;
+
   const requestTurnstileToken = useCallback(async () => {
     const handle = turnstileRef.current;
     if (!handle) {
-      throw new TurnstileError('De beveiligingscontrole is nog niet geladen. Probeer het opnieuw.');
+      throw new TurnstileError(tRef.current('error.turnstileNotLoaded'));
     }
     return handle.requestToken();
   }, []);
@@ -138,9 +186,9 @@ export function SettingsScreen() {
     }
 
     setIsLoadingData(true);
-    setLoadError(null);
-    setPasskeyError(null);
-    setSessionError(null);
+    setLoadErrorSource(null);
+    setPasskeyErrorState(null);
+    setSessionErrorSource(null);
 
     const [sessionsResult, passkeysResult] = await Promise.allSettled([
       listSessions(),
@@ -154,17 +202,17 @@ export function SettingsScreen() {
     if (sessionsResult.status === 'fulfilled') {
       setSessions(sessionsResult.value);
     } else {
-      setSessionError(mapSecurityError(sessionsResult.reason));
+      setSessionErrorSource(sessionsResult.reason);
     }
 
     if (passkeysResult.status === 'fulfilled') {
       setPasskeys(passkeysResult.value);
     } else {
-      setPasskeyError(mapSecurityError(passkeysResult.reason));
+      setPasskeyErrorState({ kind: 'error', error: passkeysResult.reason });
     }
 
     if (sessionsResult.status === 'rejected' && passkeysResult.status === 'rejected') {
-      setLoadError(mapSecurityError(sessionsResult.reason));
+      setLoadErrorSource(sessionsResult.reason);
     }
 
     setIsLoadingData(false);
@@ -214,8 +262,8 @@ export function SettingsScreen() {
     if (!userId || isTotpBusy) {
       return;
     }
-    setTotpError(null);
-    setTotpStatus(null);
+    setTotpErrorState(null);
+    setTotpStatusKey(null);
     setCopiedSecret(false);
     setIsTotpBusy(true);
     try {
@@ -223,7 +271,7 @@ export function SettingsScreen() {
       setTotpSetup(setup);
       setTotpCode('');
     } catch (err) {
-      setTotpError(mapSecurityError(err));
+      setTotpErrorState({ kind: 'error', error: err });
     } finally {
       setIsTotpBusy(false);
     }
@@ -237,12 +285,12 @@ export function SettingsScreen() {
 
     const cleaned = totpCode.trim();
     if (!/^\d{6}$/.test(cleaned)) {
-      setTotpError('Vul een geldige 6-cijferige code uit je authenticator-app in.');
+      setTotpErrorState({ kind: 'key', key: 'settings.twoFactor.errorEnableCode' });
       return;
     }
 
-    setTotpError(null);
-    setTotpStatus(null);
+    setTotpErrorState(null);
+    setTotpStatusKey(null);
     setIsTotpBusy(true);
     try {
       await enableTwoFactor(cleaned);
@@ -250,9 +298,9 @@ export function SettingsScreen() {
       setTotpSetup(null);
       setTotpQrDataUrl(null);
       setTotpCode('');
-      setTotpStatus('Tweefactorauthenticatie (2FA) is ingeschakeld.');
+      setTotpStatusKey('settings.twoFactor.statusEnabled');
     } catch (err) {
-      setTotpError(mapSecurityError(err));
+      setTotpErrorState({ kind: 'error', error: err });
     } finally {
       setIsTotpBusy(false);
     }
@@ -266,12 +314,12 @@ export function SettingsScreen() {
 
     const cleaned = totpDisableCode.trim();
     if (!/^\d{6}$/.test(cleaned)) {
-      setTotpError('Vul de huidige 6-cijferige code uit je authenticator-app in.');
+      setTotpErrorState({ kind: 'key', key: 'settings.twoFactor.errorDisableCode' });
       return;
     }
 
-    setTotpError(null);
-    setTotpStatus(null);
+    setTotpErrorState(null);
+    setTotpStatusKey(null);
     setIsTotpBusy(true);
     try {
       await disableTwoFactor(cleaned);
@@ -279,9 +327,9 @@ export function SettingsScreen() {
       setTotpDisableCode('');
       setShowDisableForm(false);
       setShowPasskeyForm(false);
-      setTotpStatus('Tweefactorauthenticatie (2FA) is uitgeschakeld.');
+      setTotpStatusKey('settings.twoFactor.statusDisabled');
     } catch (err) {
-      setTotpError(mapSecurityError(err));
+      setTotpErrorState({ kind: 'error', error: err });
     } finally {
       setIsTotpBusy(false);
     }
@@ -309,20 +357,20 @@ export function SettingsScreen() {
     const cleanedCode = passkeyTotpCode.trim();
 
     if (!trimmedName) {
-      setPasskeyError('Geef je passkey een herkenbare naam, bijvoorbeeld "Werklaptop".');
+      setPasskeyErrorState({ kind: 'key', key: 'settings.passkeys.errorName' });
       return;
     }
     if (!passkeyPassword) {
-      setPasskeyError('Vul je huidige wachtwoord in om een passkey te registreren.');
+      setPasskeyErrorState({ kind: 'key', key: 'settings.passkeys.errorPassword' });
       return;
     }
     if (!/^\d{6}$/.test(cleanedCode)) {
-      setPasskeyError('Vul de huidige 6-cijferige 2FA-code uit je authenticator-app in.');
+      setPasskeyErrorState({ kind: 'key', key: 'settings.passkeys.errorTotp' });
       return;
     }
 
-    setPasskeyError(null);
-    setPasskeyStatus(null);
+    setPasskeyErrorState(null);
+    setPasskeyStatusState(null);
     setIsPasskeyBusy(true);
     try {
       const beginTurnstileToken = await requestTurnstileToken();
@@ -340,9 +388,9 @@ export function SettingsScreen() {
       setPasskeyPassword('');
       setPasskeyTotpCode('');
       setShowPasskeyForm(false);
-      setPasskeyStatus(`Passkey "${created.name}" is toegevoegd.`);
+      setPasskeyStatusState({ key: 'settings.passkeys.statusAdded', name: created.name });
     } catch (err) {
-      setPasskeyError(mapSecurityError(err));
+      setPasskeyErrorState({ kind: 'error', error: err });
     } finally {
       setIsPasskeyBusy(false);
     }
@@ -355,16 +403,16 @@ export function SettingsScreen() {
 
     const target = passkeyPendingDelete;
     setDeletingPasskeyId(target.uuid);
-    setPasskeyError(null);
-    setPasskeyStatus(null);
+    setPasskeyErrorState(null);
+    setPasskeyStatusState(null);
     try {
       const deleteTurnstileToken = await requestTurnstileToken();
       await deletePasskey(target.uuid, deleteTurnstileToken);
       setPasskeys((prev) => prev.filter((item) => item.uuid !== target.uuid));
       setPasskeyPendingDelete(null);
-      setPasskeyStatus(`Passkey "${target.name}" is verwijderd.`);
+      setPasskeyStatusState({ key: 'settings.passkeys.statusDeleted', name: target.name });
     } catch (err) {
-      setPasskeyError(mapSecurityError(err));
+      setPasskeyErrorState({ kind: 'error', error: err });
       setPasskeyPendingDelete(null);
     } finally {
       setDeletingPasskeyId(null);
@@ -377,30 +425,33 @@ export function SettingsScreen() {
     }
 
     setRevokingSessionId(session.uuid);
-    setSessionError(null);
-    setSessionStatus(null);
+    setSessionErrorSource(null);
+    setSessionRevoked(false);
     try {
       await revokeSession(session.uuid);
       setSessions((prev) => prev.filter((item) => item.uuid !== session.uuid));
-      setSessionStatus('De sessie is direct uitgelogd.');
+      setSessionRevoked(true);
     } catch (err) {
-      setSessionError(mapSecurityError(err));
+      setSessionErrorSource(err);
     } finally {
       setRevokingSessionId(null);
     }
   }
 
   const backTarget = canAccessCms ? '/cms' : '/menu';
-  const backLabel = canAccessCms ? '← Terug naar dashboard' : '← Terug naar menu';
+  const backLabel = canAccessCms ? t('settings.backToDashboard') : t('common.backToMenu');
   const fullName = user ? [user.name_first, user.name_last].filter(Boolean).join(' ') : '';
+  const userLabel = user?.email ? (fullName ? `${fullName} (${user.email})` : user.email) : '';
   const totpEnabled = Boolean(user?.totp_enabled);
+  const unknownDate = t('settings.unknownDate');
+  const neverUsed = t('settings.neverUsed');
 
   return (
     <div className="overview-page">
       {canAccessCms ? (
         <AppHeader
           variant="cms"
-          title="Account & beveiliging"
+          title={t('settings.title')}
           onLogoClick={() => navigate('/cms')}
           onModuleClick={() => navigate('/cms/modules')}
           onAccountsClick={() => navigate('/cms/users')}
@@ -409,8 +460,8 @@ export function SettingsScreen() {
       ) : (
         <AppHeader
           variant="nurse"
-          title="Account & beveiliging"
-          onHelpClick={() => setInfoMessage('Hulp en uitleg worden in een volgende sprint toegevoegd.')}
+          title={t('settings.title')}
+          onHelpClick={() => setShowHelpInfo(true)}
           onSettingsClick={() => navigate('/instellingen')}
         />
       )}
@@ -427,17 +478,18 @@ export function SettingsScreen() {
           </button>
 
           <h1 data-testid="settings-heading" className="overview-title">
-            Account &amp; beveiliging
+            {t('settings.title')}
           </h1>
           <p className="overview-subtitle">
-            Beheer tweefactorauthenticatie, passkeys en actieve sessies
-            {user?.email ? ` voor ${fullName ? `${fullName} (${user.email})` : user.email}` : ''}.
+            {userLabel
+              ? t('settings.subtitleWithUser', { user: userLabel })
+              : t('settings.subtitle')}
           </p>
         </div>
 
-        {infoMessage ? (
+        {showHelpInfo ? (
           <div role="status" className="alert-info overview-alert">
-            {infoMessage}
+            {t('help.comingSoon')}
           </div>
         ) : null}
 
@@ -451,7 +503,7 @@ export function SettingsScreen() {
               onClick={() => void loadSecurityData()}
               className="case-secondary-button case-secondary-button--compact"
             >
-              Opnieuw proberen
+              {t('common.retry')}
             </button>
           </div>
         ) : null}
@@ -464,12 +516,9 @@ export function SettingsScreen() {
           <div className="settings-card-header">
             <div>
               <h2 id="settings-2fa-heading" className="case-card-heading">
-                Tweefactorauthenticatie (2FA)
+                {t('settings.twoFactor.heading')}
               </h2>
-              <p className="settings-card-description">
-                Voeg een extra beveiligingslaag toe met een authenticator-app (zoals Microsoft of
-                Google Authenticator).
-              </p>
+              <p className="settings-card-description">{t('settings.twoFactor.description')}</p>
             </div>
             <span
               data-testid="settings-2fa-badge"
@@ -479,7 +528,7 @@ export function SettingsScreen() {
                   : 'settings-status-badge'
               }
             >
-              {totpEnabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
+              {totpEnabled ? t('settings.twoFactor.enabled') : t('settings.twoFactor.disabled')}
             </span>
           </div>
 
@@ -508,7 +557,7 @@ export function SettingsScreen() {
                     <div className="settings-qr-box">
                       <img
                         src={totpQrDataUrl}
-                        alt="QR-code voor je authenticator-app"
+                        alt={t('settings.twoFactor.qrAlt')}
                         width={200}
                         height={200}
                         className="settings-qr-img"
@@ -517,10 +566,7 @@ export function SettingsScreen() {
                   ) : null}
 
                   <div className="settings-qr-details">
-                    <p className="settings-step-text">
-                      1. Scan de QR-code met je authenticator-app of voer de geheime sleutel
-                      handmatig in:
-                    </p>
+                    <p className="settings-step-text">{t('settings.twoFactor.step1')}</p>
                     <div className="settings-secret-row">
                       <code data-testid="totp-secret-value" className="settings-secret-code">
                         {totpSetup.secret}
@@ -530,19 +576,17 @@ export function SettingsScreen() {
                         onClick={() => void handleCopySecret()}
                         className="case-secondary-button case-secondary-button--compact"
                       >
-                        {copiedSecret ? 'Gekopieerd' : 'Kopieer'}
+                        {copiedSecret ? t('common.copied') : t('common.copy')}
                       </button>
                     </div>
-                    <p className="settings-step-text">
-                      2. Vul daarna de 6-cijferige code uit je app in om 2FA te bevestigen.
-                    </p>
+                    <p className="settings-step-text">{t('settings.twoFactor.step2')}</p>
                   </div>
                 </div>
 
                 <div className="settings-inline-field">
                   <FormField
                     testID="totp-enable-code-input"
-                    label="Verificatiecode (6 cijfers)"
+                    label={t('settings.twoFactor.enableCodeLabel')}
                     placeholder="123456"
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -558,7 +602,9 @@ export function SettingsScreen() {
                     disabled={isTotpBusy}
                     className="case-primary-button"
                   >
-                    {isTotpBusy ? 'Activeren…' : '2FA activeren'}
+                    {isTotpBusy
+                      ? t('settings.twoFactor.enabling')
+                      : t('settings.twoFactor.enableButton')}
                   </button>
                   <button
                     type="button"
@@ -567,11 +613,11 @@ export function SettingsScreen() {
                       setTotpSetup(null);
                       setTotpQrDataUrl(null);
                       setTotpCode('');
-                      setTotpError(null);
+                      setTotpErrorState(null);
                     }}
                     className="case-secondary-button"
                   >
-                    Annuleren
+                    {t('common.cancel')}
                   </button>
                 </div>
               </form>
@@ -584,7 +630,9 @@ export function SettingsScreen() {
                   onClick={() => void handleStartTotpSetup()}
                   className="case-primary-button"
                 >
-                  {isTotpBusy ? 'Voorbereiden…' : '2FA instellen'}
+                  {isTotpBusy
+                    ? t('settings.twoFactor.preparing')
+                    : t('settings.twoFactor.setupButton')}
                 </button>
               </div>
             )
@@ -598,7 +646,7 @@ export function SettingsScreen() {
               <div className="settings-inline-field">
                 <FormField
                   testID="totp-disable-code-input"
-                  label="Huidige 2FA-code (6 cijfers)"
+                  label={t('settings.twoFactor.disableCodeLabel')}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -614,7 +662,9 @@ export function SettingsScreen() {
                   disabled={isTotpBusy}
                   className="case-primary-button"
                 >
-                  {isTotpBusy ? 'Uitschakelen…' : '2FA uitschakelen'}
+                  {isTotpBusy
+                    ? t('settings.twoFactor.disabling')
+                    : t('settings.twoFactor.disableButton')}
                 </button>
                 <button
                   type="button"
@@ -622,21 +672,18 @@ export function SettingsScreen() {
                   onClick={() => {
                     setShowDisableForm(false);
                     setTotpDisableCode('');
-                    setTotpError(null);
+                    setTotpErrorState(null);
                   }}
                   className="case-secondary-button"
                 >
-                  Annuleren
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
           ) : (
             <div className="settings-form-stack">
               {passkeys.length > 0 ? (
-                <p className="settings-muted-note">
-                  Zolang er passkeys aan je account gekoppeld zijn, blijft 2FA ingeschakeld.
-                  Verwijder eerst al je passkeys als je 2FA wilt uitschakelen.
-                </p>
+                <p className="settings-muted-note">{t('settings.twoFactor.passkeysLockNote')}</p>
               ) : null}
               <div className="settings-button-row">
                 <button
@@ -644,13 +691,13 @@ export function SettingsScreen() {
                   data-testid="totp-open-disable-button"
                   disabled={passkeys.length > 0}
                   onClick={() => {
-                    setTotpError(null);
-                    setTotpStatus(null);
+                    setTotpErrorState(null);
+                    setTotpStatusKey(null);
                     setShowDisableForm(true);
                   }}
                   className="case-secondary-button"
                 >
-                  2FA uitschakelen
+                  {t('settings.twoFactor.disableButton')}
                 </button>
               </div>
             </div>
@@ -665,25 +712,22 @@ export function SettingsScreen() {
           <div className="settings-card-header">
             <div>
               <h2 id="settings-passkeys-heading" className="case-card-heading">
-                Passkeys
+                {t('settings.passkeys.heading')}
               </h2>
-              <p className="settings-card-description">
-                Log veilig en zonder wachtwoord in met Windows Hello, Touch ID, Face ID of een
-                beveiligingssleutel.
-              </p>
+              <p className="settings-card-description">{t('settings.passkeys.description')}</p>
             </div>
             {totpEnabled && webAuthnAvailable && !showPasskeyForm ? (
               <button
                 type="button"
                 data-testid="passkey-open-form-button"
                 onClick={() => {
-                  setPasskeyError(null);
-                  setPasskeyStatus(null);
+                  setPasskeyErrorState(null);
+                  setPasskeyStatusState(null);
                   setShowPasskeyForm(true);
                 }}
                 className="case-secondary-button case-secondary-button--compact"
               >
-                Passkey toevoegen
+                {t('settings.passkeys.addButton')}
               </button>
             ) : null}
           </div>
@@ -701,13 +745,10 @@ export function SettingsScreen() {
           ) : null}
 
           {!webAuthnAvailable ? (
-            <p className="settings-muted-note">
-              Deze browser ondersteunt geen passkeys (WebAuthn).
-            </p>
+            <p className="settings-muted-note">{t('settings.passkeys.unsupported')}</p>
           ) : !totpEnabled ? (
             <p data-testid="passkey-requires-2fa-note" className="settings-muted-note">
-              Schakel eerst tweefactorauthenticatie (2FA) hierboven in om een passkey te kunnen
-              toevoegen.
+              {t('settings.passkeys.requires2fa')}
             </p>
           ) : showPasskeyForm ? (
             <form
@@ -719,15 +760,15 @@ export function SettingsScreen() {
               <div className="settings-form-grid">
                 <FormField
                   testID="passkey-name-input"
-                  label="Naam van passkey"
-                  placeholder="Bijv. Werklaptop of iPhone"
+                  label={t('settings.passkeys.nameLabel')}
+                  placeholder={t('settings.passkeys.namePlaceholder')}
                   value={passkeyName}
                   onChangeText={setPasskeyName}
                 />
                 <FormField
                   testID="passkey-password-input"
-                  label="Huidig wachtwoord"
-                  placeholder="Voer je wachtwoord in"
+                  label={t('settings.passkeys.passwordLabel')}
+                  placeholder={t('auth.passwordPlaceholder')}
                   secureTextEntry
                   autoComplete="current-password"
                   value={passkeyPassword}
@@ -735,7 +776,7 @@ export function SettingsScreen() {
                 />
                 <FormField
                   testID="passkey-totp-input"
-                  label="Huidige 2FA-code (6 cijfers)"
+                  label={t('settings.passkeys.totpLabel')}
                   placeholder="123456"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -751,7 +792,9 @@ export function SettingsScreen() {
                   disabled={isPasskeyBusy}
                   className="case-primary-button"
                 >
-                  {isPasskeyBusy ? 'Registreren…' : 'Passkey registreren'}
+                  {isPasskeyBusy
+                    ? t('settings.passkeys.registering')
+                    : t('settings.passkeys.registerButton')}
                 </button>
                 <button
                   type="button"
@@ -761,11 +804,11 @@ export function SettingsScreen() {
                     setPasskeyName('');
                     setPasskeyPassword('');
                     setPasskeyTotpCode('');
-                    setPasskeyError(null);
+                    setPasskeyErrorState(null);
                   }}
                   className="case-secondary-button"
                 >
-                  Annuleren
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>
@@ -774,11 +817,11 @@ export function SettingsScreen() {
           {isLoadingData ? (
             <div className="settings-loading-row" role="status">
               <div className="spinner" />
-              <span>Passkeys laden…</span>
+              <span>{t('settings.passkeys.loading')}</span>
             </div>
           ) : passkeys.length === 0 ? (
             <p data-testid="passkeys-empty-state" className="settings-muted-note">
-              Je hebt nog geen passkeys geregistreerd.
+              {t('settings.passkeys.empty')}
             </p>
           ) : (
             <ul data-testid="passkeys-list" className="settings-item-list">
@@ -787,8 +830,10 @@ export function SettingsScreen() {
                   <div className="settings-item-info">
                     <span className="settings-item-title">{item.name}</span>
                     <span className="settings-item-meta">
-                      Toegevoegd op {formatDateTime(item.created_at)} · Laatst gebruikt:{' '}
-                      {formatDateTime(item.last_used, 'Nog niet gebruikt')}
+                      {t('settings.passkeys.meta', {
+                        created: formatDateTime(item.created_at, language, unknownDate),
+                        lastUsed: formatDateTime(item.last_used, language, neverUsed),
+                      })}
                     </span>
                   </div>
                   <button
@@ -798,7 +843,7 @@ export function SettingsScreen() {
                     onClick={() => setPasskeyPendingDelete(item)}
                     className="case-secondary-button case-secondary-button--compact"
                   >
-                    Verwijderen
+                    {t('common.delete')}
                   </button>
                 </li>
               ))}
@@ -814,12 +859,9 @@ export function SettingsScreen() {
           <div className="settings-card-header">
             <div>
               <h2 id="settings-sessions-heading" className="case-card-heading">
-                Actieve sessies
+                {t('settings.sessions.heading')}
               </h2>
-              <p className="settings-card-description">
-                Bekijk op welke apparaten je bent ingelogd en log vergeten sessies op gedeelde
-                werkplekken direct uit.
-              </p>
+              <p className="settings-card-description">{t('settings.sessions.description')}</p>
             </div>
           </div>
 
@@ -838,10 +880,10 @@ export function SettingsScreen() {
           {isLoadingData ? (
             <div className="settings-loading-row" role="status">
               <div className="spinner" />
-              <span>Sessies laden…</span>
+              <span>{t('settings.sessions.loading')}</span>
             </div>
           ) : sessions.length === 0 ? (
-            <p className="settings-muted-note">Geen actieve sessies gevonden.</p>
+            <p className="settings-muted-note">{t('settings.sessions.empty')}</p>
           ) : (
             <ul data-testid="sessions-list" className="settings-item-list">
               {sessions.map((session) => (
@@ -853,20 +895,24 @@ export function SettingsScreen() {
                   <div className="settings-item-info">
                     <div className="settings-item-title-row">
                       <span className="settings-item-title">
-                        {summarizeUserAgent(session.user_agent)}
+                        {summarizeUserAgent(session.user_agent, language)}
                       </span>
                       {session.current ? (
                         <span className="settings-status-badge settings-status-badge--active">
-                          Huidige sessie
+                          {t('settings.sessions.currentBadge')}
                         </span>
                       ) : null}
                       <span className="settings-method-pill">
-                        {session.login_method === 'PASSKEY' ? 'Passkey' : 'Wachtwoord'}
+                        {session.login_method === 'PASSKEY'
+                          ? t('settings.sessions.methodPasskey')
+                          : t('settings.sessions.methodPassword')}
                       </span>
                     </div>
                     <span className="settings-item-meta">
-                      Ingelogd: {formatDateTime(session.created_at)} · Geldig tot:{' '}
-                      {formatDateTime(session.expires_at)}
+                      {t('settings.sessions.meta', {
+                        created: formatDateTime(session.created_at, language, unknownDate),
+                        expires: formatDateTime(session.expires_at, language, unknownDate),
+                      })}
                     </span>
                   </div>
 
@@ -878,7 +924,9 @@ export function SettingsScreen() {
                       onClick={() => void handleRevokeSession(session)}
                       className="case-secondary-button case-secondary-button--compact"
                     >
-                      {revokingSessionId === session.uuid ? 'Uitloggen…' : 'Uitloggen'}
+                      {revokingSessionId === session.uuid
+                        ? t('settings.sessions.revoking')
+                        : t('settings.sessions.revokeButton')}
                     </button>
                   ) : null}
                 </li>
@@ -904,11 +952,10 @@ export function SettingsScreen() {
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="delete-passkey-modal-title" className="modal-title">
-              Passkey verwijderen?
+              {t('settings.passkeys.deleteModalTitle')}
             </h2>
             <p className="modal-helper">
-              Weet je zeker dat je de passkey &ldquo;{passkeyPendingDelete.name}&rdquo; wilt
-              verwijderen? Je kunt er daarna niet meer mee inloggen.
+              {t('settings.passkeys.deleteModalBody', { name: passkeyPendingDelete.name })}
             </p>
             <div className="case-modal-actions">
               <button
@@ -918,7 +965,7 @@ export function SettingsScreen() {
                 onClick={closeDeleteModal}
                 className="case-secondary-button"
               >
-                Annuleren
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -927,7 +974,7 @@ export function SettingsScreen() {
                 onClick={() => void handleConfirmDeletePasskey()}
                 className="case-primary-button"
               >
-                {deletingPasskeyId ? 'Verwijderen…' : 'Verwijderen'}
+                {deletingPasskeyId ? t('common.deleting') : t('common.delete')}
               </button>
             </div>
           </div>

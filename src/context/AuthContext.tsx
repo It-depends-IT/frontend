@@ -11,7 +11,7 @@ import {
   LoginResponse,
   loginTwoFactor,
   logout,
-  registerAndLogin,
+  register,
   RegisterPayload,
 } from '../services/authService';
 import { clearCourseClientState } from '../services/coursesService';
@@ -28,10 +28,7 @@ type AuthContextValue = {
   ) => Promise<{ twoFactorRequired: boolean }>;
   verifyTwoFactor: (code: string, turnstileToken?: string) => Promise<void>;
   cancelTwoFactor: () => void;
-  registerAccount: (
-    payload: RegisterPayload,
-    getTurnstileToken?: () => Promise<string>,
-  ) => Promise<{ twoFactorRequired: boolean }>;
+  registerAccount?: (payload: RegisterPayload, turnstileToken: string) => Promise<void>;
   signInWithPasskey?: (getTurnstileToken?: () => Promise<string>) => Promise<void>;
   refreshUser?: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -115,13 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPendingChallengeToken(null);
   }, []);
 
-  const registerAccount = useCallback(
-    async (payload: RegisterPayload, getTurnstileToken?: () => Promise<string>) => {
-      const response = await registerAndLogin(payload, getTurnstileToken);
-      return applyLoginResponse(response);
-    },
-    [applyLoginResponse],
-  );
+  const registerAccount = useCallback(async (payload: RegisterPayload, turnstileToken: string) => {
+    await register(payload, turnstileToken);
+  }, []);
 
   const signInWithPasskey = useCallback(
     async (getTurnstileToken?: () => Promise<string>) => {

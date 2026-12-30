@@ -1,3 +1,4 @@
+import { AppLanguage, DEFAULT_LANGUAGE, localizeErrorMessage, translate } from '../i18n/translations';
 import { ApiError, apiRequest } from './apiClient';
 import { TurnstileError } from './turnstile';
 
@@ -49,7 +50,6 @@ export function hasCmsAccess(user: AuthUser | null): boolean {
   );
 }
 
-// Shared helper to check whether the signed-in CMS user can read a given resource (WRITE includes READ per Auth OpenAPI)
 function hasResourceReadAccess(user: AuthUser | null, resource: PermissionResource): boolean {
   if (!user) {
     return false;
@@ -66,7 +66,6 @@ function hasResourceReadAccess(user: AuthUser | null, resource: PermissionResour
   );
 }
 
-// Shared helper to check whether the signed-in CMS user can write to a given resource (spec 19, spec 20)
 function hasResourceWriteAccess(user: AuthUser | null, resource: PermissionResource): boolean {
   if (!user) {
     return false;
@@ -81,47 +80,38 @@ function hasResourceWriteAccess(user: AuthUser | null, resource: PermissionResou
   );
 }
 
-// Check whether the signed-in user has platform-wide general admin access across all organizations (spec 24, 26)
 export function isGeneralAdmin(user: AuthUser | null): boolean {
   return Boolean(user?.general_admin);
 }
 
-// Check whether the signed-in CMS user may read user accounts (spec 24, 25)
 export function hasUsersReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'USERS');
 }
 
-// Check whether the signed-in CMS user may read company departments (spec 24, 27)
 export function hasDepartmentsReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'DEPARTMENTS');
 }
 
-// Check whether the signed-in CMS user may read user-department memberships (spec 24, 25)
 export function hasUserDepartmentsReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'USER_DEPARTMENTS');
 }
 
-// Check whether the signed-in CMS user may read nurse case progress statuses (spec 25)
 export function hasUserCaseProgressReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'USER_CASE_PROGRESS');
 }
 
-// Check whether the signed-in CMS user may read organization or user roles (spec 25, 27)
 export function hasRolesReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'ROLES');
 }
 
-// Check whether the signed-in CMS user may read organization branding settings (spec 27)
 export function hasCompanyBrandingReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'COMPANY_BRANDING');
 }
 
-// Check whether the signed-in CMS user may read course reminder settings (spec 27)
 export function hasCourseRemindersReadAccess(user: AuthUser | null): boolean {
   return hasResourceReadAccess(user, 'COURSE_REMINDERS');
 }
 
-// Check whether the signed-in user can open any organization detail view (spec 26, 27)
 export function canAccessAnyCompanyView(user: AuthUser | null): boolean {
   if (!user) {
     return false;
@@ -137,7 +127,6 @@ export function canAccessAnyCompanyView(user: AuthUser | null): boolean {
   );
 }
 
-// Enforce multi-tenant company access: general_admin sees any company, others only their own company_uuid (spec 25, 27)
 export function canAccessCompany(user: AuthUser | null, companyId: string): boolean {
   if (!user || !companyId) {
     return false;
@@ -148,17 +137,14 @@ export function canAccessCompany(user: AuthUser | null, companyId: string): bool
   return canAccessAnyCompanyView(user) && user.company_uuid === companyId;
 }
 
-// Check whether the signed-in CMS user may create, edit, or delete modules (spec 19)
 export function hasModuleWriteAccess(user: AuthUser | null): boolean {
   return hasResourceWriteAccess(user, 'MODULES');
 }
 
-// Check whether the signed-in CMS user may create, edit, or archive cases and final tests (spec 20)
 export function hasCaseWriteAccess(user: AuthUser | null): boolean {
   return hasResourceWriteAccess(user, 'CASES');
 }
 
-// Check whether the signed-in CMS user may create, edit, or archive theory items (spec 20)
 export function hasTheoryWriteAccess(user: AuthUser | null): boolean {
   return hasResourceWriteAccess(user, 'THEORIES');
 }
@@ -169,7 +155,6 @@ export function getDefaultRouteForUser(user: AuthUser | null): string {
 
 export type RegisterPayload = {
   email: string;
-  password: string;
   name_first?: string;
   name_last?: string;
 };
@@ -191,17 +176,36 @@ export type LoginTwoFactorPayload = {
   code: string;
 };
 
-export type AuthErrorContext = 'login' | 'register' | 'twoFactor' | 'session';
+export type ResetPasswordPayload = {
+  token: string;
+  password: string;
+  password_confirmation: string;
+};
+
+export type VerifyEmailPayload = {
+  token: string;
+  password: string;
+  password_confirmation: string;
+};
+
+export type AuthErrorContext =
+  | 'login'
+  | 'register'
+  | 'twoFactor'
+  | 'session'
+  | 'forgotPassword'
+  | 'resetPassword'
+  | 'verifyEmail'
+  | 'resendVerification';
 
 function normalizeOptionalName(value?: string): string | undefined {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
-export function register(payload: RegisterPayload, turnstileToken?: string): Promise<AuthUser> {
+export function register(payload: RegisterPayload, turnstileToken: string): Promise<AuthUser> {
   const body: RegisterPayload = {
     email: payload.email.trim(),
-    password: payload.password,
   };
   const first = normalizeOptionalName(payload.name_first);
   const last = normalizeOptionalName(payload.name_last);
@@ -215,7 +219,7 @@ export function register(payload: RegisterPayload, turnstileToken?: string): Pro
   return apiRequest<AuthUser>('/api/auth/register', {
     method: 'POST',
     body,
-    ...(turnstileToken ? { turnstileToken } : {}),
+    turnstileToken,
   });
 }
 
@@ -244,16 +248,6 @@ export function loginTwoFactor(
   });
 }
 
-export async function registerAndLogin(
-  payload: RegisterPayload,
-  getTurnstileToken?: () => Promise<string>,
-): Promise<LoginResponse> {
-  const registerToken = getTurnstileToken ? await getTurnstileToken() : undefined;
-  await register(payload, registerToken);
-  const loginToken = getTurnstileToken ? await getTurnstileToken() : undefined;
-  return login({ email: payload.email, password: payload.password }, loginToken);
-}
-
 export function logout(): Promise<void> {
   return apiRequest<void>('/api/auth/logout', {
     method: 'POST',
@@ -266,69 +260,135 @@ export function getCurrentUser(): Promise<AuthUser> {
   });
 }
 
-export function mapAuthError(error: unknown, context: AuthErrorContext): string {
+export function requestPasswordReset(email: string, turnstileToken: string): Promise<void> {
+  return apiRequest<void>('/api/auth/password/forgot', {
+    method: 'POST',
+    body: {
+      email: email.trim(),
+    },
+    turnstileToken,
+  });
+}
+
+export function resetPassword(
+  payload: ResetPasswordPayload,
+  turnstileToken: string,
+): Promise<void> {
+  return apiRequest<void>('/api/auth/password/reset', {
+    method: 'POST',
+    body: {
+      token: payload.token.trim(),
+      password: payload.password,
+      password_confirmation: payload.password_confirmation,
+    },
+    turnstileToken,
+  });
+}
+
+export function verifyEmail(
+  payload: VerifyEmailPayload,
+  turnstileToken: string,
+): Promise<void> {
+  return apiRequest<void>('/api/auth/email/verify', {
+    method: 'POST',
+    body: {
+      token: payload.token.trim(),
+      password: payload.password,
+      password_confirmation: payload.password_confirmation,
+    },
+    turnstileToken,
+  });
+}
+
+export function resendVerificationEmail(email: string, turnstileToken: string): Promise<void> {
+  return apiRequest<void>('/api/auth/email/resend', {
+    method: 'POST',
+    body: {
+      email: email.trim(),
+    },
+    turnstileToken,
+  });
+}
+
+export function mapAuthError(
+  error: unknown,
+  context: AuthErrorContext,
+  language: AppLanguage = DEFAULT_LANGUAGE,
+): string {
   if (error instanceof TurnstileError) {
-    return error.message;
+    return localizeErrorMessage(error.message, language);
   }
 
   if (!(error instanceof ApiError)) {
-    return 'Er is iets misgegaan. Probeer het later opnieuw.';
+    return translate(language, 'error.generic');
   }
 
   if (error.status === 0) {
-    return error.message;
+    return localizeErrorMessage(error.message, language);
   }
 
   if (error.status === 400) {
     const detail = (error.detail || error.message).toLowerCase();
     if (detail.includes('turnstile')) {
-      return 'De beveiligingscontrole is mislukt. Probeer het opnieuw.';
+      return translate(language, 'error.turnstileFailed');
     }
   }
 
   if (error.status === 503) {
     const detail = (error.detail || error.message).toLowerCase();
     if (detail.includes('turnstile')) {
-      return 'De beveiligingscontrole is tijdelijk niet bereikbaar. Probeer het later opnieuw.';
+      return translate(language, 'error.turnstileUnavailable');
     }
   }
 
   if (error.status === 403) {
     const detail = (error.detail || error.message).toLowerCase();
     if (detail.includes('verified')) {
-      return 'Je e-mailadres is nog niet bevestigd. Controleer je inbox.';
+      return translate(language, 'error.emailNotVerified');
     }
     if (detail.includes('cross-origin')) {
-      return 'Dit verzoek is geblokkeerd door de beveiligingscontrole. Ververs de pagina en probeer het opnieuw.';
+      return translate(language, 'error.crossOrigin');
     }
-    return 'Dit account is inactief. Neem contact op met je leidinggevende of beheerder.';
+    return translate(language, 'error.accountInactive');
   }
 
   if (error.status === 401) {
     if (context === 'login') {
-      return 'Onjuist e-mailadres of wachtwoord.';
+      return translate(language, 'error.invalidCredentials');
     }
     if (context === 'twoFactor') {
       const detail = (error.detail || error.message).toLowerCase();
       if (detail.includes('challenge')) {
-        return 'De verificatiesessie is verlopen. Log opnieuw in.';
+        return translate(language, 'error.challengeExpired');
       }
-      return 'Ongeldige verificatiecode. Probeer het opnieuw.';
+      return translate(language, 'error.invalidTotpCode');
     }
-    return 'Je sessie is verlopen. Log opnieuw in.';
+    if (context === 'resetPassword') {
+      return translate(language, 'error.resetLinkInvalid');
+    }
+    if (context === 'verifyEmail') {
+      return translate(language, 'error.verifyLinkInvalid');
+    }
+    return translate(language, 'error.sessionExpired');
   }
 
   if (error.status === 409 && context === 'register') {
-    return 'Er bestaat al een account met dit e-mailadres.';
+    return translate(language, 'error.emailExists');
   }
 
   if (error.status === 422) {
     const detail = (error.detail || error.message).toLowerCase();
     if (context === 'register' && (detail.includes('company') || detail.includes('domain'))) {
-      return 'Dit e-maildomein is nog niet gekoppeld aan een ziekenhuis of organisatie.';
+      return translate(language, 'error.domainUnknown');
     }
-    return 'Controleer de ingevulde gegevens.';
+    if (context === 'resetPassword') {
+      return translate(language, 'error.checkNewPassword');
+    }
+    if (context === 'verifyEmail') {
+      return translate(language, 'error.checkChosenPassword');
+    }
+    return translate(language, 'error.checkInput');
   }
 
-  return 'Er is iets misgegaan. Probeer het later opnieuw.';
+  return translate(language, 'error.generic');
 }

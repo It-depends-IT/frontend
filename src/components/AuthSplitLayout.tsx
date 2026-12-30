@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 import babyIllustration from '../assets/images/baby-illustration.png';
 import motherIllustration from '../assets/images/mother-illustration.png';
 import umcgLogo from '../assets/images/umcg-logo.png';
+import { useTranslation } from '../context/PreferencesContext';
 
 export type HeroBullet = {
   bold: string;
@@ -22,6 +23,7 @@ export function AuthSplitLayout({
   heroBullets,
   children,
 }: AuthSplitLayoutProps) {
+  const { t } = useTranslation();
   const hasBullets = Boolean(heroBullets && heroBullets.length > 0);
 
   return (
@@ -32,7 +34,7 @@ export function AuthSplitLayout({
             <div className="umcg-logo-frame">
               <img src={umcgLogo} alt="UMCG" className="umcg-logo-img" />
             </div>
-            <p className="auth-brand-subtitle">Kraamafdeling Oefenen</p>
+            <p className="auth-brand-subtitle">{t('brand.subtitle')}</p>
           </header>
 
           <div className="auth-hero-body">
