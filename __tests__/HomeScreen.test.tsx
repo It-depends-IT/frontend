@@ -106,12 +106,33 @@ describe('HomeScreen', () => {
             path="/menu"
             element={<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />}
           />
-          <Route path="/theorie" element={<div data-testid="theory-screen">Theorie scherm</div>} />
+          <Route path="/theorie" element={<div data-testid="theory-modules-screen">Theorie scherm</div>} />
         </Routes>
       </MemoryRouter>,
     );
 
     await user.click(screen.getByTestId('menu-theory-button'));
-    expect(screen.getByTestId('theory-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('theory-modules-screen')).toBeInTheDocument();
+  });
+
+  it('navigates to /eindtoets when clicking Eindtoets', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/menu']}>
+        <Routes>
+          <Route
+            path="/menu"
+            element={<HomeScreen email="emma@umcg.nl" displayName="Emma de Vries" />}
+          />
+          <Route
+            path="/eindtoets"
+            element={<div data-testid="exam-modules-screen">Eindtoets scherm</div>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByTestId('menu-exam-button'));
+    expect(screen.getByTestId('exam-modules-screen')).toBeInTheDocument();
   });
 });
