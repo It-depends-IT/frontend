@@ -19,7 +19,7 @@ Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` bef
 - `src/screens/` — page/screen components
 - `src/components/` — reusable UI components
 - `src/context/` — React contexts (e.g. `AuthContext`)
-- `src/services/` — API client (`apiClient.ts`), domain API calls, and token storage
+- `src/services/` — API client (`apiClient.ts`) and domain API calls
 - `src/theme/tokens.ts` — UMCG design tokens
 - `src/styles/global.css` — CSS custom properties and application styles
 - `src/utils/` — validation and shared utilities
@@ -35,8 +35,10 @@ Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` bef
 
 ## API & Environment
 - Send backend requests through `apiRequest` in `src/services/apiClient.ts`.
-- `VITE_API_URL` configures the API base URL (defaults to `http://localhost:5030` in dev; empty/same-origin `/api/...` in production builds behind Nginx/HAProxy).
+- Authentication uses the `__Host-session` HttpOnly cookie sent automatically via `credentials: 'include'` in `apiRequest` (session restored via `GET /api/auth/me`). Never store session tokens in `localStorage`/`sessionStorage` or send `Authorization: Bearer` headers.
+- `VITE_API_URL` configures the API base URL (in dev, set `VITE_API_URL=/` with `BACKEND_URL` in `.env.local` so `vite.config.ts` proxies `/api` and rewrites `Origin` for backend cross-origin protection; empty/same-origin `/api/...` in production builds behind Nginx/HAProxy).
 - Production builds are packaged via `Dockerfile` (Node 22 build stage + Nginx unprivileged runtime).
+- Never build static/hardcoded client-side fallbacks or fake mock data for missing backend endpoints; always integrate live API endpoints and show honest Dutch empty or error states.
 
 ## Code, Styling & Testing Conventions
 - **Separation of concerns.** Keep layers separate: UI and interaction in `src/screens/` and `src/components/`, shared state in `src/context/`, API calls and storage in `src/services/`, pure logic and validation in `src/utils/`, and styling/tokens in `src/styles/` and `src/theme/`. Do not put `fetch()` calls or complex validation directly inside UI components.
@@ -47,7 +49,7 @@ Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test`, and `pnpm run build` bef
 - **Strict, readable TypeScript.** Respect `strict`, `noUnusedLocals`, and `noUnusedParameters` in `tsconfig.json`. Prefer clear, readable code over overly compact code.
 - **No "Div-itis" or "Section-itis"** Use divs and sections where they fit. Don't overuse them.
 - **UI language (Dutch) & code comments (English).** Write all user-facing copy (labels, headings, hints, validation messages, error messages) in **Dutch**, matching existing screens and `specs/product.md`. Write code comments in **English** — short, plain comments above new functions and non-obvious logic.
-- **Styling & accessibility.** Use plain CSS in `src/styles/global.css` with CSS custom properties aligned to `src/theme/tokens.ts`. Support desktop and mobile browsers (900px desktop breakpoint). Use semantic HTML, clear focus states, and appropriate ARIA attributes.
+- **Styling & accessibility.** Use plain CSS in `src/styles/global.css` with CSS custom properties aligned to `src/theme/tokens.ts`. Support desktop and mobile browsers (900px desktop breakpoint) and WCAG 2.2 AA zoom/reflow up to 200% (`640px`) and 400% (`320px`) with zero horizontal overflow. Use semantic HTML, clear focus states, and appropriate ARIA attributes.
 - **Minimal dependencies.** Prefer standard React, browser APIs, and existing libraries before adding new packages.
 - **Testing.** Add or update Vitest + React Testing Library tests in `__tests__/` for logic, services, and components (wrap components that use React Router in `<MemoryRouter>`). Preserve existing `data-testid` attributes used by unit tests and Playwright specs in `e2e/`.
 

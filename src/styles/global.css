@@ -84,6 +84,11 @@ main[tabindex='-1']:focus {
   display: inline-block;
 }
 
+.spinner-inline--dark {
+  border-color: rgba(181, 71, 8, 0.25);
+  border-top-color: var(--color-brand-primary);
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -420,6 +425,12 @@ main[tabindex='-1']:focus {
   min-width: 0;
 }
 
+@media (max-width: 480px) {
+  .form-row {
+    flex-direction: column;
+  }
+}
+
 .password-group {
   display: flex;
   flex-direction: column;
@@ -480,7 +491,7 @@ main[tabindex='-1']:focus {
 
 .field-toggle {
   min-width: 48px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 8px;
   border: none;
   border-radius: 8px;
@@ -536,6 +547,45 @@ main[tabindex='-1']:focus {
   outline-offset: 2px;
 }
 
+.auth-action-link {
+  text-decoration: none;
+}
+
+.auth-secondary-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 12px;
+  background-color: var(--color-surface-card);
+  color: var(--color-brand-primary);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.auth-secondary-button:hover:not(:disabled) {
+  background-color: var(--color-surface-page);
+  border-color: var(--color-brand-primary);
+}
+
+.auth-secondary-button:disabled {
+  border-color: var(--color-border-default);
+  color: var(--color-text-placeholder);
+  cursor: not-allowed;
+}
+
+.auth-secondary-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 .link-button {
   background: transparent;
   border: none;
@@ -544,6 +594,11 @@ main[tabindex='-1']:focus {
   color: var(--color-brand-primary);
   font-size: 14px;
   line-height: 20px;
+}
+
+.link-button:disabled {
+  color: var(--color-brand-primary-disabled);
+  cursor: not-allowed;
 }
 
 .link-button:focus-visible {
@@ -567,8 +622,10 @@ main[tabindex='-1']:focus {
   width: 100%;
   min-height: 48px;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  text-align: center;
   gap: 4px;
 }
 
@@ -1077,6 +1134,14 @@ main[tabindex='-1']:focus {
   height: 76px;
 }
 
+.menu-option--picker {
+  min-height: 76px;
+  height: auto;
+  padding: 14px 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .panel-loading {
   display: flex;
   flex-direction: column;
@@ -1380,6 +1445,120 @@ main[tabindex='-1']:focus {
   font-weight: 600;
 }
 
+.overview-card-status--locked {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.exam-prerequisite-card {
+  width: 100%;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exam-prerequisite-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.exam-prerequisite-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.exam-prerequisite-status {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.exam-prerequisite-status--complete {
+  color: #2f7d5a;
+}
+
+.exam-prerequisite-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.exam-prerequisite-action {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.exam-single-grid {
+  width: 100%;
+  max-width: 560px;
+}
+
+.exam-certificate-note {
+  margin: 0;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-card);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.exam-locked-card {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.exam-locked-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.exam-locked-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-text-secondary);
+  max-width: 52ch;
+  overflow-wrap: anywhere;
+}
+
+.exam-locked-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
 .overview-card-title {
   margin: 0;
   font-size: 18px;
@@ -1393,6 +1572,46 @@ main[tabindex='-1']:focus {
   font-size: 14px;
   line-height: 21px;
   color: var(--color-text-secondary);
+}
+
+.theory-card-title {
+  overflow-wrap: anywhere;
+}
+
+.theory-card-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.theory-reader-main {
+  max-width: 820px;
+}
+
+.theory-reader-step {
+  align-items: flex-start;
+}
+
+.theory-reader-title {
+  overflow-wrap: anywhere;
+}
+
+.theory-reader-card {
+  width: 100%;
+}
+
+.theory-reader-content {
+  overflow-wrap: anywhere;
+}
+
+.theory-position {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-align: center;
 }
 
 .overview-card-time {
@@ -1420,9 +1639,16 @@ main[tabindex='-1']:focus {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.overview-card-action:hover {
+.overview-card-action:hover:not(:disabled) {
   background-color: var(--color-surface-page);
   border-color: var(--color-brand-primary);
+}
+
+.overview-card-action:disabled {
+  border-color: var(--color-border-default);
+  background-color: var(--color-surface-page);
+  color: var(--color-text-secondary);
+  cursor: not-allowed;
 }
 
 .overview-card-action:focus-visible {
@@ -1436,7 +1662,7 @@ main[tabindex='-1']:focus {
   color: var(--color-text-inverse);
 }
 
-.overview-card-action--primary:hover {
+.overview-card-action--primary:hover:not(:disabled) {
   background-color: var(--color-brand-primary-pressed);
   border-color: var(--color-brand-primary-pressed);
 }
@@ -1683,6 +1909,27 @@ main[tabindex='-1']:focus {
   line-height: 34px;
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.case-question-image {
+  max-width: 100%;
+  width: auto;
+  max-height: 360px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-card);
+  object-fit: contain;
+  align-self: flex-start;
+}
+
+.case-question-instruction {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
 .case-options-list {
@@ -1740,6 +1987,25 @@ main[tabindex='-1']:focus {
   box-shadow: 0 0 0 1px var(--color-error);
 }
 
+.case-option-checkbox {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 2px solid var(--color-border-strong);
+  background-color: var(--color-surface-card);
+  color: var(--color-text-inverse);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.case-option-checkbox--checked {
+  border-color: var(--color-brand-primary);
+  background-color: var(--color-brand-primary);
+}
+
 .case-option-letter {
   font-size: 16px;
   line-height: 24px;
@@ -1754,6 +2020,7 @@ main[tabindex='-1']:focus {
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-width: 0;
 }
 
 .case-option-text {
@@ -1761,11 +2028,13 @@ main[tabindex='-1']:focus {
   line-height: 24px;
   font-weight: 500;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .case-option-image {
-  max-width: 280px;
+  max-width: min(280px, 100%);
   max-height: 180px;
+  height: auto;
   border-radius: 8px;
   object-fit: contain;
 }
@@ -1837,6 +2106,13 @@ main[tabindex='-1']:focus {
   font-size: 15px;
   line-height: 23px;
   color: var(--color-text-primary);
+}
+
+.case-completed-review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .case-reflection-list {
@@ -2012,9 +2288,46 @@ main[tabindex='-1']:focus {
     width: 100%;
   }
 
+  .exam-prerequisite-card {
+    padding: 18px 16px;
+  }
+
+  .exam-prerequisite-action {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .exam-locked-card {
+    padding: 24px 16px;
+  }
+
+  .exam-locked-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .exam-locked-actions > button {
+    width: 100%;
+    min-width: 0;
+  }
+
   .case-footer {
     flex-direction: column-reverse;
     align-items: stretch;
+  }
+
+  .theory-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .theory-footer > button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .theory-reader-card {
+    padding: 20px;
   }
 
   .case-footer--question {
@@ -2050,6 +2363,16 @@ main[tabindex='-1']:focus {
 
   .menu-illustrations {
     gap: 16px;
+  }
+
+  .menu-picker-illustrations {
+    max-width: 100%;
+  }
+
+  .menu-picker-illustrations .menu-mother-img,
+  .menu-picker-illustrations .menu-baby-img {
+    max-width: calc(50% - 8px);
+    height: auto;
   }
 
   .menu-mother-img {
@@ -4799,6 +5122,33 @@ main[tabindex='-1']:focus {
   background-color: #fbf0e6;
 }
 
+button.settings-dropdown-option {
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+button.settings-dropdown-option:hover {
+  background-color: #fbf0e6;
+  border-color: var(--color-brand-primary);
+}
+
+button.settings-dropdown-option:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-dropdown-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-dropdown-option-icon {
+  flex-shrink: 0;
+}
+
 .settings-dropdown-check {
   color: var(--color-brand-primary);
   flex-shrink: 0;
@@ -5819,4 +6169,1200 @@ main[tabindex='-1']:focus {
   .cms-branding-grid {
     grid-template-columns: 1fr;
   }
+}
+
+:root[data-letter-mode='readable'],
+:root[data-letter-mode='readable'] body,
+:root[data-letter-mode='readable'] #root {
+  font-family: 'Segoe UI', 'Roboto', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 19px;
+  line-height: 1.65;
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+}
+
+:root[data-letter-mode='readable'] button,
+:root[data-letter-mode='readable'] input,
+:root[data-letter-mode='readable'] textarea,
+:root[data-letter-mode='readable'] select {
+  font-family: inherit;
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+}
+
+:root[data-letter-mode='readable'] .auth-brand-subtitle,
+:root[data-letter-mode='readable'] .auth-hero-subtitle,
+:root[data-letter-mode='readable'] .form-subtitle,
+:root[data-letter-mode='readable'] .cms-subtitle,
+:root[data-letter-mode='readable'] .cms-body-text,
+:root[data-letter-mode='readable'] .panel-loading,
+:root[data-letter-mode='readable'] .panel-empty-text,
+:root[data-letter-mode='readable'] .overview-subtitle,
+:root[data-letter-mode='readable'] .overview-resume-text,
+:root[data-letter-mode='readable'] .overview-empty-text,
+:root[data-letter-mode='readable'] .exam-prerequisite-title,
+:root[data-letter-mode='readable'] .exam-locked-text,
+:root[data-letter-mode='readable'] .case-meta-title,
+:root[data-letter-mode='readable'] .case-step-list,
+:root[data-letter-mode='readable'] .case-body-text,
+:root[data-letter-mode='readable'] .case-option-letter,
+:root[data-letter-mode='readable'] .case-option-text,
+:root[data-letter-mode='readable'] .case-feedback-title,
+:root[data-letter-mode='readable'] .case-reflection-list,
+:root[data-letter-mode='readable'] .case-modal-subheading,
+:root[data-letter-mode='readable'] .theory-reader-content,
+:root[data-letter-mode='readable'] .rich-text-content,
+:root[data-letter-mode='readable'] .dashboard-recent-title,
+:root[data-letter-mode='readable'] .modules-row-link,
+:root[data-letter-mode='readable'] .modules-dialog-body,
+:root[data-letter-mode='readable'] .cms-form-select,
+:root[data-letter-mode='readable'] .cms-form-textarea,
+:root[data-letter-mode='readable'] .arrow-selector--default .arrow-selector-value,
+:root[data-letter-mode='readable'] .cms-richtext-editor .ProseMirror {
+  font-size: 19px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .field-input,
+:root[data-letter-mode='readable'] .overview-search-input {
+  font-size: 19px;
+  line-height: 1.5;
+  min-height: 44px;
+  height: auto;
+}
+
+:root[data-letter-mode='readable'] .field-input {
+  padding: 8px 0;
+}
+
+:root[data-letter-mode='readable'] .field-label,
+:root[data-letter-mode='readable'] .field-error,
+:root[data-letter-mode='readable'] .link-button,
+:root[data-letter-mode='readable'] .alert-error,
+:root[data-letter-mode='readable'] .alert-info,
+:root[data-letter-mode='readable'] .modal-helper,
+:root[data-letter-mode='readable'] .app-header-subtitle,
+:root[data-letter-mode='readable'] .app-header-nav-button,
+:root[data-letter-mode='readable'] .app-header-link,
+:root[data-letter-mode='readable'] .menu-back-button,
+:root[data-letter-mode='readable'] .cms-role-badge,
+:root[data-letter-mode='readable'] .overview-legend-line,
+:root[data-letter-mode='readable'] .overview-filter-button,
+:root[data-letter-mode='readable'] .overview-count,
+:root[data-letter-mode='readable'] .overview-badge,
+:root[data-letter-mode='readable'] .overview-card-status,
+:root[data-letter-mode='readable'] .overview-card-description,
+:root[data-letter-mode='readable'] .overview-card-time,
+:root[data-letter-mode='readable'] .overview-page-button,
+:root[data-letter-mode='readable'] .exam-prerequisite-status,
+:root[data-letter-mode='readable'] .exam-prerequisite-text,
+:root[data-letter-mode='readable'] .exam-certificate-note,
+:root[data-letter-mode='readable'] .theory-position,
+:root[data-letter-mode='readable'] .case-meta-note,
+:root[data-letter-mode='readable'] .case-privacy-note,
+:root[data-letter-mode='readable'] .case-term-description,
+:root[data-letter-mode='readable'] .case-secondary-button--compact,
+:root[data-letter-mode='readable'] .passkey-login-link,
+:root[data-letter-mode='readable'] .settings-dropdown-label,
+:root[data-letter-mode='readable'] .settings-muted-note,
+:root[data-letter-mode='readable'] .settings-loading-row,
+:root[data-letter-mode='readable'] .dashboard-status-label,
+:root[data-letter-mode='readable'] .dashboard-button,
+:root[data-letter-mode='readable'] .dashboard-recent-type,
+:root[data-letter-mode='readable'] .arrow-selector--compact .arrow-selector-value,
+:root[data-letter-mode='readable'] .modules-search-input,
+:root[data-letter-mode='readable'] .modules-add-button,
+:root[data-letter-mode='readable'] .modules-row-department,
+:root[data-letter-mode='readable'] .modules-action-button,
+:root[data-letter-mode='readable'] .cms-cases-pill,
+:root[data-letter-mode='readable'] .cms-cases-row-meta,
+:root[data-letter-mode='readable'] .cms-form-back-link,
+:root[data-letter-mode='readable'] .cms-form-helper,
+:root[data-letter-mode='readable'] .cms-form-checkbox-label,
+:root[data-letter-mode='readable'] .cms-editor-meta-line,
+:root[data-letter-mode='readable'] .cms-editor-back-button,
+:root[data-letter-mode='readable'] .cms-editor-btn,
+:root[data-letter-mode='readable'] .cms-editor-banner,
+:root[data-letter-mode='readable'] .cms-editor-intro-card,
+:root[data-letter-mode='readable'] .cms-editor-node-title,
+:root[data-letter-mode='readable'] .cms-editor-step-option,
+:root[data-letter-mode='readable'] .cms-editor-input,
+:root[data-letter-mode='readable'] .cms-editor-select,
+:root[data-letter-mode='readable'] .cms-step-label,
+:root[data-letter-mode='readable'] .cms-step-check-pill,
+:root[data-letter-mode='readable'] .cms-step-tab-btn,
+:root[data-letter-mode='readable'] .cms-step-choice-text,
+:root[data-letter-mode='readable'] .cms-step-footer-counter {
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .case-term-name,
+:root[data-letter-mode='readable'] .case-question-instruction,
+:root[data-letter-mode='readable'] .case-feedback-text,
+:root[data-letter-mode='readable'] .case-completion-text,
+:root[data-letter-mode='readable'] .settings-card-description,
+:root[data-letter-mode='readable'] .settings-step-text,
+:root[data-letter-mode='readable'] .settings-item-title,
+:root[data-letter-mode='readable'] .cms-step-input,
+:root[data-letter-mode='readable'] .cms-step-select,
+:root[data-letter-mode='readable'] .cms-step-option-letter {
+  font-size: 18px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .field-toggle,
+:root[data-letter-mode='readable'] .forgot-link-wrap,
+:root[data-letter-mode='readable'] .case-eyebrow,
+:root[data-letter-mode='readable'] .settings-status-badge,
+:root[data-letter-mode='readable'] .settings-item-meta,
+:root[data-letter-mode='readable'] .dashboard-recent-date,
+:root[data-letter-mode='readable'] .cms-editor-btn--sm,
+:root[data-letter-mode='readable'] .cms-editor-mobile-link-row,
+:root[data-letter-mode='readable'] .cms-editor-radio-pill,
+:root[data-letter-mode='readable'] .cms-editor-field-label,
+:root[data-letter-mode='readable'] .cms-step-hint,
+:root[data-letter-mode='readable'] .cms-richtext-btn,
+:root[data-letter-mode='readable'] .cms-step-upload-empty {
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .settings-method-pill,
+:root[data-letter-mode='readable'] .arrow-selector-meta,
+:root[data-letter-mode='readable'] .cms-editor-badge,
+:root[data-letter-mode='readable'] .cms-editor-readiness,
+:root[data-letter-mode='readable'] .cms-editor-edge-pill,
+:root[data-letter-mode='readable'] .cms-editor-zoom-readout,
+:root[data-letter-mode='readable'] .cms-step-eyebrow,
+:root[data-letter-mode='readable'] .cms-step-upload-filename,
+:root[data-letter-mode='readable'] .cms-step-tab-status,
+:root[data-letter-mode='readable'] .cms-step-rating-pill,
+:root[data-letter-mode='readable'] .cms-step-link-chip,
+:root[data-letter-mode='readable'] .cms-step-feedback-chip {
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .settings-secret-code {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+:root[data-letter-mode='readable'] .dashboard-status-category,
+:root[data-letter-mode='readable'] .cms-step-section-title {
+  font-size: 20px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .auth-bullet-item,
+:root[data-letter-mode='readable'] .overview-card-title,
+:root[data-letter-mode='readable'] .case-completion-title,
+:root[data-letter-mode='readable'] .dashboard-recent-heading {
+  font-size: 21px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .rich-text-content h2,
+:root[data-letter-mode='readable'] .cms-richtext-editor .ProseMirror h2 {
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+:root[data-letter-mode='readable'] .rich-text-content h3,
+:root[data-letter-mode='readable'] .cms-richtext-editor .ProseMirror h3 {
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+:root[data-letter-mode='readable'] .cms-card-heading,
+:root[data-letter-mode='readable'] .case-card-heading,
+:root[data-letter-mode='readable'] .cms-step-heading {
+  font-size: 25px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .modal-title,
+:root[data-letter-mode='readable'] .exam-locked-title,
+:root[data-letter-mode='readable'] .case-question-title {
+  font-size: 28px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .auth-hero-title,
+:root[data-letter-mode='readable'] .form-title,
+:root[data-letter-mode='readable'] .menu-greeting,
+:root[data-letter-mode='readable'] .cms-title,
+:root[data-letter-mode='readable'] .overview-title,
+:root[data-letter-mode='readable'] .cms-editor-title {
+  font-size: 36px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .dashboard-title,
+:root[data-letter-mode='readable'] .modules-title {
+  font-size: 40px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 900px) {
+  :root[data-letter-mode='readable'] .auth-hero-title {
+    font-size: 44px;
+    line-height: 1.25;
+  }
+}
+
+@media (min-width: 1536px) {
+  :root[data-letter-mode='readable'] .auth-hero-title {
+    font-size: 52px;
+    line-height: 1.2;
+  }
+}
+
+:root[data-letter-mode='readable'] .primary-button,
+:root[data-letter-mode='readable'] .auth-secondary-button,
+:root[data-letter-mode='readable'] .cms-primary-button,
+:root[data-letter-mode='readable'] .cms-secondary-button,
+:root[data-letter-mode='readable'] .overview-resume-button,
+:root[data-letter-mode='readable'] .overview-card-action,
+:root[data-letter-mode='readable'] .case-primary-button,
+:root[data-letter-mode='readable'] .case-secondary-button {
+  font-size: 19px;
+  line-height: 1.45;
+  min-height: 48px;
+  height: auto;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+:root[data-letter-mode='readable'] .menu-option {
+  font-size: 25px;
+  line-height: 1.35;
+  min-height: 100px;
+  height: auto;
+  padding: 16px 20px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .menu-option--module {
+  min-height: 76px;
+  height: auto;
+  padding: 14px 20px;
+}
+
+:root[data-letter-mode='readable'] .app-header-title {
+  font-size: 19px;
+  line-height: 1.4;
+  max-width: 100%;
+}
+
+:root[data-letter-mode='readable'] .app-header-actions {
+  flex-wrap: wrap;
+}
+
+:root[data-letter-mode='readable'] .app-header-link {
+  min-height: 44px;
+  height: auto;
+  padding: 6px 8px;
+}
+
+:root[data-letter-mode='readable'] .app-header-link--logout {
+  min-width: 0;
+  white-space: normal;
+}
+
+:root[data-letter-mode='readable'] .settings-dropdown {
+  max-width: calc(100vw - 32px);
+}
+
+:root[data-letter-mode='readable'] .settings-dropdown-option,
+:root[data-letter-mode='readable'] .settings-dropdown-mode-label,
+:root[data-letter-mode='readable'] .settings-dropdown-item-title {
+  font-size: 19px;
+  line-height: 1.45;
+  height: auto;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .settings-dropdown-mode-row {
+  flex-wrap: wrap;
+}
+
+:root[data-letter-mode='readable'] .overview-card-meta {
+  flex-wrap: wrap;
+}
+
+:root[data-letter-mode='readable'] .overview-badge,
+:root[data-letter-mode='readable'] .settings-status-badge,
+:root[data-letter-mode='readable'] .cms-editor-btn {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+:root[data-letter-mode='readable'] .overview-card-status {
+  text-align: left;
+}
+
+:root[data-letter-mode='readable'] .case-option {
+  min-height: 68px;
+  height: auto;
+}
+
+:root[data-letter-mode='readable'] .case-option-checkbox {
+  margin-top: 4px;
+}
+
+:root[data-letter-mode='readable'] .arrow-selector--default,
+:root[data-letter-mode='readable'] .arrow-selector--compact {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root[data-letter-mode='readable'] .cms-form-select,
+:root[data-letter-mode='readable'] .cms-step-select {
+  max-width: 100%;
+}
+
+:root[data-color-mode='dark'] {
+  color-scheme: dark;
+  --color-surface-page: #141210;
+  --color-surface-card: #1f1b18;
+  --color-brand-hero: #2b241e;
+  --color-brand-primary: #f08c4b;
+  --color-brand-primary-pressed: #f5a670;
+  --color-brand-primary-disabled: #8f6b53;
+  --color-text-primary: #f7f3ef;
+  --color-text-secondary: #d4c9bf;
+  --color-text-placeholder: #b8aba0;
+  --color-text-inverse: #141210;
+  --color-border-default: #4a3f37;
+  --color-border-strong: #8f7f72;
+  --color-border-header: #3c332c;
+  --color-error: #ff8a80;
+  --color-error-bg: #3a1b19;
+  --color-focus-ring: #7cc4fa;
+  --shadow-card: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-color-mode='dark'] .spinner-inline {
+  border-color: rgba(20, 18, 16, 0.3);
+  border-top-color: var(--color-text-inverse);
+}
+
+:root[data-color-mode='dark'] .spinner-inline--dark {
+  border-color: rgba(240, 140, 75, 0.25);
+  border-top-color: var(--color-brand-primary);
+}
+
+:root[data-color-mode='dark'] .primary-button:disabled,
+:root[data-color-mode='dark'] .case-primary-button:disabled,
+:root[data-color-mode='dark'] .overview-card-action:disabled,
+:root[data-color-mode='dark'] .modules-action-button:disabled {
+  background-color: #5a3d2b;
+  color: #e0d5cb;
+}
+
+:root[data-color-mode='dark'] .umcg-logo-frame {
+  background-color: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px #ffffff;
+}
+
+:root[data-color-mode='dark'] .auth-mother-img,
+:root[data-color-mode='dark'] .auth-baby-img,
+:root[data-color-mode='dark'] .menu-mother-img,
+:root[data-color-mode='dark'] .menu-baby-img,
+:root[data-color-mode='dark'] .case-meta-img {
+  filter: invert(0.94) sepia(0.06) brightness(0.96);
+}
+
+:root[data-color-mode='dark'] .modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.72);
+}
+
+:root[data-color-mode='dark'] .cms-role-badge,
+:root[data-color-mode='dark'] .overview-badge--default,
+:root[data-color-mode='dark'] .overview-badge--verdieping {
+  background-color: #332417;
+  color: #fdba74;
+  border: 1px solid #6b4528;
+}
+
+:root[data-color-mode='dark'] .overview-card-status--completed,
+:root[data-color-mode='dark'] .exam-prerequisite-status--complete {
+  color: #6ee7b7;
+}
+
+:root[data-color-mode='dark'] .case-option:hover:not(:disabled) {
+  background-color: #29221d;
+}
+
+:root[data-color-mode='dark'] .case-option--selected {
+  background-color: #33261c;
+}
+
+:root[data-color-mode='dark'] .case-option--correct {
+  border-color: #4ade80;
+  background-color: #162d22;
+  box-shadow: 0 0 0 1px #4ade80;
+}
+
+:root[data-color-mode='dark'] .case-feedback--success {
+  background-color: #162d22;
+  border-color: #4ade80;
+}
+
+:root[data-color-mode='dark'] .case-feedback--warning {
+  background-color: #332417;
+}
+
+:root[data-color-mode='dark'] .case-completion-banner {
+  background-color: #162d22;
+  border-color: #2f7d5a;
+}
+
+:root[data-color-mode='dark'] .case-completion-title {
+  color: #86efac;
+}
+
+:root[data-color-mode='dark'] .dashboard-status-icon--published,
+:root[data-color-mode='dark'] .cms-cases-status-icon--published {
+  background-color: #4ade80;
+}
+
+:root[data-color-mode='dark'] .dashboard-status-icon--draft,
+:root[data-color-mode='dark'] .cms-cases-status-icon--draft {
+  border-color: #7ab3ff;
+}
+
+:root[data-color-mode='dark'] .dashboard-status-icon--archived,
+:root[data-color-mode='dark'] .cms-cases-status-icon--archived {
+  background-color: #a8a29e;
+}
+
+:root[data-color-mode='dark'] .modules-row:hover,
+:root[data-color-mode='dark'] .modules-action-button--outline:hover:not(:disabled),
+:root[data-color-mode='dark'] .cms-cases-pill:hover,
+:root[data-color-mode='dark'] .cms-editor-btn--outline:hover:not(:disabled),
+:root[data-color-mode='dark'] .cms-editor-intro-card:hover,
+:root[data-color-mode='dark'] .cms-editor-zoom-btn:hover,
+:root[data-color-mode='dark'] .cms-editor-step-option:hover {
+  background-color: #2b241e;
+}
+
+:root[data-color-mode='dark'] .cms-form-checkbox-sub {
+  background-color: #29221d;
+}
+
+:root[data-color-mode='dark'] .cms-editor-badge--draft {
+  background-color: #332417;
+  color: #fdba74;
+  border-color: #7c4d25;
+}
+
+:root[data-color-mode='dark'] .cms-editor-badge--published,
+:root[data-color-mode='dark'] .cms-editor-readiness--ready,
+:root[data-color-mode='dark'] .settings-status-badge--active {
+  background-color: #162d22;
+  color: #86efac;
+  border-color: #2f7d5a;
+}
+
+:root[data-color-mode='dark'] .cms-editor-badge--archived,
+:root[data-color-mode='dark'] .cms-editor-badge--version {
+  background-color: #2a2521;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-default);
+}
+
+:root[data-color-mode='dark'] .cms-editor-btn--danger {
+  border-color: #b45d55;
+}
+
+:root[data-color-mode='dark'] .cms-editor-btn--danger-solid:hover:not(:disabled) {
+  background-color: #ffa49c;
+  border-color: #ffa49c;
+}
+
+:root[data-color-mode='dark'] .cms-editor-btn-icon {
+  filter: brightness(0) invert(1);
+}
+
+:root[data-color-mode='dark'] .cms-editor-readiness--incomplete,
+:root[data-color-mode='dark'] .cms-editor-banner--warning {
+  background-color: #332714;
+  color: #fcd34d;
+  border-color: #8f6722;
+}
+
+:root[data-color-mode='dark'] .cms-editor-banner--info {
+  background-color: #2b241e;
+}
+
+:root[data-color-mode='dark'] .cms-editor-banner--archived {
+  background-color: #26211d;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-icon-img {
+  filter: brightness(1.35) saturate(1.1);
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-icon--question {
+  color: #7ab3ff;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-icon--inverted {
+  color: #ffffff;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-icon--inverted .cms-editor-step-icon-img {
+  filter: brightness(0) invert(1);
+}
+
+:root[data-color-mode='dark'] .cms-editor-canvas-wrap {
+  background-color: #181411;
+  color-scheme: dark;
+}
+
+:root[data-color-mode='dark'] .cms-editor-canvas-wrap .react-flow {
+  --xy-background-color: #181411;
+  --xy-edge-stroke-default: #a89687;
+  --xy-edge-stroke-selected-default: #f08c4b;
+  color-scheme: dark;
+}
+
+:root[data-color-mode='dark'] .cms-editor-node-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-color-mode='dark'] .cms-editor-node-card--selected {
+  box-shadow: 0 0 0 3px rgba(240, 140, 75, 0.28);
+}
+
+:root[data-color-mode='dark'] .cms-editor-node-card--orphan,
+:root[data-color-mode='dark'] .cms-editor-mobile-card--orphan {
+  border-color: #f59e0b;
+  background-color: #332714;
+}
+
+:root[data-color-mode='dark'] .cms-editor-node-sub--warn {
+  color: #fcd34d;
+}
+
+:root[data-color-mode='dark'] .cms-editor-edge-pill--grouped {
+  background-color: #332417;
+  border-color: #7c4d25;
+  color: #fdba74;
+}
+
+:root[data-color-mode='dark'] .cms-editor-zoom-controls {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-color-mode='dark'] .cms-editor-radio-pill--published {
+  background-color: #166534;
+  border-color: #4ade80;
+  color: #f7f3ef;
+}
+
+:root[data-color-mode='dark'] .cms-editor-radio-pill:disabled {
+  background-color: #29231f;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-option--selected {
+  background-color: #2558aa;
+  color: #ffffff;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-option--selected:hover {
+  background-color: #1e4a91;
+}
+
+:root[data-color-mode='dark'] .cms-editor-step-option--selected .cms-editor-step-option-desc {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-color-mode='dark'] .cms-step-card--finish,
+:root[data-color-mode='dark'] .cms-step-option-row--correct,
+:root[data-color-mode='dark'] .cms-step-image-card--correct,
+:root[data-color-mode='dark'] .cms-step-feedback-card--correct,
+:root[data-color-mode='dark'] .cms-step-rating--optimal {
+  background-color: #162d22;
+  border-color: #4ade80;
+}
+
+:root[data-color-mode='dark'] .cms-step-card--retry,
+:root[data-color-mode='dark'] .cms-step-feedback-card--incorrect,
+:root[data-color-mode='dark'] .cms-step-rating--unsafe {
+  background-color: #3a1b19;
+  border-color: #ff8a80;
+}
+
+:root[data-color-mode='dark'] .cms-step-input:disabled,
+:root[data-color-mode='dark'] .cms-step-input[readonly],
+:root[data-color-mode='dark'] .cms-step-select:disabled,
+:root[data-color-mode='dark'] .cms-richtext-shell--readonly {
+  background-color: #26211d;
+}
+
+:root[data-color-mode='dark'] .cms-richtext-link-bar {
+  background-color: #2b241e;
+}
+
+:root[data-color-mode='dark'] .cms-step-check-pill--active,
+:root[data-color-mode='dark'] .cms-step-tab-btn--correct,
+:root[data-color-mode='dark'] .cms-step-rating-pill--optimal {
+  background-color: #163526;
+  border-color: #4ade80;
+  color: #86efac;
+}
+
+:root[data-color-mode='dark'] .cms-step-check-pill input {
+  accent-color: #4ade80;
+}
+
+:root[data-color-mode='dark'] .cms-step-tab-btn--incorrect,
+:root[data-color-mode='dark'] .cms-step-rating-pill--unsafe {
+  background-color: #421f1c;
+  border-color: #ff8a80;
+  color: #ffb4ad;
+}
+
+:root[data-color-mode='dark'] .cms-step-choice-row--selected {
+  box-shadow: 0 0 0 2px rgba(124, 196, 250, 0.35);
+}
+
+:root[data-color-mode='dark'] .cms-step-rating--appropriate {
+  background-color: #192a3e;
+  border-color: #60a5fa;
+}
+
+:root[data-color-mode='dark'] .cms-step-rating-pill--appropriate {
+  background-color: #1e334d;
+  border-color: #60a5fa;
+  color: #93c5fd;
+}
+
+:root[data-color-mode='dark'] .cms-step-rating--awkward {
+  background-color: #332714;
+  border-color: #f59e0b;
+}
+
+:root[data-color-mode='dark'] .cms-step-rating-pill--awkward {
+  background-color: #423217;
+  border-color: #f59e0b;
+  color: #fcd34d;
+}
+
+:root[data-color-mode='dark'] .cms-step-link-chip {
+  border-color: #4a6b8f;
+  color: #b8dcff;
+}
+
+:root[data-color-mode='dark'] .cms-step-link-chip--unlinked {
+  border-color: #9c6a3f;
+}
+
+:root[data-color-mode='dark'] .cms-step-feedback-chip--filled {
+  color: #86efac;
+}
+
+:root[data-color-mode='dark'] .settings-dropdown {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-color-mode='dark'] .settings-dropdown-option--selected,
+:root[data-color-mode='dark'] button.settings-dropdown-option:hover,
+:root[data-color-mode='dark'] .settings-dropdown-item:hover {
+  background-color: #33261c;
+}
+
+:root[data-color-mode='dark'] .settings-dropdown-switch {
+  background-color: #4a3f37;
+}
+
+:root[data-color-mode='dark'] .settings-qr-box {
+  background-color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] {
+  color-scheme: dark;
+  --color-surface-page: #000000;
+  --color-surface-card: #000000;
+  --color-brand-hero: #000000;
+  --color-brand-primary: #ffd400;
+  --color-brand-primary-pressed: #ffea66;
+  --color-brand-primary-disabled: #e0e0e0;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #ffffff;
+  --color-text-placeholder: #e0e0e0;
+  --color-text-inverse: #000000;
+  --color-border-default: #ffffff;
+  --color-border-strong: #ffffff;
+  --color-border-header: #ffffff;
+  --color-error: #ff8a80;
+  --color-error-bg: #000000;
+  --color-focus-ring: #ffd400;
+  --shadow-card: none;
+}
+
+:root[data-color-mode='high-contrast'] :focus-visible {
+  outline: 3px solid #ffd400;
+  outline-offset: 2px;
+}
+
+:root[data-color-mode='high-contrast'] .field-input:focus-visible {
+  outline: none;
+}
+
+:root[data-color-mode='high-contrast'] .field-input-container:focus-within {
+  border-color: #ffd400;
+  box-shadow: 0 0 0 2px #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .spinner {
+  border-color: #666666;
+  border-top-color: #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .spinner-inline {
+  border-color: rgba(0, 0, 0, 0.35);
+  border-top-color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .spinner-inline--dark {
+  border-color: #666666;
+  border-top-color: #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .umcg-logo-frame {
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .auth-mother-img,
+:root[data-color-mode='high-contrast'] .auth-baby-img,
+:root[data-color-mode='high-contrast'] .menu-mother-img,
+:root[data-color-mode='high-contrast'] .menu-baby-img,
+:root[data-color-mode='high-contrast'] .case-meta-img {
+  filter: brightness(0) invert(1);
+}
+
+:root[data-color-mode='high-contrast'] .auth-hero {
+  border-bottom: 2px solid #ffffff;
+}
+
+@media (min-width: 900px) {
+  :root[data-color-mode='high-contrast'] .auth-hero {
+    border-bottom: none;
+    border-right: 2px solid #ffffff;
+  }
+}
+
+:root[data-color-mode='high-contrast'] .auth-card,
+:root[data-color-mode='high-contrast'] .field-input-container,
+:root[data-color-mode='high-contrast'] .auth-secondary-button,
+:root[data-color-mode='high-contrast'] .alert-error,
+:root[data-color-mode='high-contrast'] .alert-info,
+:root[data-color-mode='high-contrast'] .modal-card,
+:root[data-color-mode='high-contrast'] .menu-card,
+:root[data-color-mode='high-contrast'] .menu-option--secondary,
+:root[data-color-mode='high-contrast'] .cms-card,
+:root[data-color-mode='high-contrast'] .cms-secondary-button,
+:root[data-color-mode='high-contrast'] .overview-resume-banner,
+:root[data-color-mode='high-contrast'] .overview-filter-button,
+:root[data-color-mode='high-contrast'] .overview-search-input,
+:root[data-color-mode='high-contrast'] .overview-card,
+:root[data-color-mode='high-contrast'] .exam-prerequisite-card,
+:root[data-color-mode='high-contrast'] .exam-certificate-note,
+:root[data-color-mode='high-contrast'] .exam-locked-card,
+:root[data-color-mode='high-contrast'] .overview-card-action,
+:root[data-color-mode='high-contrast'] .overview-empty,
+:root[data-color-mode='high-contrast'] .overview-page-button,
+:root[data-color-mode='high-contrast'] .case-intro-card,
+:root[data-color-mode='high-contrast'] .case-meta-card,
+:root[data-color-mode='high-contrast'] .case-surface-card,
+:root[data-color-mode='high-contrast'] .case-question-image,
+:root[data-color-mode='high-contrast'] .case-option,
+:root[data-color-mode='high-contrast'] .case-feedback,
+:root[data-color-mode='high-contrast'] .case-completion-banner,
+:root[data-color-mode='high-contrast'] .case-secondary-button,
+:root[data-color-mode='high-contrast'] .case-modal-terms,
+:root[data-color-mode='high-contrast'] .arrow-selector,
+:root[data-color-mode='high-contrast'] .dashboard-error,
+:root[data-color-mode='high-contrast'] .dashboard-recent,
+:root[data-color-mode='high-contrast'] .modules-search-input,
+:root[data-color-mode='high-contrast'] .modules-error,
+:root[data-color-mode='high-contrast'] .modules-list-card,
+:root[data-color-mode='high-contrast'] .modules-action-button--outline,
+:root[data-color-mode='high-contrast'] .cms-cases-pill,
+:root[data-color-mode='high-contrast'] .cms-form-card,
+:root[data-color-mode='high-contrast'] .cms-form-textarea,
+:root[data-color-mode='high-contrast'] .cms-form-checkbox-row,
+:root[data-color-mode='high-contrast'] .cms-editor-badge,
+:root[data-color-mode='high-contrast'] .cms-editor-toolbar,
+:root[data-color-mode='high-contrast'] .cms-editor-btn,
+:root[data-color-mode='high-contrast'] .cms-editor-readiness,
+:root[data-color-mode='high-contrast'] .cms-editor-banner,
+:root[data-color-mode='high-contrast'] .cms-editor-intro-card,
+:root[data-color-mode='high-contrast'] .cms-editor-canvas-wrap,
+:root[data-color-mode='high-contrast'] .cms-editor-node-card,
+:root[data-color-mode='high-contrast'] .cms-editor-floating-toolbar,
+:root[data-color-mode='high-contrast'] .cms-editor-edge-pill,
+:root[data-color-mode='high-contrast'] .cms-editor-zoom-controls,
+:root[data-color-mode='high-contrast'] .cms-editor-mobile-card,
+:root[data-color-mode='high-contrast'] .cms-editor-mobile-link-row,
+:root[data-color-mode='high-contrast'] .cms-editor-radio-pill,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option,
+:root[data-color-mode='high-contrast'] .cms-editor-select,
+:root[data-color-mode='high-contrast'] .cms-editor-copy-preview,
+:root[data-color-mode='high-contrast'] .cms-step-sticky-bar,
+:root[data-color-mode='high-contrast'] .cms-step-card,
+:root[data-color-mode='high-contrast'] .cms-step-select,
+:root[data-color-mode='high-contrast'] .cms-step-toggle-row,
+:root[data-color-mode='high-contrast'] .cms-richtext-shell,
+:root[data-color-mode='high-contrast'] .cms-richtext-btn,
+:root[data-color-mode='high-contrast'] .cms-step-option-row,
+:root[data-color-mode='high-contrast'] .cms-step-check-pill,
+:root[data-color-mode='high-contrast'] .cms-step-image-card,
+:root[data-color-mode='high-contrast'] .cms-step-upload-preview,
+:root[data-color-mode='high-contrast'] .cms-step-feedback-card,
+:root[data-color-mode='high-contrast'] .cms-step-tab-btn,
+:root[data-color-mode='high-contrast'] .cms-step-choice-row,
+:root[data-color-mode='high-contrast'] .cms-step-rating-pill,
+:root[data-color-mode='high-contrast'] .cms-step-link-chip,
+:root[data-color-mode='high-contrast'] .cms-step-detail-card,
+:root[data-color-mode='high-contrast'] .cms-step-footer-nav,
+:root[data-color-mode='high-contrast'] .settings-dropdown,
+:root[data-color-mode='high-contrast'] .settings-dropdown-option,
+:root[data-color-mode='high-contrast'] .settings-dropdown-item,
+:root[data-color-mode='high-contrast'] .settings-status-badge,
+:root[data-color-mode='high-contrast'] .settings-method-pill,
+:root[data-color-mode='high-contrast'] .settings-secret-code,
+:root[data-color-mode='high-contrast'] .settings-item-row,
+:root[data-color-mode='high-contrast'] .cms-role-badge,
+:root[data-color-mode='high-contrast'] .overview-badge {
+  border-width: 2px;
+  border-style: solid;
+  border-color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .app-header,
+:root[data-color-mode='high-contrast'] .cms-richtext-toolbar,
+:root[data-color-mode='high-contrast'] .cms-richtext-link-bar {
+  border-bottom: 2px solid #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .dashboard-recent-row,
+:root[data-color-mode='high-contrast'] .modules-row,
+:root[data-color-mode='high-contrast'] .cms-form-actions,
+:root[data-color-mode='high-contrast'] .cms-editor-mobile-actions,
+:root[data-color-mode='high-contrast'] .cms-editor-modal-footer-row {
+  border-top-width: 2px;
+  border-color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .settings-dropdown-divider,
+:root[data-color-mode='high-contrast'] .cms-richtext-sep {
+  background-color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .settings-dropdown {
+  box-shadow: none;
+}
+
+:root[data-color-mode='high-contrast'] .modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.88);
+}
+
+:root[data-color-mode='high-contrast'] .primary-button,
+:root[data-color-mode='high-contrast'] .menu-option--primary,
+:root[data-color-mode='high-contrast'] .cms-primary-button,
+:root[data-color-mode='high-contrast'] .overview-resume-button,
+:root[data-color-mode='high-contrast'] .overview-card-action--primary,
+:root[data-color-mode='high-contrast'] .overview-page-button--active,
+:root[data-color-mode='high-contrast'] .case-primary-button,
+:root[data-color-mode='high-contrast'] .dashboard-button,
+:root[data-color-mode='high-contrast'] .modules-add-button,
+:root[data-color-mode='high-contrast'] .modules-action-button--primary,
+:root[data-color-mode='high-contrast'] .cms-cases-pill--active,
+:root[data-color-mode='high-contrast'] .cms-editor-back-button,
+:root[data-color-mode='high-contrast'] .cms-editor-btn--primary,
+:root[data-color-mode='high-contrast'] .cms-editor-radio-pill--active,
+:root[data-color-mode='high-contrast'] .cms-editor-edge-plus--active {
+  border: 2px solid #ffd400;
+  background-color: #ffd400;
+  color: #000000;
+  font-weight: 700;
+}
+
+:root[data-color-mode='high-contrast'] .primary-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .menu-option--primary:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-primary-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .overview-resume-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .overview-card-action--primary:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .overview-page-button--active:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .case-primary-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .dashboard-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .modules-add-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .modules-action-button--primary:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-cases-pill--active:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-editor-back-button:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-editor-btn--primary:hover:not(:disabled) {
+  background-color: #ffea66;
+  border-color: #ffea66;
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .primary-button:disabled,
+:root[data-color-mode='high-contrast'] .case-primary-button:disabled,
+:root[data-color-mode='high-contrast'] .auth-secondary-button:disabled,
+:root[data-color-mode='high-contrast'] .case-secondary-button:disabled,
+:root[data-color-mode='high-contrast'] .overview-card-action:disabled,
+:root[data-color-mode='high-contrast'] .overview-page-button:disabled,
+:root[data-color-mode='high-contrast'] .modules-action-button:disabled,
+:root[data-color-mode='high-contrast'] .cms-editor-btn:disabled,
+:root[data-color-mode='high-contrast'] .cms-editor-radio-pill:disabled,
+:root[data-color-mode='high-contrast'] .cms-richtext-btn:disabled {
+  background-color: #000000;
+  color: #e0e0e0;
+  border-style: dashed;
+  border-color: #e0e0e0;
+  opacity: 1;
+}
+
+:root[data-color-mode='high-contrast'] .app-header-nav-button--active,
+:root[data-color-mode='high-contrast'] .settings-dropdown-option--selected,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option--selected,
+:root[data-color-mode='high-contrast'] .cms-richtext-btn--active {
+  background-color: #ffd400;
+  border-color: #ffd400;
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .settings-dropdown-option--selected .settings-dropdown-check,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option--selected .cms-editor-step-option-desc,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option--selected .cms-editor-step-icon--inverted {
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] button.settings-dropdown-option:hover:not(.settings-dropdown-option--selected),
+:root[data-color-mode='high-contrast'] .settings-dropdown-item:hover,
+:root[data-color-mode='high-contrast'] .modules-row:hover,
+:root[data-color-mode='high-contrast'] .modules-action-button--outline:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-cases-pill:hover,
+:root[data-color-mode='high-contrast'] .cms-editor-btn--outline:hover:not(:disabled),
+:root[data-color-mode='high-contrast'] .cms-editor-intro-card:hover,
+:root[data-color-mode='high-contrast'] .cms-editor-zoom-btn:hover,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option:hover:not(.cms-editor-step-option--selected),
+:root[data-color-mode='high-contrast'] .case-option:hover:not(:disabled) {
+  background-color: #1a1a1a;
+  border-color: #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .settings-dropdown-option--selected:hover,
+:root[data-color-mode='high-contrast'] .cms-editor-step-option--selected:hover {
+  background-color: #ffea66;
+  border-color: #ffea66;
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .alert-error,
+:root[data-color-mode='high-contrast'] .dashboard-error,
+:root[data-color-mode='high-contrast'] .modules-error,
+:root[data-color-mode='high-contrast'] .field-input-container--error,
+:root[data-color-mode='high-contrast'] .cms-form-select--error,
+:root[data-color-mode='high-contrast'] .cms-form-textarea--error,
+:root[data-color-mode='high-contrast'] .case-option--wrong,
+:root[data-color-mode='high-contrast'] .case-feedback--error,
+:root[data-color-mode='high-contrast'] .cms-editor-btn--danger,
+:root[data-color-mode='high-contrast'] .cms-step-card--retry,
+:root[data-color-mode='high-contrast'] .cms-step-feedback-card--incorrect,
+:root[data-color-mode='high-contrast'] .cms-step-tab-btn--incorrect,
+:root[data-color-mode='high-contrast'] .cms-step-rating--unsafe,
+:root[data-color-mode='high-contrast'] .cms-step-rating-pill--unsafe {
+  background-color: #000000;
+  border-color: #ff8a80;
+  color: #ff8a80;
+  box-shadow: none;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-btn--danger-solid {
+  background-color: #ff8a80;
+  border-color: #ff8a80;
+  color: #000000;
+  font-weight: 700;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-btn--danger-solid:hover:not(:disabled) {
+  background-color: #ffb4ad;
+  border-color: #ffb4ad;
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .case-option--selected {
+  background-color: #000000;
+  border-color: #ffd400;
+  box-shadow: 0 0 0 2px #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .case-option--correct,
+:root[data-color-mode='high-contrast'] .case-feedback--success,
+:root[data-color-mode='high-contrast'] .case-completion-banner,
+:root[data-color-mode='high-contrast'] .cms-editor-badge--published,
+:root[data-color-mode='high-contrast'] .cms-editor-readiness--ready,
+:root[data-color-mode='high-contrast'] .cms-step-card--finish,
+:root[data-color-mode='high-contrast'] .cms-step-option-row--correct,
+:root[data-color-mode='high-contrast'] .cms-step-check-pill--active,
+:root[data-color-mode='high-contrast'] .cms-step-image-card--correct,
+:root[data-color-mode='high-contrast'] .cms-step-feedback-card--correct,
+:root[data-color-mode='high-contrast'] .cms-step-tab-btn--correct,
+:root[data-color-mode='high-contrast'] .cms-step-rating--optimal,
+:root[data-color-mode='high-contrast'] .cms-step-rating-pill--optimal,
+:root[data-color-mode='high-contrast'] .settings-status-badge--active {
+  background-color: #000000;
+  border-color: #7dffb3;
+  color: #7dffb3;
+  box-shadow: none;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-radio-pill--published {
+  background-color: #7dffb3;
+  border-color: #7dffb3;
+  color: #000000;
+}
+
+:root[data-color-mode='high-contrast'] .overview-card-status--completed,
+:root[data-color-mode='high-contrast'] .exam-prerequisite-status--complete,
+:root[data-color-mode='high-contrast'] .case-completion-title,
+:root[data-color-mode='high-contrast'] .cms-step-feedback-chip--filled {
+  color: #7dffb3;
+}
+
+:root[data-color-mode='high-contrast'] .cms-step-check-pill input {
+  accent-color: #7dffb3;
+}
+
+:root[data-color-mode='high-contrast'] .alert-info,
+:root[data-color-mode='high-contrast'] .cms-role-badge,
+:root[data-color-mode='high-contrast'] .overview-badge--default,
+:root[data-color-mode='high-contrast'] .overview-badge--verdieping,
+:root[data-color-mode='high-contrast'] .case-feedback--warning,
+:root[data-color-mode='high-contrast'] .cms-editor-badge--draft,
+:root[data-color-mode='high-contrast'] .cms-editor-readiness--incomplete,
+:root[data-color-mode='high-contrast'] .cms-editor-banner--info,
+:root[data-color-mode='high-contrast'] .cms-editor-banner--warning,
+:root[data-color-mode='high-contrast'] .cms-editor-edge-pill--grouped,
+:root[data-color-mode='high-contrast'] .cms-step-rating--awkward,
+:root[data-color-mode='high-contrast'] .cms-step-rating-pill--awkward,
+:root[data-color-mode='high-contrast'] .cms-step-link-chip--unlinked {
+  background-color: #000000;
+  border-color: #ffd400;
+  color: #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-node-card--orphan,
+:root[data-color-mode='high-contrast'] .cms-editor-mobile-card--orphan {
+  background-color: #000000;
+  border: 2px dashed #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-node-sub--warn {
+  color: #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-badge--archived,
+:root[data-color-mode='high-contrast'] .cms-editor-badge--version,
+:root[data-color-mode='high-contrast'] .cms-editor-banner--archived,
+:root[data-color-mode='high-contrast'] .cms-form-checkbox-sub,
+:root[data-color-mode='high-contrast'] .cms-step-input:disabled,
+:root[data-color-mode='high-contrast'] .cms-step-input[readonly],
+:root[data-color-mode='high-contrast'] .cms-step-select:disabled,
+:root[data-color-mode='high-contrast'] .cms-richtext-shell--readonly,
+:root[data-color-mode='high-contrast'] .cms-richtext-link-bar {
+  background-color: #000000;
+  color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .cms-step-rating--appropriate,
+:root[data-color-mode='high-contrast'] .cms-step-rating-pill--appropriate,
+:root[data-color-mode='high-contrast'] .cms-step-link-chip {
+  background-color: #000000;
+  border-color: #8fd3ff;
+  color: #8fd3ff;
+}
+
+:root[data-color-mode='high-contrast'] .dashboard-status-icon--published,
+:root[data-color-mode='high-contrast'] .cms-cases-status-icon--published {
+  background-color: #7dffb3;
+}
+
+:root[data-color-mode='high-contrast'] .dashboard-status-icon--draft,
+:root[data-color-mode='high-contrast'] .cms-cases-status-icon--draft {
+  border-color: #8fd3ff;
+}
+
+:root[data-color-mode='high-contrast'] .dashboard-status-icon--archived,
+:root[data-color-mode='high-contrast'] .cms-cases-status-icon--archived {
+  background-color: #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-btn-icon,
+:root[data-color-mode='high-contrast'] .cms-editor-step-icon-img {
+  filter: brightness(0) invert(1);
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-step-icon--question {
+  color: #8fd3ff;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-step-option--selected .cms-editor-step-icon--inverted .cms-editor-step-icon-img {
+  filter: brightness(0);
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-canvas-wrap {
+  background-color: #000000;
+  color-scheme: dark;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-canvas-wrap .react-flow {
+  --xy-background-color: #000000;
+  --xy-edge-stroke-default: #ffffff;
+  --xy-edge-stroke-selected-default: #ffd400;
+  color-scheme: dark;
+}
+
+:root[data-color-mode='high-contrast'] .cms-editor-node-card--selected {
+  border-color: #ffd400;
+  box-shadow: 0 0 0 2px #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .cms-step-choice-row--selected {
+  border-color: #ffd400;
+  box-shadow: 0 0 0 2px #ffd400;
+}
+
+:root[data-color-mode='high-contrast'] .settings-dropdown-switch {
+  background-color: #000000;
+  border: 2px solid #ffffff;
+}
+
+:root[data-color-mode='high-contrast'] .settings-qr-box {
+  background-color: #ffffff;
+  border: 2px solid #ffffff;
 }
